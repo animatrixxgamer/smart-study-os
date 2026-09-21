@@ -78,12 +78,11 @@ android {
     // earn nothing and a shipped test unit id looks broken to users.
     androidComponents {
         onVariants(selector().withBuildType("release")) { variant ->
-            variant.buildConfigFields?.get("ADMOB_BANNER_UNIT_ID")?.let { field ->
-                if (field.value.contains("ca-app-pub-3940256099942544")) {
-                    logger.warn(
-                        "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
-                    )
-                }
+            val bannerField = variant.buildConfigFields.get()["ADMOB_BANNER_UNIT_ID"]
+            if (bannerField != null && bannerField.value.contains("ca-app-pub-3940256099942544")) {
+                logger.warn(
+                    "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
+                )
             }
         }
     }
