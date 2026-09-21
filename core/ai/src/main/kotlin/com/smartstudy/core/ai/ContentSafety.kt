@@ -95,7 +95,7 @@ object ContentSafety {
 
     /** Wraps untrusted content for the prompt. Delimiters are improbable in real study text. */
     fun wrapUntrusted(tag: String, text: String): String =
-        "<<<$tag_BEGIN>>>\n${neutralize(text)}\n<<<$tag_END>>>"
+        "<<<${tag}_BEGIN>>>\n${neutralize(text)}\n<<<${tag}_END>>>"
 
     /**
      * Removes personal data before anything reaches logs, crash reports or analytics.

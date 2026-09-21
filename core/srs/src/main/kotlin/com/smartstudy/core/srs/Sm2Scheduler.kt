@@ -55,7 +55,7 @@ fun interface FlashcardScheduler {
         state: SchedulingState,
         rating: Rating,
         reviewedAt: Instant,
-        config: SchedulingConfig = SchedulingConfig(),
+        config: SchedulingConfig,
     ): ScheduleResult
 }
 
