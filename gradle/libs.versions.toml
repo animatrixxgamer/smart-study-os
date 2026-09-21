@@ -43,6 +43,10 @@ retrofit = "2.11.0"
 okhttp = "4.12.0"
 retrofitSerialization = "1.0.0"
 
+# --- Server (Ktor) — used by the `server/` build, which shares :core:modules ---
+ktor = "3.0.3"                     # Verify: https://ktor.io/docs/ + release notes
+logback = "1.5.12"                 # Verify
+
 # --- Test ---
 junit4 = "4.13.2"
 truth = "1.4.4"
@@ -111,10 +115,6 @@ mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version
 
 # --- Billing ---
 billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
-
-# --- Server (Ktor) — used by the `server/` build, which shares :core:modules ---
-ktor = "3.0.3"                     # Verify: https://ktor.io/docs/ + release notes
-logback = "1.5.12"                 # Verify
 
 # --- Ads (AdMob) + consent ---
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
