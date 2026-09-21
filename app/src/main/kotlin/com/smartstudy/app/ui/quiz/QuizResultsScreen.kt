@@ -12,12 +12,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.SmartStudyTheme
 import com.smartstudy.app.ui.ads.AdSlot
@@ -37,12 +41,22 @@ import com.smartstudy.core.ads.AdPlacement
  * hurt learning and invite accidental clicks.
  */
 @Composable
-fun QuizResultsRoute(onRetake: () -> Unit, onReviewMissed: () -> Unit) {
-    // M2: wired to `QuizResultsViewModel` over the attempt/answer tables.
+fun QuizResultsRoute(
+    onRetake: () -> Unit,
+    onReviewMissed: () -> Unit,
+    viewModel: QuizResultsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val vaultResult by viewModel.vaultResult.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.load() }
+
     QuizResultsScreen(
-        state = QuizResultsState.Loading,
+        state = state,
+        vaultCreatedCards = vaultResult,
         onRetake = onRetake,
         onReviewMissed = onReviewMissed,
+        onSendToVault = viewModel::sendMissesToVault,
+        onRetry = viewModel::load,
     )
 }
 
@@ -60,8 +74,10 @@ sealed interface QuizResultsState {
 @Composable
 fun QuizResultsScreen(
     state: QuizResultsState,
-    onRetake: () -> Unit,
-    onReviewMissed: () -> Unit,
+    vaultCreatedCards: Int? = null,
+    onRetake: () -> Unit = {},
+    onReviewMissed: () -> Unit = {},
+    onSendToVault: () -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
     Column(
@@ -76,6 +92,13 @@ fun QuizResultsScreen(
 
         when (state) {
             QuizResultsState.Loading -> CircularProgressIndicator()
+
+            QuizResultsState.Empty -> {
+                Text(stringResource(R.string.quiz_results_empty))
+                OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.quiz_results_retake))
+                }
+            }
 
             is QuizResultsState.Failed -> {
                 Text(stringResource(R.string.error_provider_title))
@@ -98,8 +121,24 @@ fun QuizResultsScreen(
                     OutlinedButton(onClick = onReviewMissed, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.quiz_results_review))
                     }
+                    // The Mistake Vault ingest: wrong answers become due-now SM-2 cards that
+                    // the review queue serves before anything else until answered correctly.
+                    if (!state.sentToVault) {
+                        Button(onClick = onSendToVault, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.quiz_results_send_to_vault))
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(
+                                R.string.quiz_results_sent_to_vault,
+                                vaultCreatedCards ?: state.missedQuestionIds.size,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
-                Button(onClick = onRetake, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.quiz_results_retake))
                 }
 

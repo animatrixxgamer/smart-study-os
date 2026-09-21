@@ -154,27 +154,68 @@ interface ReviewDao {
     /**
      * The review queue.
      *
-     * Ordering is by due date then a stable tiebreaker, because an unstable sort makes the same
-     * card appear twice in one session — the single most common spaced-repetition UX bug.
-     * Suspended and soft-deleted cards are excluded here, not filtered in the UI.
+     * Ordering: **Mistake Vault cards first**, then by due date, then a stable id tiebreaker.
+     * An unstable sort makes the same card appear twice in one session — the single most common
+     * spaced-repetition UX bug — and the vault-first term is what makes "clear your mistakes
+     * before new content" a property of the data, not of whatever the UI remembered to filter.
+     * Suspended and soft-deleted cards are excluded here, not in the UI.
      */
     @Query(
         """
-        SELECT f.id AS id, f.subject_id AS subjectId, s.due_at AS dueAt,
-               s.interval_days AS intervalDays, s.ease_factor AS easeFactor
+        SELECT f.id AS id, f.subject_id AS subjectId, f.in_mistake_vault AS inMistakeVault,
+               s.due_at AS dueAt, s.interval_days AS intervalDays, s.ease_factor AS easeFactor
         FROM flashcards f
         JOIN flashcard_scheduling s ON s.flashcard_id = f.id
         WHERE f.deleted_at IS NULL AND f.suspended = 0
           AND s.due_at <= :dueBefore
           AND (:subjectId IS NULL OR f.subject_id = :subjectId)
-        ORDER BY s.due_at ASC, f.id ASC
+        ORDER BY f.in_mistake_vault DESC, s.due_at ASC, f.id ASC
         LIMIT :limit
         """,
     )
     fun observeDueCards(dueBefore: Long, subjectId: String?, limit: Int): Flow<List<DueCardRow>>
 
-    @Query("SELECT COUNT(*) FROM flashcard_scheduling s JOIN flashcards f ON f.id = s.flashcard_id WHERE s.due_at <= :dueBefore AND f.deleted_at IS NULL AND f.suspended = 0")
+    @Query(
+        """
+        SELECT COUNT(*) FROM flashcard_scheduling s
+        JOIN flashcards f ON f.id = s.flashcard_id
+        WHERE s.due_at <= :dueBefore AND f.deleted_at IS NULL AND f.suspended = 0
+        """,
+    )
     fun observeDueCount(dueBefore: Long): Flow<Int>
+
+    /** Earliest upcoming due date, for the review screen's empty-state copy. */
+    @Query(
+        """
+        SELECT MIN(s.due_at) FROM flashcard_scheduling s
+        JOIN flashcards f ON f.id = s.flashcard_id
+        WHERE f.deleted_at IS NULL AND f.suspended = 0
+        """,
+    )
+    suspend fun nextDueAt(): Long?
+
+    // ---- Mistake Vault --------------------------------------------------------------
+
+    /** Live count for the dashboard banner; drives the "clear your mistakes" nudge. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM flashcards f
+        WHERE f.in_mistake_vault = 1 AND f.deleted_at IS NULL
+        """,
+    )
+    fun observeVaultCount(): Flow<Int>
+
+    /** Pulls a card out of the vault after a correct answer (promotion back to normal review). */
+    @Query("UPDATE flashcards SET in_mistake_vault = 0, updated_at = :now WHERE id = :flashcardId")
+    suspend fun promoteFromVault(flashcardId: String, now: Long)
+
+    /** Sends a card to the vault after a wrong answer (the Mistake Vault demotion path). */
+    @Query("UPDATE flashcards SET in_mistake_vault = 1, updated_at = :now WHERE id = :flashcardId")
+    suspend fun demoteToVault(flashcardId: String, now: Long)
+
+    /** Force-clear for "I've dealt with these": empties the vault without touching SM-2 state. */
+    @Query("UPDATE flashcards SET in_mistake_vault = 0, updated_at = :now WHERE in_mistake_vault = 1 AND deleted_at IS NULL")
+    suspend fun clearVault(now: Long)
 
     @Query("SELECT COUNT(*) FROM flashcard_scheduling WHERE interval_days >= :masteryDays")
     fun observeMasteredCount(masteryDays: Int): Flow<Int>
@@ -224,15 +265,37 @@ interface ReviewDao {
 
     @Query("SELECT * FROM review_logs WHERE reviewed_at BETWEEN :from AND :to ORDER BY reviewed_at")
     suspend fun logsBetween(from: Long, to: Long): List<ReviewLogEntity>
-}
+
+    // ---- streaks (gamification; both numbers are derived from review activity) ------
+
+    @Query("SELECT * FROM study_streaks WHERE id = 1")
+    suspend fun streak(): StudyStreakEntity?
+
+    /** Live streak for the dashboard. */
+    @Query("SELECT * FROM study_streaks WHERE id = 1")
+    fun observeStreak(): Flow<StudyStreakEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertStreak(streak: StudyStreakEntity)
+
+    @Query("SELECT COUNT(DISTINCT study_day_key) FROM review_logs WHERE study_day_key BETWEEN :fromDayKey AND :toDayKey")
+    suspend fun activeDayCountBetween(fromDayKey: String, toDayKey: String): Int
 
 /** Projection for the review queue: only what the UI renders. */
 data class DueCardRow(
     val id: String,
     val subjectId: String,
+    val inMistakeVault: Boolean,
     val dueAt: Long,
     val intervalDays: Int,
     val easeFactor: Double,
+)
+
+/** One missed question, as the results screen and the Mistake Vault consume them. */
+data class MissedQuestionRow(
+    val questionId: String,
+    val quizId: String,
+    val correctOptionId: String,
 )
 
 @Dao
@@ -373,4 +436,75 @@ interface SyncQueueDao {
 
     @Query("SELECT COUNT(*) FROM sync_queue")
     fun observePendingCount(): Flow<Int>
+}
+
+/**
+ * Quiz persistence: attempts, per-question answers, and the joined rows the results screen
+ * renders. The results screen reads a *projection*, never the raw answer table, so adding a
+ * column to `quiz_answers` cannot change what the UI loads.
+ */
+@Dao
+interface QuizDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQuiz(quiz: QuizEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQuestions(questions: List<QuizQuestionEntity>)
+
+    @Query("SELECT * FROM quiz_questions WHERE quiz_id = :quizId ORDER BY ordinal")
+    suspend fun questionsFor(quizId: String): List<QuizQuestionEntity>
+
+    @Query("SELECT * FROM quizzes WHERE id = :quizId")
+    suspend fun quiz(quizId: String): QuizEntity?
+
+    @Query("SELECT * FROM quiz_questions WHERE id = :questionId")
+    suspend fun question(questionId: String): QuizQuestionEntity?
+
+    @Query("SELECT * FROM quiz_attempts WHERE id = :attemptId")
+    suspend fun attempt(attemptId: String): QuizAttemptEntity?
+
+    /** Latest completed attempt — what the results screen shows when re-opened. */
+    @Query("SELECT * FROM quiz_attempts WHERE completed_at IS NOT NULL ORDER BY started_at DESC LIMIT 1")
+    suspend fun latestAttempt(): QuizAttemptEntity?
+
+    @Query("SELECT COUNT(*) FROM quiz_answers WHERE attempt_id = :attemptId")
+    suspend fun answerCount(attemptId: String): Int
+
+    @Transaction
+    suspend fun startAttempt(attempt: QuizAttemptEntity) {
+        insertAttempt(attempt)
+    }
+
+    @Insert
+    suspend fun insertAttempt(attempt: QuizAttemptEntity)
+
+    @Insert
+    suspend fun insertAnswers(answers: List<QuizAnswerEntity>)
+
+    /** Completes the attempt and stores its answers as one unit: a crash leaves no half-graded run. */
+    @Transaction
+    suspend fun completeAttempt(
+        attemptId: String,
+        completedAt: Long,
+        scorePercent: Double,
+        answers: List<QuizAnswerEntity>,
+    ) {
+        insertAnswers(answers)
+        finishAttempt(attemptId, completedAt, scorePercent)
+    }
+
+    @Query("UPDATE quiz_attempts SET completed_at = :completedAt, score_percent = :scorePercent WHERE id = :attemptId")
+    suspend fun finishAttempt(attemptId: String, completedAt: Long, scorePercent: Double)
+
+    /** The missed-question projection for the results screen ("Review missed questions"). */
+    @Query(
+        """
+        SELECT DISTINCT qa.question_id AS questionId, qq.quiz_id AS quizId, qq.correct_option_id AS correctOptionId
+        FROM quiz_answers qa
+        JOIN quiz_questions qq ON qq.id = qa.question_id
+        WHERE qa.attempt_id = :attemptId AND qa.correct = 0
+        """,
+    )
+    suspend fun missedQuestions(attemptId: String): List<MissedQuestionRow>
 }

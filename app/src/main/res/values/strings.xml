@@ -25,6 +25,7 @@
     <string name="dashboard_empty_title">Start with one page</string>
     <string name="dashboard_empty_body">Take a photo of your notes and we\'ll turn it into summaries, flashcards and quizzes.</string>
     <string name="dashboard_upgrade_cta">See Premium</string>
+    <string name="dashboard_vault_banner">Mistake Vault: %1$d cards to clear — they\'ll come up first in Review.</string>
 
     <!-- Review -->
     <string name="review_title">Review</string>
@@ -77,6 +78,12 @@
     <string name="paywall_revoked_body">Your study data is safe. Resubscribe to get Premium features back.</string>
     <string name="paywall_grace_banner">We couldn\'t take this month\'s payment. Update your payment method to keep Premium.</string>
     <string name="paywall_offline">Prices need a connection. Reconnect to see current offers.</string>
+    <string name="paywall_pitch">Unlimited scans, an AI tutor for your material, the full scheduler and zero ads — all of your study data stays yours.</string>
+    <string name="paywall_buy">Continue</string>
+    <string name="paywall_opening_store">Opening the store…</string>
+    <string name="paywall_restoring">Checking for your purchases…</string>
+    <string name="paywall_failed_title">We couldn\'t complete that</string>
+    <string name="paywall_price_unavailable">Price unavailable — reconnect to load it</string>
 
     <!-- Privacy & ads -->
     <string name="privacy_title">Privacy and ads</string>
@@ -101,6 +108,9 @@
     <string name="quiz_results_score">You scored %1$d%%</string>
     <string name="quiz_results_review">Review missed questions</string>
     <string name="quiz_results_retake">Retake quiz</string>
+    <string name="quiz_results_empty">No completed quiz yet. Take one from any material.</string>
+    <string name="quiz_results_send_to_vault">Send mistakes to the Vault</string>
+    <string name="quiz_results_sent_to_vault">Added %1$d cards to your Mistake Vault — they\'ll come up first in Review.</string>
 
     <!-- Review summary -->
     <string name="review_summary_title">Session complete</string>

@@ -68,7 +68,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScanQuotaEntity::class,
         SyncQueueEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -79,11 +79,28 @@ abstract class StudyDatabase : RoomDatabase() {
     abstract fun reviewDao(): ReviewDao
     abstract fun accountDao(): AccountDao
     abstract fun syncQueueDao(): SyncQueueDao
+    abstract fun quizDao(): QuizDao
 
     companion object {
         const val NAME = "smartstudy.db"
 
-        val MIGRATIONS: Array<Migration> = arrayOf(/* MIGRATION_1_2, ... */)
+        /**
+         * v1 → v2: Mistake Vault.
+         *
+         * A pure column addition with a default, so it is safe on any size of database and
+         * existing rows read as `false` (not in the vault). No data moves; review order changes
+         * only for rows explicitly flagged later. Rebuild `core/database/schemas` via
+         * `./gradlew :core:database:assembleDebug` and commit the new schema json.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE flashcards ADD COLUMN in_mistake_vault INTEGER NOT NULL DEFAULT 0",
+                )
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
     }
 }
 

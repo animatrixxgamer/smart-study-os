@@ -182,6 +182,13 @@ data class FlashcardEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    /**
+     * Mistake Vault membership (v2). A card demoted here is due **before** everything else and
+     * blocks new content until it is answered correctly (`GOOD` or better) and promoted back.
+     * See `ReviewDao.observeQueue` for the ordering rule and `MistakeVaultRepository` for the
+     * demote/promote lifecycle.
+     */
+    @ColumnInfo(name = "in_mistake_vault", defaultValue = "0") val inMistakeVault: Boolean = false,
 )
 
 /**

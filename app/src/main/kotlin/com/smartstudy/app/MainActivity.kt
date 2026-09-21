@@ -46,6 +46,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartstudy.app.data.repo.DashboardSnapshot
+import com.smartstudy.app.ui.dashboard.DashboardViewModel
+import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
 import com.smartstudy.app.ui.scan.ScanRoute
 import dagger.hilt.android.AndroidEntryPoint
@@ -113,7 +118,13 @@ enum class Destination(val route: String) {
     DASHBOARD("dashboard"),
     SCAN("scan"),
     REVIEW("review"),
+
+    /** Full-screen route, deliberately not a bottom-bar tab. */
+    PAYWALL("paywall"),
 }
+
+/** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
+private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destination.REVIEW)
 
 @Composable
 fun AppRoot() {
@@ -124,7 +135,7 @@ fun AppRoot() {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                Destination.entries.forEach { destination ->
+                bottomTabs.forEach { destination ->
                     val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                     NavigationBarItem(
                         selected = selected,
@@ -142,6 +153,7 @@ fun AppRoot() {
                                 Destination.DASHBOARD -> Icons.Outlined.Dashboard to R.string.nav_dashboard
                                 Destination.SCAN -> Icons.Outlined.DocumentScanner to R.string.nav_scan
                                 Destination.REVIEW -> Icons.Outlined.Style to R.string.nav_review
+                                Destination.PAYWALL -> Icons.Outlined.WorkspacePremium to R.string.paywall_title
                             }
                             // Icon-only controls must carry a content description for TalkBack.
                             Icon(icon, contentDescription = stringResource(labelRes))
@@ -152,6 +164,7 @@ fun AppRoot() {
                                     Destination.DASHBOARD -> stringResource(R.string.nav_dashboard)
                                     Destination.SCAN -> stringResource(R.string.nav_scan)
                                     Destination.REVIEW -> stringResource(R.string.nav_review)
+                                    Destination.PAYWALL -> stringResource(R.string.paywall_title)
                                 },
                             )
                         },
@@ -165,9 +178,20 @@ fun AppRoot() {
             startDestination = Destination.DASHBOARD.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Destination.DASHBOARD.route) { DashboardRoute() }
+            composable(Destination.DASHBOARD.route) {
+                DashboardRoute(
+                    onScan = { navController.navigate(Destination.SCAN.route) },
+                    onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
+                )
+            }
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
+            composable(Destination.PAYWALL.route) {
+                PaywallRoute(
+                    onBack = { navController.popBackStack() },
+                    onGranted = { navController.popBackStack() },
+                )
+            }
         }
     }
 }
@@ -180,26 +204,30 @@ fun AppRoot() {
  * decisions, so they are explicit here rather than accidental.
  */
 @Composable
-fun DashboardRoute() {
-    // M1 stub: wired to real data in milestone 2 (`DashboardViewModel`).
-    //
+fun DashboardRoute(
+    viewModel: DashboardViewModel = hiltViewModel(),
+    onScan: () -> Unit,
+    onUpgrade: () -> Unit,
+) {
     // The ad slot is injected rather than rendered inside `DashboardScreen` so that screen stays
-    // pure and previewable, and so the placement decision is made once, in one place:
-    //
-    //   val decision = AdPlacementPolicy.decide(
-    //       placement = AdPlacement.DASHBOARD_FOOTER_BANNER,
-    //       config = adsConfig,               // AdsConfig from AdsModule (+ RemoteConfig)
-    //       entitlement = entitlementState,   // ResolvedEntitlement from EntitlementRepository
-    //       consent = consentStatus,          // ConsentManager.status()
-    //   )
-    //   DashboardScreen(..., adSlot = { AdBanner(decision) })
-    //
-    // Until consent resolves and the entitlement is known, pass nothing: an ad must never appear
-    // before the student's consent state is settled or for a paying student.
+    // pure and previewable, and the placement decision is made once, in one place. Until consent
+    // resolves and the entitlement is known, pass nothing: an ad must never appear before the
+    // student's consent state is settled or for a paying student.
+    val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    val gating by viewModel.vaultGating.collectAsStateWithLifecycle()
+
     DashboardScreen(
-        state = DashboardState.Loading,
-        onUpgradeClick = {},
-        onScanClick = {},
+        state = DashboardState.Content(
+            dueToday = snapshot.dueToday,
+            streakDays = snapshot.streakDays,
+            scansUsedToday = snapshot.scansUsed,
+            scansLimit = snapshot.scansLimit ?: DashboardSnapshot.DEFAULT_LIMIT,
+            resetLabel = "midnight",
+            vaultCount = gating.vaultCount,
+            vaultBlocksNewContent = gating.blocksNewContent,
+        ),
+        onUpgradeClick = onUpgrade,
+        onScanClick = onScan,
         adSlot = {},
     )
 }
@@ -213,6 +241,8 @@ sealed interface DashboardState {
         val scansUsedToday: Int,
         val scansLimit: Int,
         val resetLabel: String,
+        val vaultCount: Int = 0,
+        val vaultBlocksNewContent: Boolean = false,
     ) : DashboardState
 
     data class Failed(val messageRes: Int, val retryable: Boolean) : DashboardState
@@ -261,13 +291,21 @@ fun DashboardScreen(
             }
 
             is DashboardState.Content -> {
-                Text(
-                    text = stringResource(R.string.dashboard_due_today),
+                Text(stringResource(R.string.dashboard_due_today),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(stringResource(R.string.review_remaining, state.dueToday))
                 Text(stringResource(R.string.dashboard_streak, state.streakDays))
+
+                if (state.vaultBlocksNewContent) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.dashboard_vault_banner, state.vaultCount),
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
 
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

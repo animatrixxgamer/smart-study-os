@@ -112,6 +112,7 @@ object AppModule {
     @Provides fun reviewDao(db: StudyDatabase): ReviewDao = db.reviewDao()
     @Provides fun accountDao(db: StudyDatabase): AccountDao = db.accountDao()
     @Provides fun syncQueueDao(db: StudyDatabase): SyncQueueDao = db.syncQueueDao()
+    @Provides fun quizDao(db: StudyDatabase): com.smartstudy.core.database.QuizDao = db.quizDao()
 
     // ---- network -----------------------------------------------------------------------
 
@@ -175,6 +176,13 @@ object AppModule {
     @Singleton
     fun purchaseVerifier(impl: ServerPurchaseVerifier): PurchaseVerifier = impl
 
+    /** The Play adapter behind the platform-agnostic billing port used by the purchase processor. */
+    @Provides
+    @Singleton
+    fun billingGateway(
+        impl: com.smartstudy.app.billing.PlayBillingGateway,
+    ): com.smartstudy.core.entitlement.BillingGateway = impl
+
     /**
      * The user's IANA zone. Today it is the device zone; M2 replaces it with the zone stored on the
      * profile, because study-day boundaries and the rewarded cap must not shift when a student
@@ -209,16 +217,22 @@ object AppModule {
         com.smartstudy.core.ads.DebugAdAnalyticsSink()
 
     /**
-     * Review state used by `ReviewViewModel`. The Room-backed implementation lands with `:core:data`
-     * (milestone 2); until then the review screen renders its empty state rather than crashing.
-     *
-     * This binding is the explicit seam between the finished SM-2 layer and the unfinished
-     * persistence layer — deliberately visible here instead of being hidden behind a lazy failure.
+     * Review state: the Room-backed implementation replaced the milestone-1 stub. The port is
+     * still [com.smartstudy.app.ui.review.ReviewRepository], so the screen and its tests are
+     * untouched by the swap.
      */
     @Provides
     @Singleton
-    fun reviewRepository(): com.smartstudy.app.ui.review.ReviewRepository =
-        com.smartstudy.app.ui.review.PendingPersistenceReviewRepository()
+    fun reviewRepository(
+        impl: com.smartstudy.app.data.repo.RoomReviewRepository,
+    ): com.smartstudy.app.ui.review.ReviewRepository = impl
+
+    /** Entitlement cache over Room; resolution stays in the pure `EntitlementResolver`. */
+    @Provides
+    @Singleton
+    fun entitlementRepository(
+        impl: com.smartstudy.app.data.repo.RoomEntitlementRepository,
+    ): com.smartstudy.core.entitlement.EntitlementRepository = impl
 
     @Provides
     @Singleton

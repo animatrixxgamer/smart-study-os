@@ -93,7 +93,12 @@ data class ReviewCardUi(
     val front: String,
     val back: String,
     val support: SupportLevel,
+    val subjectId: String,
     val subjectName: String,
+    /** The live SM-2 state: what the interval preview promises is applied on rate(). */
+    val scheduling: SchedulingState,
+    /** True while the card sits in the Mistake Vault (served first, gates new content). */
+    val inMistakeVault: Boolean,
     /** Pre-computed labels per rating, e.g. GOOD -> "6 d". */
     val intervalLabels: Map<Rating, String>,
 )
@@ -143,7 +148,15 @@ class ReviewViewModel @Inject constructor(
                         )
                     } else {
                         cardStartedAt = timeProvider.now()
-                        _state.value = ReviewUiState.Reviewing(card, index = 0, total = 1, showingAnswer = false)
+                        // Preview with the REAL scheduler and the card's REAL state, so the
+                        // button labels and the applied intervals can never disagree.
+                        val previews = scheduler.previewIntervals(card.scheduling, cardStartedAt, config(advanced))
+                        _state.value = ReviewUiState.Reviewing(
+                            card.copy(intervalLabels = previews.mapValues { (_, r) -> formatInterval(r) }),
+                            index = 0,
+                            total = 1,
+                            showingAnswer = false,
+                        )
                     }
                 }
             }
@@ -157,11 +170,11 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
-    fun rate(rating: Rating, scheduling: SchedulingState, advanced: Boolean = false) {
+    fun rate(rating: Rating, advanced: Boolean = false) {
         val current = _state.value as? ReviewUiState.Reviewing ?: return
         val now = timeProvider.now()
-        // Pure function, same inputs as the preview => the applied interval equals the shown one.
-        val result = scheduler.review(scheduling, rating, now, config(advanced))
+        // Same state object the preview used: the applied interval equals the shown one.
+        val result = scheduler.review(current.card.scheduling, rating, now, config(advanced))
         viewModelScope.launch {
             when (val applied = repository.applyRating(current.card.flashcardId, result, durationMsSince(now))) {
                 is Outcome.Success -> load(advanced = advanced)
@@ -176,6 +189,12 @@ class ReviewViewModel @Inject constructor(
     /** Review duration feeds difficulty analytics only — never used to grade or shame. */
     private fun durationMsSince(now: Instant): Long =
         (now.toEpochMilli() - cardStartedAt.toEpochMilli()).coerceAtLeast(0)
+
+    /** "10 min" for learning steps, "6 d" once intervals are day-scale. */
+    private fun formatInterval(result: ScheduleResult): String {
+        val minutes = java.time.temporal.ChronoUnit.MINUTES.between(timeProvider.now(), result.next.dueAt)
+        return if (minutes < 60) "${minutes.coerceAtLeast(1)} min" else "${result.next.intervalDays.coerceAtLeast(1)} d"
+    }
 
     private fun com.smartstudy.core.common.AppError.toMessageRes(): Int = when (key) {
         com.smartstudy.core.common.ErrorKey.NETWORK_UNAVAILABLE,
@@ -199,22 +218,10 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
     ReviewScreen(
         state = state,
         onReveal = viewModel::revealAnswer,
-        onRate = { rating -> viewModel.rate(rating, previewState) },
+        onRate = { rating -> viewModel.rate(rating) },
         onReviewAhead = { viewModel.load() },
     )
 }
-
-/**
- * Placeholder for the scheduling state of the card on screen.
- *
- * In the real implementation this arrives inside [ReviewCardUi] (the repository reads it from
- * `flashcard_scheduling` in the same query as the card), so previewing and applying use exactly
- * the same value.
- */
-private val previewState = SchedulingState(
-    flashcardId = FlashcardId("preview"),
-    dueAt = Instant.EPOCH,
-)
 
 @Composable
 fun ReviewScreen(
@@ -366,7 +373,13 @@ private fun ReviewPreview() {
                     front = "What does photosynthesis convert light energy into?",
                     back = "Chemical energy stored in glucose.",
                     support = SupportLevel.VERIFIED_QUOTE,
+                    subjectId = "bio",
                     subjectName = "Biology",
+                    scheduling = SchedulingState(
+                        flashcardId = FlashcardId("c1"),
+                        dueAt = Instant.EPOCH,
+                    ),
+                    inMistakeVault = false,
                     intervalLabels = mapOf(
                         Rating.AGAIN to "10 min",
                         Rating.HARD to "17 d",
