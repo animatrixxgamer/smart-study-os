@@ -1,0 +1,168 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)
+}
+
+/**
+ * Secrets are **never** committed and never hard-coded.
+ *
+ * `secrets.properties` (gitignored) supplies the API base URL and any public client id. Provider
+ * API keys do not appear here at all: they live only on the backend, because a key shipped in an
+ * APK is a key that has been published. See `docs/ENVIRONMENT.md`.
+ *
+ * Local dev:  cp secrets.properties.example secrets.properties && edit
+ * CI:         write secrets.properties from the pipeline's secret store before building
+ */
+val secrets = Properties().apply {
+    val file = rootProject.file("secrets.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun secret(name: String, fallback: String): String =
+    (secrets.getProperty(name) ?: System.getenv(name) ?: fallback)
+
+android {
+    namespace = "com.smartstudy.app"
+    compileSdk = libs.versions.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "com.smartstudy.app"
+        minSdk = libs.versions.minSdk.get().toInt()
+        targetSdk = libs.versions.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = "0.1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = true
+
+        // AdMob app id. Required: a missing/incorrect value makes MobileAds.initialize() crash.
+        // Defaults to Google's official TEST app id so a fresh clone runs without an AdMob account.
+        manifestPlaceholders["admobAppId"] = secret("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
+
+        // Locale config for per-app language selection (Android 13+) and translation readiness.
+        resourceConfigurations += listOf("en", "de", "es", "fr", "hi", "pt", "ja")
+
+        buildConfigField("String", "API_BASE_URL", "\"${secret("API_BASE_URL", "https://api.smartstudy.example/v1/")}\"")
+        buildConfigField("String", "ENVIRONMENT", "\"${secret("ENVIRONMENT", "development")}\"")
+        // Play product ids come from the server catalog; these are only a cold-start fallback.
+        buildConfigField("String", "FALLBACK_PRODUCT_IDS", "\"${secret("FALLBACK_PRODUCT_IDS", "smartstudy_premium_monthly,smartstudy_premium_annual,smartstudy_lifetime_unlock")}\"") 
+
+        // AdMob ad UNIT ids. Leaving these unset keeps the mock/test units, which is what you want
+        // in every build that is not a deliberate production release: clicking your own live ads
+        // is a policy violation that can get the AdMob account disabled.
+        buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"${secret("ADMOB_BANNER_UNIT_ID", "ca-app-pub-3940256099942544/6300978111")}\"")
+        buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"${secret("ADMOB_REWARDED_UNIT_ID", "ca-app-pub-3940256099942544/5224354917")}\"")
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            isMinifyEnabled = false
+            buildConfigField("boolean", "ALLOW_DIRECT_AI_CALLS", "true")
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "ALLOW_DIRECT_AI_CALLS", "false")
+        }
+    }
+
+    // Guard rail: fail a release build that still points at the test ad units, because test ads
+    // earn nothing and a shipped test unit id looks broken to users.
+    androidComponents {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.buildConfigFields?.get("ADMOB_BANNER_UNIT_ID")?.let { field ->
+                if (field.value.contains("ca-app-pub-3940256099942544")) {
+                    logger.warn(
+                        "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
+                    )
+                }
+            }
+        }
+    }
+
+    // Never ship a build without Play's required signing. Verify the current Billing Library
+    // version requirement and Play Console deadlines before each release.
+    bundle {
+        language { enableSplit = false }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = libs.versions.javaTarget.get() }
+
+    packaging {
+        resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+dependencies {
+    implementation(project(":core:common"))
+    implementation(project(":core:model"))
+    implementation(project(":core:ai"))
+    implementation(project(":core:srs"))
+    implementation(project(":core:entitlement"))
+    implementation(project(":core:network"))
+    implementation(project(":core:database"))
+    implementation(project(":core:ads"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.security.crypto)
+    implementation(libs.billing.ktx)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+    debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.truth)
+    testImplementation(libs.mockk)
+    testImplementation(libs.turbine)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the Compose surface colour so the launch window does not flash white on dark. -->
+    <color name="surface">#FFFBFF</color>
+    <color name="ic_launcher_background">#2E5AAC</color>
+</resources>

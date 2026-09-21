@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Translations actually present in this build. Ship a locale here only when its strings are
+  complete: a half-translated UI reads worse than English, and Play surfaces the list.
+  Arabic and Hebrew are not listed yet, but the layouts use start/end and RTL is enabled in the
+  manifest so adding them is a translation-only change.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+</locale-config>

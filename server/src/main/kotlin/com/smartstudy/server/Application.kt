@@ -1,0 +1,141 @@
+package com.smartstudy.server
+
+import com.smartstudy.core.common.SystemTimeProvider
+import com.smartstudy.core.common.TimeProvider
+import com.smartstudy.core.entitlement.ResolvedEntitlement
+import com.smartstudy.server.ads.AdMobRewardVerifier
+import com.smartstudy.server.ads.BonusScanLedger
+import com.smartstudy.server.ads.HttpAdMobVerificationKeySource
+import com.smartstudy.server.ads.InMemoryScanUsageStore
+import com.smartstudy.server.ads.ScanUsageService
+import com.smartstudy.server.ads.ScanUsageStore
+import com.smartstudy.server.ads.ServerAdConfig
+import com.smartstudy.server.ads.ServerTelemetry
+import com.smartstudy.server.ads.Session
+import com.smartstudy.server.ads.UserZoneLookup
+import com.smartstudy.server.ads.adRoutes
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
+import java.time.ZoneId
+
+private val log = LoggerFactory.getLogger("SmartStudyServer")
+
+/**
+ * Reference server. Deliberately small: the interesting parts are the reward verification, the
+ * quota enforcement and the shared domain code — not a bespoke web framework layer.
+ *
+ * ### Configuration (environment only; nothing secret is committed)
+ * | Variable | Purpose |
+ * |---|---|
+ * | `PORT` | listen port (default 8080) |
+ * | `ADMOB_SSV_KEYS_URL` | AdMob verification-key endpoint; **Verify** the current URL |
+ * | `ADMOB_REWARDED_UNIT_IDS` | comma-separated unit ids we accept callbacks for |
+ * | `BASE_FREE_DAILY_SCANS`, `REWARDED_SCANS_PER_AD`, `MAX_REWARDED_ADS_PER_DAY` | ad/quota policy |
+ *
+ * ### Not implemented here (M2/M3 work, but you need them before launch)
+ *  - real JWT auth + the account/entitlement lookup behind [Session],
+ *  - the Postgres [ScanUsageStore] (the SQL it must run is documented on the interface),
+ *  - `POST /v1/usage/scan` idempotency records keyed on `client_request_id`,
+ *  - AI generation endpoints and their own quota consumption,
+ *  - Play purchase verification.
+ */
+fun main() {
+    val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
+    embeddedServer(Netty, port = port, host = "0.0.0.0") { module() }.start(wait = true)
+}
+
+fun Application.module(
+    clock: TimeProvider = SystemTimeProvider,
+    usageStore: ScanUsageStore? = null,
+    adConfig: ServerAdConfig = ServerAdConfig(
+        baseFreeDailyScans = System.getenv("BASE_FREE_DAILY_SCANS")?.toIntOrNull() ?: 10,
+        rewardedScansPerAd = System.getenv("REWARDED_SCANS_PER_AD")?.toIntOrNull() ?: 2,
+        maxRewardedAdsPerDay = System.getenv("MAX_REWARDED_ADS_PER_DAY")?.toIntOrNull() ?: 3,
+    ),
+    telemetry: ServerTelemetry = ServerTelemetry { event, properties ->
+        // Structured, identifier-free. Ship these to your metrics backend; never log user ids.
+        log.info("ad_event={} {}", event, properties)
+    },
+    userZones: UserZoneLookup = UserZoneLookup { null },
+    sessionResolver: (suspend (io.ktor.server.application.ApplicationCall) -> Session?)? = null,
+) {
+    install(ContentNegotiation) {
+        json(
+            Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                explicitNulls = false
+            },
+        )
+    }
+
+    install(StatusPages) {
+        exception<Throwable> { call, cause ->
+            // Never leak internals to a caller; log a correlation id instead.
+            log.error("unhandled error", cause)
+            call.respond(HttpStatusCode.InternalServerError, mapOf("code" to "server_error"))
+        }
+    }
+
+    val store = usageStore ?: InMemoryScanUsageStore().also {
+        log.warn(
+            "Using the in-memory usage store. Fine for development; replace with Postgres before " +
+                "running more than one replica — the quota limit is only as strong as this store.",
+        )
+    }
+
+    val keysUrl = System.getenv("ADMOB_SSV_KEYS_URL")
+        ?: "https://gstatic.com/admob/reward/verifier-keys.json" // Verify this URL in AdMob docs
+
+    val http = HttpClient(CIO)
+    val verifier = AdMobRewardVerifier(
+        keySource = HttpAdMobVerificationKeySource(
+            keysUrl = keysUrl,
+            fetch = { url -> http.get(url).bodyAsText() },
+            clock = clock,
+        ),
+        clock = clock,
+    )
+    val ledger = BonusScanLedger(store = store, clock = clock, config = adConfig)
+    val usage = ScanUsageService(store = store, ledger = ledger, clock = clock, config = adConfig)
+
+    routing {
+        get("/health") { call.respond(mapOf("status" to "ok")) }
+
+        adRoutes(
+            verifier = verifier,
+            ledger = ledger,
+            usage = usage,
+            sessions = com.smartstudy.server.ads.SessionResolver { call ->
+                // Placeholder: replace with the JWT middleware. Returning null makes every
+                // authenticated route answer 401 rather than inventing an identity.
+                sessionResolver?.invoke(call)
+            },
+            userZones = userZones,
+            telemetry = telemetry,
+            fallbackZone = ZoneId.of("UTC"),
+        )
+    }
+}
+
+/** Convenience for tests: a session with no premium features. */
+internal fun freeSession(userId: String, zoneId: ZoneId = ZoneId.of("UTC")) = Session(
+    userId = userId,
+    zoneId = zoneId,
+    entitlement = ResolvedEntitlement.free(com.smartstudy.core.model.UserId(userId)),
+)

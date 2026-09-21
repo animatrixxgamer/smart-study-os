@@ -1,0 +1,98 @@
+# CI for Smart Study OS.
+#
+# This pipeline is the project's guaranteed build: it compiles the app, runs every
+# unit-test suite (Android modules and the Ktor server build), and uploads an installable
+# debug APK on every push — so the app can be run on a device without any local Android
+# toolchain. This is the "use GitHub to run it" path: push, open the run, download the APK.
+#
+# Secrets are optional: without them the build falls back to Google's official TEST ad ids
+# and a placeholder API base URL (see app/build.gradle.kts), which is exactly what you want
+# for CI. Add repository secrets (ADMOB_*, API_BASE_URL, ENVIRONMENT) before a release build.
+
+name: android-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, test, assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle (with dependency caching)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write secrets.properties (test defaults if unset)
+        run: |
+          {
+            echo "ADMOB_APP_ID=${ADMOB_APP_ID:-ca-app-pub-3940256099942544~3347511713}"
+            echo "ADMOB_BANNER_UNIT_ID=${ADMOB_BANNER_UNIT_ID:-ca-app-pub-3940256099942544/6300978111}"
+            echo "ADMOB_REWARDED_UNIT_ID=${ADMOB_REWARDED_UNIT_ID:-ca-app-pub-3940256099942544/5224354917}"
+            echo "API_BASE_URL=${API_BASE_URL:-https://api.smartstudy.example/v1/}"
+            echo "ENVIRONMENT=${ENVIRONMENT:-ci}"
+          } > secrets.properties
+        env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+          ADMOB_BANNER_UNIT_ID: ${{ secrets.ADMOB_BANNER_UNIT_ID }}
+          ADMOB_REWARDED_UNIT_ID: ${{ secrets.ADMOB_REWARDED_UNIT_ID }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
+
+      # `test` is a lifecycle task in every module (Android and plain-JVM alike), so this one
+      # invocation runs the entire unit-test suite regardless of module type.
+      - name: Unit tests (all modules)
+        run: ./gradlew test --continue
+
+      - name: Server tests (Ktor reward pipeline, separate Gradle build)
+        run: ./gradlew -p server test
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartstudy-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/androidTests/
+          if-no-files-found: ignore
+
+      - name: Upload lint results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: |
+            **/build/reports/lint-results-debug.html
+            **/build/reports/lint-results-debug.xml
+          if-no-files-found: ignore

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Transport security:
+   - cleartext is disabled everywhere, including debug (use a local TLS proxy or an emulator
+     with a trusted local CA instead of enabling http://),
+   - user-installed CAs are trusted only in debug, so a proxy cannot intercept student data in
+     a release build,
+   - certificate pinning is intentionally NOT enabled here: pinning a 90-day certificate is the
+     fastest way to brick an app for users on old APKs. If your threat model requires it, pin a
+     long-lived intermediate with a backup pin and a kill-switch. **Verify** before enabling.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

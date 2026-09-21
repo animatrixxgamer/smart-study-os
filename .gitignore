@@ -1,0 +1,33 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Secrets: never commit. See docs/ENVIRONMENT.md
+secrets.properties
+.env
+*.env.local
+google-services.json
+.env.production
+
+# Generated / artifacts
+/app/release/
+/app/debug/
+/server/build/
+/server/.gradle/
+
+# Agent/tool workspace state
+.freebuff/
+/outputs/
+*.apk
+*.aab
+*.hprof

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every string a student sees around an ad. Two rules:
+   - ads are always *labelled* (policy requirement + basic honesty),
+   - the rewarded flow explains the trade before asking for it ("3 extra scans for a short ad"),
+     never after, and never with a countdown that implies an obligation.
+-->
+<resources>
+    <!-- Shown only in debug builds when Google's test ad units are in use. -->
+    <string name="ads_test_placement_label">Test ad (debug build)</string>
+    <string name="ads_preview_label">Ad</string>
+    <string name="ads_label">Ad</string>
+
+    <!-- Rewarded: bonus scans -->
+    <string name="ads_rewarded_title">Out of scans for today?</string>
+    <string name="ads_rewarded_body">Watch a short ad to get %1$d more scans. You can do this up to %2$d times today.</string>
+    <string name="ads_rewarded_cta">Watch ad for %1$d scans</string>
+    <string name="ads_rewarded_loading">Loading a short ad…</string>
+    <string name="ads_rewarded_unavailable">No ad available right now. Try again in a few minutes, or go unlimited with Premium.</string>
+    <string name="ads_rewarded_pending">Your %1$d scans are on the way. They usually appear within a minute — you don\'t need to watch another ad.</string>
+    <string name="ads_rewarded_dismiss">Got it</string>
+    <string name="ads_rewarded_confirming">Adding your %1$d scans…</string>
+    <string name="ads_rewarded_granted">%1$d scans added. Happy studying.</string>
+    <string name="ads_rewarded_cap_reached">That\'s the last bonus for today. It resets tomorrow — or remove the limit with Premium.</string>
+    <string name="ads_rewarded_failed">We couldn\'t confirm the reward. Your scans were not changed.</string>
+
+    <!-- Paywall: ad-free as a benefit -->
+    <string name="ads_remove_title">Studying without ads</string>
+    <string name="ads_remove_body">Premium removes every ad, including the ones on the dashboard and after quizzes.</string>
+
+    <!-- Consent / privacy -->
+    <string name="ads_privacy_options">Ad privacy options</string>
+    <string name="ads_privacy_explanation">We show ads to keep the free tier available. You can change your ad personalisation choice at any time.</string>
+</resources>

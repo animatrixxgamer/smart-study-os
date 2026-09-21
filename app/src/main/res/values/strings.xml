@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Localization rules used throughout this file:
+   - every user-visible string lives here; no literals in composables (lint: HardcodedText),
+   - counts use <plurals> with a `quantity` argument, because "1 card" vs "2 cards" differs in
+     most target languages and English-only concatenation breaks them,
+   - error copy states what happened and what the student can do; it never says "Error",
+   - format strings use positional args (%1$s) so translators can reorder them.
+-->
+<resources>
+    <string name="app_name">Smart Study OS</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_review">Review</string>
+    <string name="nav_tutor">Tutor</string>
+    <string name="nav_planner">Planner</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_due_today">Due today</string>
+    <string name="dashboard_streak">%1$d-day streak</string>
+    <string name="dashboard_scans_left">%1$d of %2$d scans left today</string>
+    <string name="dashboard_scans_reset">Resets at %1$s</string>
+    <string name="dashboard_empty_title">Start with one page</string>
+    <string name="dashboard_empty_body">Take a photo of your notes and we\'ll turn it into summaries, flashcards and quizzes.</string>
+    <string name="dashboard_upgrade_cta">See Premium</string>
+
+    <!-- Review -->
+    <string name="review_title">Review</string>
+    <string name="review_loading">Loading your cards…</string>
+    <string name="review_empty_title">Nothing due right now</string>
+    <string name="review_empty_body">Your next card is scheduled for %1$s. Come back then, or review ahead.</string>
+    <string name="review_review_ahead">Review ahead</string>
+    <string name="review_progress">%1$d of %2$d</string>
+    <string name="review_show_answer">Show answer</string>
+    <string name="review_button_again">Again</string>
+    <string name="review_button_hard">Hard</string>
+    <string name="review_button_good">Good</string>
+    <string name="review_button_easy">Easy</string>
+    <!-- e.g. "Good · 6 d" — the interval preview is the single most-loved detail in this screen -->
+    <string name="review_interval_preview">%1$s · %2$s</string>
+    <string name="review_interval_minutes">%1$d min</string>
+    <string name="review_interval_days">%1$d d</string>
+    <plurals name="review_remaining">
+        <item quantity="one">%1$d card left</item>
+        <item quantity="other">%1$d cards left</item>
+    </plurals>
+
+    <!-- Grounding / citations -->
+    <string name="source_button">Source</string>
+    <string name="source_page">Page %1$d</string>
+    <string name="support_verified_quote">Quoted from your material</string>
+    <string name="support_supported">Found in your material</string>
+    <string name="support_partial">Partly matches your material — check it</string>
+    <string name="support_unsupported">Not found in your material — verify before studying</string>
+    <string name="grounding_review_banner">Some parts of this summary couldn\'t be matched to your source. Tap to review them.</string>
+
+    <!-- Errors: actionable, never "Error" -->
+    <string name="error_network_title">You\'re offline</string>
+    <string name="error_network_body">We saved your progress on this device. We\'ll finish when you\'re back online.</string>
+    <string name="error_retry">Retry</string>
+    <string name="error_quota_title">That\'s all for today</string>
+    <string name="error_quota_body">You\'ve used all %1$d scans today. They reset at %2$s — or go unlimited with Premium.</string>
+    <string name="error_ungrounded_title">We couldn\'t match this to your material</string>
+    <string name="error_ungrounded_body">Try a clearer photo, better lighting, or add more of the page.</string>
+    <string name="error_provider_title">Summaries are briefly unavailable</string>
+    <string name="error_provider_body">Your material is saved. Try again in a moment.</string>
+    <string name="error_auth_expired">Your session expired. Sign in again to sync your study plan.</string>
+
+    <!-- Billing -->
+    <string name="paywall_title">Study smarter, not longer</string>
+    <string name="paywall_restore">Restore purchases</string>
+    <string name="paywall_pending_title">Confirming your purchase</string>
+    <string name="paywall_pending_body">This can take a little while with some payment methods. You\'ll get access automatically — no need to pay again.</string>
+    <string name="paywall_revoked_title">Your subscription ended</string>
+    <string name="paywall_revoked_body">Your study data is safe. Resubscribe to get Premium features back.</string>
+    <string name="paywall_grace_banner">We couldn\'t take this month\'s payment. Update your payment method to keep Premium.</string>
+    <string name="paywall_offline">Prices need a connection. Reconnect to see current offers.</string>
+
+    <!-- Privacy & ads -->
+    <string name="privacy_title">Privacy and ads</string>
+    <string name="privacy_ads_intro">The free tier is supported by ads. Premium removes them.</string>
+    <string name="privacy_ads_personalised">Right now ads can be personalised using your advertising ID. You can change this any time.</string>
+    <string name="privacy_ads_non_personalised">You chose non-personalised ads. They still appear, but are not tailored using your advertising ID.</string>
+    <string name="privacy_ads_undecided">We haven\'t asked you yet about ad personalisation. Ads stay off until you decide.</string>
+    <string name="privacy_ads_unavailable">Ad settings aren\'t available on this device right now.</string>
+    <string name="privacy_ads_options_button">Ad privacy options</string>
+    <string name="privacy_ads_what_we_share">What our ad partner receives: your advertising ID, device information and approximate location — never the pages you scan, your notes, cards or quizzes.</string>
+    <string name="privacy_remove_ads_cta">Get Premium and remove ads</string>
+    <string name="privacy_learn_more">Read the privacy policy</string>
+
+    <!-- Subject list -->
+    <string name="subjects_title">Subjects</string>
+    <string name="subjects_empty_title">No subjects yet</string>
+    <string name="subjects_empty_body">Scan a page or paste your notes and we\'ll set up your first subject.</string>
+    <string name="subjects_material_count">%1$d materials</string>
+
+    <!-- Quiz results -->
+    <string name="quiz_results_title">Quiz results</string>
+    <string name="quiz_results_score">You scored %1$d%%</string>
+    <string name="quiz_results_review">Review missed questions</string>
+    <string name="quiz_results_retake">Retake quiz</string>
+
+    <!-- Review summary -->
+    <string name="review_summary_title">Session complete</string>
+    <string name="review_summary_count">You reviewed %1$d cards</string>
+    <string name="review_summary_again">Study more</string>
+    <string name="review_summary_mastered">%1$d cards mastered — they\'ll come back in about three weeks.</string>
+
+    <!-- Scan-to-Notes -->
+    <string name="scan_title">Scan</string>
+    <string name="scan_quota_banner">%1$s scans left today</string>
+    <string name="scan_pick_photo">Choose a photo</string>
+    <string name="scan_privacy_note">Text is recognised on your device. Nothing leaves your phone until you tap Generate.</string>
+    <string name="scan_text_hint">…or paste your notes here</string>
+    <string name="scan_text_label">Notes text</string>
+    <string name="scan_generate">Generate summary &amp; flashcards</string>
+    <string name="scan_ocr_running">Reading your photo…</string>
+    <string name="scan_generating">Creating your summary and flashcards…</string>
+    <string name="scan_needs_review">Some parts need a quick check against your source</string>
+    <string name="scan_coverage">%1$d%% matched to your material</string>
+    <string name="scan_cards_generated">%1$d flashcards created</string>
+    <string name="scan_done">Done</string>
+    <string name="scan_quota_blocked_body">You\'ve used today\'s free scans. They reset at midnight — or watch a short ad in the dashboard for bonus scans.</string>
+    <string name="scan_back_to_dashboard">Back to dashboard</string>
+    <string name="scan_error_too_little">There isn\'t enough text here yet</string>
+    <string name="scan_error_ocr">We couldn\'t read that photo</string>
+    <string name="scan_error_ocr_body">Try a clearer photo with good lighting — or paste the text instead.</string>
+
+    <!-- Content descriptions (accessibility: every icon-only control needs one) -->
+    <string name="cd_back">Back</string>
+    <string name="cd_citation_verified">Citation verified against your source</string>
+    <string name="cd_citation_unsupported">No source found for this statement</string>
+    <string name="cd_scan_camera">Open camera to scan notes</string>
+</resources>

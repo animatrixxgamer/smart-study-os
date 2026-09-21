@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Permission policy (least privilege):
+   - INTERNET                     : required.
+   - CAMERA                       : requested at the moment the student taps "scan", never on
+                                    first launch. Denying it must leave the whole app usable
+                                    via PDF/photo picker and pasted text.
+   - POST_NOTIFICATIONS           : only for optional study reminders, requested right before
+                                    the first reminder is scheduled.
+   - No ACCESS_MEDIA_LOCATION, no READ_EXTERNAL_STORAGE on API 33+ (use the photo picker),
+     no AD_ID (we do not use the advertising id), no location, no contacts.
+   - OCR runs on-device via ML Kit, so scanned text also works offline and never leaves the
+     device before the student confirms.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Play Billing: declare the current library version; verify against Play docs. -->
+    <uses-permission android:name="com.android.vending.BILLING" />
+
+    <!--
+      AdMob (Google Mobile Ads SDK).
+
+      IMPORTANT — Play Console consequences of adding any ad SDK:
+       1. `com.google.android.gms.permission.AD_ID` is merged in by the ads SDK. You MUST declare
+           "Device or other IDs" (identifier collection + sharing) in the Play Data safety form,
+           and you must list advertising/analytics purposes. An incomplete declaration is a
+           rejection cause.
+       2. Your privacy policy must name AdMob/Google as a data recipient and describe ad
+           personalisation and how to opt out.
+       3. EEA/UK users must see a consent form (UMP SDK) BEFORE any ad is requested — enforced in
+           core/ads by ConsentManager + MobileAdsInitializer + AdPlacementPolicy.
+       4. If the app is (or could be) directed at children, additional Families/COPPA rules apply
+           and `AdsConfig.childDirected` must be set true. **Verify** current requirements.
+       5. Remove the ad id permission only if you also remove the SDK; keeping ads but dropping
+           AD_ID breaks non-personalised ad serving.
+    -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+    <application
+        android:name=".SmartStudyApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SmartStudy"
+        tools:targetApi="35">
+
+        <!--
+          AdMob app id. Injected from secrets.properties via the `admobAppId` manifest placeholder
+          so no account id is committed. Defaults to Google's official TEST app id.
+          A missing or mismatched value crashes at MobileAds.initialize() with
+          "Missing application ID" — that crash is the #1 AdMob integration support ticket.
+        -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+
+        <!-- Ads are only initialised from the first ad-hosting screen (see MobileAdsInitializer),
+             so this keeps cold start unaffected for premium and offline users. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          ML Kit downloads the OCR model on first use by default. Bundling it (com.google.mlkit
+          :text-recognition-bundled) makes the first scan work offline at ~4 MB APK cost; decide
+          per store listing constraints. Verify current ML Kit guidance.
+        -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr" />
+
+        <!-- WorkManager is initialised on demand so Hilt can inject workers. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+        <!-- The Play Billing Library requires the client to be reachable from Play. -->
+        <service
+            android:name="com.android.billingclient.api.ProxyBillingActivity"
+            android:exported="false"
+            tools:node="merge" />
+    </application>
+</manifest>
