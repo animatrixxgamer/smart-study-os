@@ -24,6 +24,7 @@ google-services.json
 /app/debug/
 /server/build/
 /server/.gradle/
+*.zip
 
 # Agent/tool workspace state
 .freebuff/
