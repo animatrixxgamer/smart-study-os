@@ -36,7 +36,7 @@ data class SchedulingState(
     /** Current inter-repetition interval in whole days. 0 == learning/relearning. */
     val intervalDays: Int = 0,
     /** SM-2 ease factor. Never below [SchedulingConfig.minEaseFactor]. */
-    val easeFactor: Double = SchedulingConfig.initialEaseFactor,
+    val easeFactor: Double = SchedulingConfig.DEFAULT_INITIAL_EASE_FACTOR,
     val dueAt: Instant,
     val lastReviewedAt: Instant? = null,
     /** Total lapses; drives "leech" detection in premium retention analytics. */
@@ -65,7 +65,7 @@ data class ReviewLog(
  * power users: shorter initial intervals so the first session feels productive.
  */
 data class SchedulingConfig(
-    val initialEaseFactor: Double = 2.5,
+    val initialEaseFactor: Double = DEFAULT_INITIAL_EASE_FACTOR,
     val minEaseFactor: Double = 1.3,
     /** Addition to canonical SM-2, which leaves EF unbounded. See `Sm2Scheduler` decision 4. */
     val maxEaseFactor: Double = 3.0,
@@ -99,6 +99,9 @@ data class SchedulingConfig(
     }
 
     companion object {
+        /** Canonical SM-2 starting ease; the shared default for [SchedulingState.easeFactor]. */
+        const val DEFAULT_INITIAL_EASE_FACTOR = 2.5
+
         /** Free tier: canonical SM-2, no fuzz, no retention analytics. */
         val BASIC = SchedulingConfig()
 
