@@ -16,6 +16,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      make_release:
+        description: 'Also publish the APK as a GitHub Release'
+        type: boolean
+        default: false
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -96,3 +101,31 @@ jobs:
             **/build/reports/lint-results-debug.html
             **/build/reports/lint-results-debug.xml
           if-no-files-found: ignore
+
+  # Optional: every push already publishes the APK as a run artifact (above). Tick
+  # "make_release" when running the workflow manually to ALSO pin that APK under the
+  # repo's Releases page with a stable link you can share. Tagged per run, prerelease,
+  # so it never masquerades as a store-quality build.
+  release:
+    name: Publish APK to Releases
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.make_release == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          name: smartstudy-debug-apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-build-${{ github.run_number }}
+          name: Debug build ${{ github.run_number }}
+          body: |
+            Automated debug APK. Install by sideloading (allow "install unknown apps").
+            Ad unit ids are test ids unless release secrets were provided.
+          files: app-debug.apk
+          prerelease: true
