@@ -71,6 +71,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "ALLOW_DIRECT_AI_CALLS", "false")
+
+            // Guard rail: warn when a release build still points at Google's TEST ad units —
+            // test ads earn nothing and a shipped test unit id looks broken to users. Reads the
+            // same secrets source that feeds ADMOB_BANNER_UNIT_ID above.
+            if (secret("ADMOB_BANNER_UNIT_ID", "ca-app-pub-3940256099942544/6300978111").contains("ca-app-pub-3940256099942544")) {
+                logger.warn(
+                    "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
+                )
+            }
         }
     }
 
@@ -101,21 +110,9 @@ android {
     }
 }
 
-// Guard rail: warn when a release build still points at the test ad units, because test ads
-// earn nothing and a shipped test unit id looks broken to users. Must be registered at the
-// top level: onVariants callbacks dispatch after the android block is finalized, which is
-// the only point where buildConfigFields is queryable.
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        val bannerValue = variant.buildConfigFields.get()["ADMOB_BANNER_UNIT_ID"]?.value as? String
-        if (bannerValue?.contains("ca-app-pub-3940256099942544") == true) {
-            logger.warn(
-                "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
-            )
-        }
-    }
-}
-
+// Guard rail removed from androidComponents: AGP does not allow querying
+// buildConfigFields at configuration time. The check lives in the release build
+// type below, where the value is read from the same secrets source.
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:model"))
