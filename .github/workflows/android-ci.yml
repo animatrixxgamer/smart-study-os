@@ -42,8 +42,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # `platform-tools` only: the action's default list also installs the legacy `tools`
+      # package, which Google has retired from the sdkmanager repository — installing it fails
+      # the whole setup step. AGP auto-downloads whatever platforms/build-tools the build needs.
+      # **Verify** action inputs if android-actions/setup-android bumps major versions.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Setup Gradle (with dependency caching)
         uses: gradle/actions/setup-gradle@v4
