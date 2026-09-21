@@ -68,6 +68,15 @@ class UmpConsentManager(
         else -> ConsentStatus.DENIED
     }
 
+    /** Non-suspending read of the current consent state, for use inside SDK callbacks. */
+    private fun statusNow(): ConsentStatus = when {
+        !consentInformation.canRequestAds() -> ConsentStatus.UNKNOWN
+        consentInformation.consentStatus == ConsentInformation.ConsentStatus.OBTAINED -> ConsentStatus.OBTAINED
+        consentInformation.consentStatus == ConsentInformation.ConsentStatus.NOT_REQUIRED -> ConsentStatus.OBTAINED
+        consentInformation.consentStatus == ConsentInformation.ConsentStatus.REQUIRED -> ConsentStatus.UNKNOWN
+        else -> ConsentStatus.DENIED
+    }
+
     override suspend fun requestConsentIfRequired(activity: Activity): ConsentResult {
         val parameters = ConsentRequestParameters.Builder()
             .setTagForUnderAgeOfConsent(false) // set true only if the app is child-directed
@@ -100,7 +109,7 @@ class UmpConsentManager(
         }
 
         if (!consentInformation.isConsentFormAvailable()) {
-            return ConsentResult.Resolved(status())
+            return ConsentResult.Resolved(statusNow())
         }
 
         return suspendCancellableCoroutine { continuation ->
@@ -110,7 +119,7 @@ class UmpConsentManager(
                 } else if (consentInformation.consentStatus == ConsentInformation.ConsentStatus.REQUIRED) {
                     continuation.resume(ConsentResult.Dismissed)
                 } else {
-                    continuation.resume(ConsentResult.Resolved(status()))
+                    continuation.resume(ConsentResult.Resolved(statusNow()))
                 }
             }
         }

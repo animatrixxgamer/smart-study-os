@@ -43,6 +43,7 @@ class Sm2SchedulerTest {
         dueAt = dueAt,
         lapses = lapses,
         totalReviews = totalReviews,
+        updatedAt = dueAt,
     )
 
     private fun review(
@@ -123,7 +124,7 @@ class Sm2SchedulerTest {
     // ---- lapses ----------------------------------------------------------------------
 
     @Test
-    fun `again is a lapse: repetitions reset and a short relearn step is scheduled`() {
+    fun `again is a lapse - repetitions reset and a short relearn step is scheduled`() {
         val result = review(state(repetitions = 5, intervalDays = 60, lapses = 2), Rating.AGAIN)
 
         assertThat(result.wasLapse).isTrue()
@@ -237,7 +238,7 @@ class Sm2SchedulerTest {
     }
 
     @Test
-    fun `scheduler is pure: identical inputs produce identical outputs`() {
+    fun `scheduler is pure - identical inputs produce identical outputs`() {
         val start = state(repetitions = 2, intervalDays = 6)
         assertThat(review(start, Rating.GOOD)).isEqualTo(review(start, Rating.GOOD))
     }

@@ -280,6 +280,7 @@ interface ReviewDao {
 
     @Query("SELECT COUNT(DISTINCT study_day_key) FROM review_logs WHERE study_day_key BETWEEN :fromDayKey AND :toDayKey")
     suspend fun activeDayCountBetween(fromDayKey: String, toDayKey: String): Int
+}
 
 /** Projection for the review queue: only what the UI renders. */
 data class DueCardRow(

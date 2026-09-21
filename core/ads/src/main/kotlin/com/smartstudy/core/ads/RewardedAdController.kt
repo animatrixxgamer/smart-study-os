@@ -79,9 +79,11 @@ class RewardedAdController(
             request,
             object : RewardedAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedAd) {
-                    ad.serverSideVerificationOptions = ServerSideVerificationOptions.Builder()
-                        .setCustomData("$userId:$clientRequestId")
-                        .build()
+                    ad.setServerSideVerificationOptions(
+                        ServerSideVerificationOptions.Builder()
+                            .setCustomData("$userId:$clientRequestId")
+                            .build(),
+                    )
                     loaded = ad
                     _state.value = RewardedState.Ready(scansGranted = config.rewardedScansPerAd)
                 }

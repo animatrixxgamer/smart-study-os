@@ -42,7 +42,7 @@ data class RawGeneration(
     val claims: List<RawClaim>,
     val provenance: GenerationProvenance,
     /** Provider-reported token usage, for cost monitoring (no user content). */
-    val usage: AiUsage = AiUsage.EMPTY,
+    val usage: AiUsage = AiUsage(),
 ) {
     companion object {
         /** For quiz: each question is a claim whose text is the stem. */
