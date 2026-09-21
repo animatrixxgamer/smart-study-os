@@ -74,19 +74,6 @@ android {
         }
     }
 
-    // Guard rail: fail a release build that still points at the test ad units, because test ads
-    // earn nothing and a shipped test unit id looks broken to users.
-    androidComponents {
-        onVariants(selector().withBuildType("release")) { variant ->
-            val bannerValue = variant.buildConfigFields.get()["ADMOB_BANNER_UNIT_ID"]?.value as? String
-            if (bannerValue?.contains("ca-app-pub-3940256099942544") == true) {
-                logger.warn(
-                    "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
-                )
-            }
-        }
-    }
-
     // Never ship a build without Play's required signing. Verify the current Billing Library
     // version requirement and Play Console deadlines before each release.
     bundle {
@@ -111,6 +98,21 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// Guard rail: warn when a release build still points at the test ad units, because test ads
+// earn nothing and a shipped test unit id looks broken to users. Must be registered at the
+// top level: onVariants callbacks dispatch after the android block is finalized, which is
+// the only point where buildConfigFields is queryable.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val bannerValue = variant.buildConfigFields.get()["ADMOB_BANNER_UNIT_ID"]?.value as? String
+        if (bannerValue?.contains("ca-app-pub-3940256099942544") == true) {
+            logger.warn(
+                "WARNING: release build is using Google's TEST banner unit id — check ADMOB_BANNER_UNIT_ID in secrets.properties before uploading to Play.",
+            )
+        }
     }
 }
 
