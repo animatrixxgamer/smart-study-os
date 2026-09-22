@@ -36,7 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.R
-import com.smartstudy.app.SmartStudyTheme
+import com.smartstudy.app.ui.theme.SmartStudyTheme
 import com.smartstudy.core.ads.AdAnalytics
 import com.smartstudy.core.ads.RewardedAdController
 import com.smartstudy.core.ads.RewardedState

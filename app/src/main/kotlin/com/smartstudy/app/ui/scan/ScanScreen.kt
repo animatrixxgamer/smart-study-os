@@ -4,22 +4,34 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +43,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +53,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
+import com.smartstudy.app.ui.theme.GradientButton
+import com.smartstudy.app.ui.theme.SemanticTheme
+import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.model.Flashcard
 import com.smartstudy.core.model.GroundedClaim
 import com.smartstudy.core.model.NoteDoc
@@ -110,7 +127,6 @@ fun ScanScreen(
             )
 
             ScanUiState.OcrRunning -> StepIndicator(stringResource(R.string.scan_ocr_running))
-
             ScanUiState.Generating -> StepIndicator(stringResource(R.string.scan_generating))
 
             is ScanUiState.Result -> ResultStep(
@@ -147,28 +163,24 @@ private fun InputStep(
                 text = stringResource(R.string.scan_quota_banner, quotaBanner),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.enterAnimation(0),
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
-                Text(
-                    text = stringResource(R.string.scan_pick_photo),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
+        GradientButton(
+            text = stringResource(R.string.scan_pick_photo),
+            icon = Icons.Outlined.PhotoLibrary,
+            onClick = {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            modifier = Modifier.enterAnimation(1),
+        )
 
         Text(
             text = stringResource(R.string.scan_privacy_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.enterAnimation(2),
         )
 
         OutlinedTextField(
@@ -176,51 +188,106 @@ private fun InputStep(
             onValueChange = onTextChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 160.dp),
+                .heightIn(min = 160.dp)
+                .enterAnimation(3),
             placeholder = { Text(stringResource(R.string.scan_text_hint)) },
             label = { Text(stringResource(R.string.scan_text_label)) },
+            shape = RoundedCornerShape(16.dp),
         )
 
-        Button(
+        GradientButton(
+            text = stringResource(R.string.scan_generate),
+            icon = Icons.Outlined.DocumentScanner,
             onClick = onGenerate,
             enabled = text.trim().length >= MIN_VISIBLE_CHARS,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.scan_generate))
-        }
+            modifier = Modifier.enterAnimation(4),
+        )
     }
 }
 
+/**
+ * Busy state for OCR / generation. The scanner icon pulses so the wait reads as "working", not
+ * "stuck"; the label names the stage. Generation can take tens of seconds — an honest busy state
+ * is what keeps a student from killing the app mid-request.
+ */
 @Composable
 private fun StepIndicator(label: String) {
+    val transition = rememberInfiniteTransition(label = "busyPulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 800),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "busyPulseScale",
+    )
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        CircularProgressIndicator()
-        Text(label, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .graphicsLayer { scaleX = pulse; scaleY = pulse }
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.DocumentScanner,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp),
+            )
+        }
+        Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
     }
 }
 
 @Composable
 private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.enterAnimation(0),
+        ) {
+            Icon(
+                Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = SemanticTheme.colors.success,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = stringResource(R.string.scan_result_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+
+        Text(                text = stringResource(R.string.scan_coverage, state.coveragePercent),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.enterAnimation(1),
+        )
+
         if (state.needsReview) {
             Text(
                 text = stringResource(R.string.scan_needs_review),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.enterAnimation(1),
             )
         }
-        Text(
-            text = stringResource(R.string.scan_coverage, state.coveragePercent),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
 
         state.note?.let { note -> NoteCard(note) }
 
@@ -228,20 +295,30 @@ private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit) {
             Text(
                 text = stringResource(R.string.scan_cards_generated, state.cards.size),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier
+                    .enterAnimation(2)
+                    .semantics { heading() },
             )
-            state.cards.forEach { card -> FlashcardPreview(card) }
+            state.cards.forEachIndexed { index, card -> FlashcardPreview(card, index) }
         }
 
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text(stringResource(R.string.scan_done))
-        }
+        GradientButton(
+            text = stringResource(R.string.scan_done),
+            onClick = onDone,
+            modifier = Modifier.enterAnimation(3).padding(bottom = 24.dp),
+        )
     }
 }
 
 @Composable
 private fun NoteCard(note: NoteDoc) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterAnimation(2),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(20.dp),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = note.title,
@@ -273,8 +350,14 @@ private fun ClaimRow(claim: GroundedClaim) {
 }
 
 @Composable
-private fun FlashcardPreview(card: Flashcard) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+private fun FlashcardPreview(card: Flashcard, index: Int) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterAnimation(3 + index % 4),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(18.dp),
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = card.front.plainText,
@@ -292,7 +375,9 @@ private fun FlashcardPreview(card: Flashcard) {
 @Composable
 private fun QuotaBlockedStep(onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -306,7 +391,9 @@ private fun QuotaBlockedStep(onBack: () -> Unit) {
             text = stringResource(R.string.scan_quota_blocked_body),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onBack) { Text(stringResource(R.string.scan_back_to_dashboard)) }
     }
 }
@@ -314,7 +401,9 @@ private fun QuotaBlockedStep(onBack: () -> Unit) {
 @Composable
 private fun FailedStep(state: ScanUiState.Failed, onRetry: () -> Unit, onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -336,9 +425,11 @@ private fun FailedStep(state: ScanUiState.Failed, onRetry: () -> Unit, onBack: (
             ),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Spacer(Modifier.height(8.dp))
         if (state.retryable) {
-            Button(onClick = onRetry) { Text(stringResource(R.string.error_retry)) }
+            GradientButton(text = stringResource(R.string.error_retry), onClick = onRetry)
         }
         OutlinedButton(onClick = onBack) { Text(stringResource(R.string.scan_back_to_dashboard)) }
     }

@@ -4,58 +4,79 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.WorkspacePremium
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.scaleimport androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
 import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
 import com.smartstudy.app.ui.scan.ScanRoute
-import dagger.hilt.android.AndroidEntryPoint
+import com.smartstudy.app.ui.theme.BrandColors
+import com.smartstudy.app.ui.theme.GradientButton
+import com.smartstudy.app.ui.theme.SemanticTheme
+import com.smartstudy.app.ui.theme.ShimmerBox
+import com.smartstudy.app.ui.theme.StatCard
+import com.smartstudy.app.ui.theme.StreakFlame
+import com.smartstudy.app.ui.theme.QuotaProgressBar
+import com.smartstudy.app.ui.theme.enterAnimation
+import com.smartstudy.app.ui.theme.heroGradientBrush
+import com.smartstudy.app.ui.theme.SmartStudyTheme
 
 /**
  * Single-activity Compose host.
@@ -78,43 +99,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/**
- * Theme.
- *
- *  - Material 3 with an explicit brand scheme for the neutral palette.
- *  - **Dynamic colour is enabled only if the product allows it.** Here it is OFF by default
- *    (see [useDynamicColor]): quiz feedback colours (correct/incorrect) must stay unambiguous,
- *    and a wallpaper-derived palette can render "incorrect" red as something close to "correct"
- *    green. Turn it on only with a contrast-validated mapping.
- *  - Semantic colours from the scheme are used everywhere; no raw hex in screens.
- */
-@Composable
-fun SmartStudyTheme(
-    darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme(),
-    useDynamicColor: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        useDynamicColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-
-        darkTheme -> darkColorScheme(
-            primary = Color(0xFF9FC2FF),
-            secondary = Color(0xFFB9C8E4),
-            surface = Color(0xFF111318),
-        )
-
-        else -> lightColorScheme(
-            primary = Color(0xFF2E5AAC),
-            secondary = Color(0xFF5A6B8C),
-            surface = Color(0xFFFFFBFF),
-        )
-    }
-
-    MaterialTheme(colorScheme = colorScheme, content = content)
-}
-
 /** Destinations as data, so deep links and analytics names come from one place. */
 enum class Destination(val route: String) {
     DASHBOARD("dashboard"),
@@ -128,6 +112,8 @@ enum class Destination(val route: String) {
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
 private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destination.REVIEW)
 
+private data class TabVisual(val filled: ImageVector, val outlined: ImageVector, val labelRes: Int)
+
 @Composable
 fun AppRoot() {
     val navController = rememberNavController()
@@ -135,10 +121,30 @@ fun AppRoot() {
     val currentDestination = backStackEntry?.destination
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 3.dp,
+            ) {
                 bottomTabs.forEach { destination ->
                     val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                    val visual = when (destination) {
+                        Destination.DASHBOARD -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
+                        Destination.SCAN -> TabVisual(Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, R.string.nav_scan)
+                        Destination.REVIEW -> TabVisual(Icons.Filled.Style, Icons.Outlined.Style, R.string.nav_review)
+                        Destination.PAYWALL -> TabVisual(Icons.Outlined.WorkspacePremium, Icons.Outlined.WorkspacePremium, R.string.paywall_title)
+                    }
+                    // The selected tab's icon gently springs up and swaps to its filled variant —
+                    // small motion, but it makes the tab switch feel acknowledged.
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.15f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "tabIconScale",
+                    )
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
@@ -151,25 +157,18 @@ fun AppRoot() {
                             }
                         },
                         icon = {
-                            val (icon, labelRes) = when (destination) {
-                                Destination.DASHBOARD -> Icons.Outlined.Dashboard to R.string.nav_dashboard
-                                Destination.SCAN -> Icons.Outlined.DocumentScanner to R.string.nav_scan
-                                Destination.REVIEW -> Icons.Outlined.Style to R.string.nav_review
-                                Destination.PAYWALL -> Icons.Outlined.WorkspacePremium to R.string.paywall_title
-                            }
-                            // Icon-only controls must carry a content description for TalkBack.
-                            Icon(icon, contentDescription = stringResource(labelRes))
-                        },
-                        label = {
-                            Text(
-                                when (destination) {
-                                    Destination.DASHBOARD -> stringResource(R.string.nav_dashboard)
-                                    Destination.SCAN -> stringResource(R.string.nav_scan)
-                                    Destination.REVIEW -> stringResource(R.string.nav_review)
-                                    Destination.PAYWALL -> stringResource(R.string.paywall_title)
-                                },
+                            Icon(
+                                imageVector = if (selected) visual.filled else visual.outlined,
+                                contentDescription = null, // the label below carries the name for TalkBack
+                                modifier = Modifier.scale(iconScale),
                             )
                         },
+                        label = { Text(stringResource(visual.labelRes)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
                     )
                 }
             }
@@ -201,9 +200,9 @@ fun AppRoot() {
 /**
  * Dashboard.
  *
- * Every state a student can hit is rendered deliberately: loading, empty (first run), error with
- * retry, and the quota banner. Skeleton-vs-spinner and empty-vs-error choices are product
- * decisions, so they are explicit here rather than accidental.
+ * Every state a student can hit is rendered deliberately: loading (skeleton, not a spinner),
+ * empty (first run), error with retry, and the quota card. The brand hero gradient bleeds down
+ * from the top of the screen; numbers animate up so progress feels earned.
  */
 @Composable
 fun DashboardRoute(
@@ -265,82 +264,167 @@ fun DashboardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Brush.verticalGradient(SemanticTheme.colors.heroGradient))
+            .verticalScroll(rememberScrollState())
             .safeDrawingPadding()
-            .padding(24.dp),
+            .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.dashboard_ready_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .enterAnimation(0)
+                .semantics { heading() },
+        )
+
         when (state) {
             DashboardState.Loading -> {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.review_loading))
+                ShimmerBox(Modifier.fillMaxWidth().height(96.dp))
+                ShimmerBox(Modifier.fillMaxWidth().height(140.dp))
+                ShimmerBox(Modifier.fillMaxWidth().height(52.dp))
             }
 
             DashboardState.Empty -> {
                 Text(
                     text = stringResource(R.string.dashboard_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.enterAnimation(1),
                 )
                 Text(
                     text = stringResource(R.string.dashboard_empty_body),
                     style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.enterAnimation(2),
                 )
-                Button(onClick = onScanClick, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.nav_scan))
-                }
+                GradientButton(
+                    text = stringResource(R.string.dashboard_scan_cta),
+                    icon = Icons.Outlined.DocumentScanner,
+                    onClick = onScanClick,
+                    modifier = Modifier.enterAnimation(3),
+                )
             }
 
             is DashboardState.Content -> {
-                Text(stringResource(R.string.dashboard_due_today),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(pluralStringResource(R.plurals.review_remaining, state.dueToday, state.dueToday))
-                Text(stringResource(R.string.dashboard_streak, state.streakDays))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatCard(
+                        value = state.dueToday,
+                        label = stringResource(R.string.dashboard_to_review),
+                        icon = Icons.Outlined.Inbox,
+                        accent = BrandColors.Violet400,
+                        modifier = Modifier
+                            .weight(1f)
+                            .enterAnimation(1),
+                    )
+                    StatCard(
+                        value = (state.scansLimit - state.scansUsedToday).coerceAtLeast(0),
+                        label = stringResource(R.string.dashboard_scans_left_short),
+                        icon = Icons.Outlined.PhotoCamera,
+                        accent = BrandColors.Blue500,
+                        modifier = Modifier
+                            .weight(1f)
+                            .enterAnimation(2),
+                    )
+                }
+
+                StreakFlame(days = state.streakDays, modifier = Modifier.enterAnimation(3))
 
                 if (state.vaultBlocksNewContent) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .enterAnimation(4),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        ),
+                    ) {
                         Text(
                             text = stringResource(R.string.dashboard_vault_banner, state.vaultCount),
                             modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Quota: honest numbers, a bar that fills as scans are used, and the premium
+                // escape hatch — an upsell must explain the limit, not just dangle the paywall.
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .enterAnimation(5),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            stringResource(
+                            text = stringResource(
                                 R.string.dashboard_scans_left,
                                 state.scansLimit - state.scansUsedToday,
                                 state.scansLimit,
                             ),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Text(stringResource(R.string.dashboard_scans_reset, state.resetLabel))
-                        Button(onClick = onUpgradeClick) {
-                            Text(stringResource(R.string.dashboard_upgrade_cta))
+                        QuotaProgressBar(used = state.scansUsedToday, limit = state.scansLimit)
+                        Text(
+                            text = stringResource(R.string.dashboard_scans_reset, state.resetLabel),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onUpgradeClick) {
+                            Icon(
+                                Icons.Outlined.WorkspacePremium,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.dashboard_upgrade_cta),
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
                         }
                     }
                 }
 
+                GradientButton(
+                    text = stringResource(R.string.dashboard_scan_cta),
+                    icon = Icons.Outlined.DocumentScanner,
+                    onClick = onScanClick,
+                    modifier = Modifier.enterAnimation(6),
+                )
+
                 // Footer placement: below everything the student came for.
-                adSlot()
+                Box(Modifier.enterAnimation(7)) { adSlot() }
             }
 
             is DashboardState.Failed -> {
+                Icon(
+                    Icons.Outlined.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .enterAnimation(1),
+                )
                 Text(
                     text = stringResource(state.messageRes),
                     style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.enterAnimation(2),
                 )
                 Text(
                     text = stringResource(R.string.error_provider_body),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.enterAnimation(3),
                 )
             }
         }
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -350,7 +434,6 @@ private fun DashboardEmptyPreview() {
     SmartStudyTheme { DashboardScreen(DashboardState.Empty, {}, {}) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Preview(name = "Dashboard content", showBackground = true)
 @Composable
 private fun DashboardContentPreview() {

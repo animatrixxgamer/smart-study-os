@@ -26,7 +26,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.R
-import com.smartstudy.app.SmartStudyTheme
+import com.smartstudy.app.ui.theme.SmartStudyTheme
 import com.smartstudy.app.ui.ads.AdsEnvironment
 import com.smartstudy.core.ads.ConsentStatus
 import com.smartstudy.core.model.PremiumFeature

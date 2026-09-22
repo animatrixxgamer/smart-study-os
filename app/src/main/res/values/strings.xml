@@ -19,7 +19,12 @@
 
     <!-- Dashboard -->
     <string name="dashboard_due_today">Due today</string>
+    <string name="dashboard_ready_title">Ready to study?</string>
+    <string name="dashboard_to_review">to review</string>
+    <string name="dashboard_scans_left_short">scans left</string>
+    <string name="dashboard_scan_cta">Scan your notes</string>
     <string name="dashboard_streak">%1$d-day streak</string>
+    <string name="dashboard_streak_start">Start your streak</string>
     <string name="dashboard_scans_left">%1$d of %2$d scans left today</string>
     <string name="dashboard_scans_reset">Resets at %1$s</string>
     <string name="dashboard_empty_title">Start with one page</string>
@@ -32,9 +37,14 @@
     <string name="review_loading">Loading your cards…</string>
     <string name="review_empty_title">Nothing due right now</string>
     <string name="review_empty_body">Your next card is scheduled for %1$s. Come back then, or review ahead.</string>
+    <string name="review_empty_next_today">Next up today at %1$s</string>
+    <string name="review_empty_next_tomorrow">Next card tomorrow at %1$s</string>
+    <string name="review_empty_next_later">Next card %2$s, at %1$s</string>
     <string name="review_review_ahead">Review ahead</string>
     <string name="review_progress">%1$d of %2$d</string>
     <string name="review_show_answer">Show answer</string>
+    <string name="review_question_label">Question</string>
+    <string name="review_answer_label">Answer</string>
     <string name="review_button_again">Again</string>
     <string name="review_button_hard">Hard</string>
     <string name="review_button_good">Good</string>
@@ -121,6 +131,7 @@
     <!-- Scan-to-Notes -->
     <string name="scan_title">Scan</string>
     <string name="scan_quota_banner">%1$s scans left today</string>
+    <string name="scan_result_title">Generated!</string>
     <string name="scan_pick_photo">Choose a photo</string>
     <string name="scan_privacy_note">Text is recognised on your device. Nothing leaves your phone until you tap Generate.</string>
     <string name="scan_text_hint">…or paste your notes here</string>

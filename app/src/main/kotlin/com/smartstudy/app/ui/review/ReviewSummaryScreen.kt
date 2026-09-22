@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.smartstudy.app.R
-import com.smartstudy.app.SmartStudyTheme
+import com.smartstudy.app.ui.theme.SmartStudyTheme
 import com.smartstudy.app.ui.ads.AdSlot
 import com.smartstudy.core.ads.AdPlacement
 

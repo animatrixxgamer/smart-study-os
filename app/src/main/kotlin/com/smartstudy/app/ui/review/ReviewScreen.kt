@@ -1,22 +1,35 @@
 package com.smartstudy.app.ui.review
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Help
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ReportProblem
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.South
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,11 +40,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -40,7 +58,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.R
-import com.smartstudy.app.SmartStudyTheme
+import com.smartstudy.app.ui.theme.GradientButton
+import com.smartstudy.app.ui.theme.SemanticTheme
+import com.smartstudy.app.ui.theme.ShimmerBox
+import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.model.FlashcardId
@@ -58,6 +79,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -239,132 +263,374 @@ fun ReviewScreen(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
-            .padding(24.dp),
+            .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         when (state) {
             ReviewUiState.Loading -> {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.review_loading))
+                Spacer(Modifier.height(16.dp))
+                ShimmerBox(Modifier.fillMaxWidth().height(280.dp))
+                ShimmerBox(Modifier.fillMaxWidth().height(72.dp))
             }
 
-            is ReviewUiState.Empty -> {
-                Text(
-                    stringResource(R.string.review_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                Text(
-                    stringResource(R.string.review_empty_body, state.nextDueAt.toString()),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                OutlinedButton(onClick = onReviewAhead) {
-                    Text(stringResource(R.string.review_review_ahead))
-                }
-            }
+            is ReviewUiState.Empty -> EmptyReview(state, onReviewAhead)
 
-            is ReviewUiState.Reviewing -> {
-                LinearProgressIndicator(
-                    progress = { state.index.toFloat() / state.total.coerceAtLeast(1) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(stringResource(R.string.review_progress, state.index + 1, state.total))
+            is ReviewUiState.Reviewing -> ReviewingCard(
+                state = state,
+                onReveal = onReveal,
+                onRate = onRate,
+            )
 
-                Text(
-                    text = state.card.front,
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.testTag("review_front").semantics { heading() },
-                )
+            is ReviewUiState.Failed -> FailedReview(state, onReviewAhead)
+        }
+    }
+}
 
-                if (!state.showingAnswer) {
-                    Button(onClick = onReveal, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.review_show_answer))
-                    }
-                } else {
-                    Text(
-                        text = state.card.back,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.testTag("review_back"),
-                    )
-                    GroundingBadge(state.card.support)
-                    RatingButtons(labels = state.card.intervalLabels, onRate = onRate)
-                }
-            }
+@Composable
+private fun EmptyReview(state: ReviewUiState.Empty, onReviewAhead: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Event,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(40.dp)
+                    .enterAnimation(0),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = stringResource(R.string.review_empty_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .enterAnimation(1)
+                .semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = humanizedNextDue(state.nextDueAt),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.enterAnimation(2),
+        )
+        Spacer(Modifier.height(24.dp))
+        GradientButton(
+            text = stringResource(R.string.review_review_ahead),
+            icon = Icons.Outlined.Bolt,
+            onClick = onReviewAhead,
+            modifier = Modifier.enterAnimation(3),
+        )
+    }
+}
 
-            is ReviewUiState.Failed -> {
-                Text(stringResource(state.messageRes), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.error_network_body))
-                if (state.retryable) {
-                    Button(onClick = onReviewAhead) { Text(stringResource(R.string.error_retry)) }
-                }
-            }
+/**
+ * The raw `2026-09-22T15:12:44.780737Z` students saw is gone: "today at 3:12 PM", "tomorrow at
+ * 9:00 AM", or "on Mon, 24 Sept at 9:00 AM" — computed for the device's zone and locale.
+ */
+@Composable
+private fun humanizedNextDue(due: Instant): String {
+    val resources = LocalContext.current.resources
+    fun text(resId: Int, vararg args: Any) = resources.getString(resId, *args)
+    val zone = ZoneId.systemDefault()
+    val dueLocal = due.atZone(zone)
+    val nowLocal = Instant.now().atZone(zone)
+    val time = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()).format(dueLocal)
+    val today = nowLocal.toLocalDate()
+    val dueDate = dueLocal.toLocalDate()
+    return when {
+        dueDate == today -> text(R.string.review_empty_next_today, time)
+        dueDate == today.plusDays(1) -> text(R.string.review_empty_next_tomorrow, time)
+        else -> text(
+            R.string.review_empty_next_later,
+            time,
+            DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()).format(dueDate),
+        )
+    }
+}
+
+@Composable
+private fun ReviewingCard(
+    state: ReviewUiState.Reviewing,
+    onReveal: () -> Unit,
+    onRate: (Rating) -> Unit,
+) {
+    val progress by animateFloatAsState(
+        targetValue = (state.index + 1).toFloat() / state.total.coerceAtLeast(1),
+        animationSpec = tween(300),
+        label = "reviewProgress",
+    )
+    LinearProgressIndicator(
+        progress = { progress },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp)),
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+    Text(
+        text = stringResource(R.string.review_progress, state.index + 1, state.total),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    FlipCard(
+        showingBack = state.showingAnswer,
+        front = {
+            QuestionFace(
+                label = stringResource(R.string.review_question_label),
+                text = state.card.front,
+                onReveal = onReveal,
+            )
+        },
+        back = {
+            AnswerFace(
+                label = stringResource(R.string.review_answer_label),
+                text = state.card.back,
+                support = state.card.support,
+            )
+        },
+    )
+
+    if (state.showingAnswer) {
+        RatingButtons(labels = state.card.intervalLabels, onRate = onRate)
+    }
+}
+
+/**
+ * A two-phase card flip: the container rotates 0°→180°; the question face is visible below 90°
+ * and the answer face above it (counter-rotated so its text is never mirrored). Perspective comes
+ * from an enlarged camera distance. Reverting (a new card loads) animates the flip back.
+ */
+@Composable
+private fun FlipCard(
+    showingBack: Boolean,
+    front: @Composable () -> Unit,
+    back: @Composable () -> Unit,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (showingBack) 180f else 0f,
+        animationSpec = tween(420),
+        label = "cardFlip",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { cameraDistance = 12f * density },
+    ) {
+        if (rotation <= 90f) {
+            Box(Modifier.graphicsLayer { rotationY = rotation }) { front() }
+        } else {
+            Box(Modifier.graphicsLayer { rotationY = rotation - 180f }) { back() }
+        }
+    }
+}
+
+@Composable
+private fun QuestionFace(label: String, text: String, onReveal: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(24.dp)
+            .testTag("review_front"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        GradientButton(
+            text = stringResource(R.string.review_show_answer),
+            icon = Icons.AutoMirrored.Outlined.Help,
+            onClick = onReveal,
+        )
+    }
+}
+
+@Composable
+private fun AnswerFace(label: String, text: String, support: SupportLevel) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(24.dp)
+            .testTag("review_back"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.secondary,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(text = text, style = MaterialTheme.typography.titleLarge)
+        GroundingBadge(support)
+    }
+}
+
+@Composable
+private fun FailedReview(state: ReviewUiState.Failed, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            Icons.Outlined.CloudOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(44.dp)
+                .enterAnimation(0),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(state.messageRes),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.enterAnimation(1),
+        )
+        Text(
+            stringResource(R.string.error_network_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.enterAnimation(2),
+        )
+        Spacer(Modifier.height(20.dp))
+        if (state.retryable) {
+            GradientButton(
+                text = stringResource(R.string.error_retry),
+                icon = Icons.Outlined.Refresh,
+                onClick = onRetry,
+                modifier = Modifier.enterAnimation(3),
+            )
         }
     }
 }
 
 /**
- * Makes grounding visible. A screen reader gets the same information a sighted student sees from
- * the icon, which is the accessibility requirement most often missed on "AI answer" UIs.
+ * Makes grounding visible — and now colour-coded: green pill for verified support, amber for
+ * partial, red for unsupported. A screen reader gets the same information a sighted student sees
+ * from the colour, which is the accessibility requirement most often missed on "AI answer" UIs.
  */
 @Composable
 private fun GroundingBadge(support: SupportLevel) {
-    val (labelRes, descriptionRes) = when (support) {
-        SupportLevel.VERIFIED_QUOTE -> R.string.support_verified_quote to R.string.cd_citation_verified
-        SupportLevel.SUPPORTED_PARAPHRASE -> R.string.support_supported to R.string.cd_citation_verified
-        SupportLevel.PARTIAL -> R.string.support_partial to R.string.cd_citation_unsupported
-        SupportLevel.UNSUPPORTED -> R.string.support_unsupported to R.string.cd_citation_unsupported
+    val semantic = SemanticTheme.colors
+    val (labelRes, descriptionRes, tint) = when (support) {
+        SupportLevel.VERIFIED_QUOTE ->
+            Triple(R.string.support_verified_quote, R.string.cd_citation_verified, semantic.success)
+        SupportLevel.SUPPORTED_PARAPHRASE ->
+            Triple(R.string.support_supported, R.string.cd_citation_verified, semantic.success)
+        SupportLevel.PARTIAL ->
+            Triple(R.string.support_partial, R.string.cd_citation_unsupported, MaterialTheme.colorScheme.tertiary)
+        SupportLevel.UNSUPPORTED ->
+            Triple(R.string.support_unsupported, R.string.cd_citation_unsupported, MaterialTheme.colorScheme.error)
     }
     val verified = support == SupportLevel.VERIFIED_QUOTE || support == SupportLevel.SUPPORTED_PARAPHRASE
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(tint.copy(alpha = 0.14f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
         Icon(
             imageVector = if (verified) Icons.Outlined.CheckCircle else Icons.Outlined.ReportProblem,
             contentDescription = stringResource(descriptionRes),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(16.dp),
+            tint = tint,
         )
-        Text(stringResource(labelRes), style = MaterialTheme.typography.labelMedium)
+        Text(
+            stringResource(labelRes),
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            fontWeight = FontWeight.SemiBold,
+        )
         TextButton(onClick = { /* open source sheet */ }) {
-            Text(stringResource(R.string.source_button))
+            Text(stringResource(R.string.source_button), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
 /**
- * Four-button grading with interval previews.
+ * Four-button grading with interval previews, colour-mapped by outcome:
+ * red = again, orange = hard, blue = good, green = easy. The colour is a second channel —
+ * every button still carries its text label, so colour-blind students lose nothing.
  *
  * Layout notes that matter for real students:
  *  - buttons are a `Row` of equal width so muscle memory works one-handed on a phone,
- *  - each button's label is the *outcome* ("6 d"), which is the single most requested feature in
+ *  - each button's label is the *outcome* ("6 d"), the single most requested feature in
  *    spaced-repetition apps,
- *  - "Again" is visually distinct but not red-alarm; failing a card is normal.
+ *  - "Again" is visually distinct but not an alarm; failing a card is normal.
  */
 @Composable
 private fun RatingButtons(labels: Map<Rating, String>, onRate: (Rating) -> Unit) {
-    var lastRated by remember { mutableStateOf<Rating?>(null) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val semantic = SemanticTheme.colors
+    Row(Modifier.fillMaxWidth().enterAnimation(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Rating.entries.forEach { rating ->
+            val (background, foreground) = when (rating) {
+                Rating.AGAIN -> semantic.ratingAgain to semantic.onRatingAgain
+                Rating.HARD -> semantic.ratingHard to semantic.onRatingHard
+                Rating.GOOD -> semantic.ratingGood to semantic.onRatingGood
+                Rating.EASY -> semantic.ratingEasy to semantic.onRatingEasy
+            }
             val label = when (rating) {
                 Rating.AGAIN -> stringResource(R.string.review_button_again)
                 Rating.HARD -> stringResource(R.string.review_button_hard)
                 Rating.GOOD -> stringResource(R.string.review_button_good)
                 Rating.EASY -> stringResource(R.string.review_button_easy)
             }
-            Button(
-                onClick = { lastRated = rating; onRate(rating) },
+            val icon = when (rating) {
+                Rating.AGAIN -> Icons.Outlined.Refresh
+                Rating.HARD -> Icons.Outlined.South
+                Rating.GOOD -> Icons.Outlined.ThumbUp
+                Rating.EASY -> Icons.Outlined.Bolt
+            }
+            Column(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(background)
+                    .clickable { onRate(rating) }
                     .testTag("rate_${rating.name.lowercase()}")
-                    .semantics {
-                        contentDescription = "$label, ${labels[rating] ?: ""}"
-                    },
+                    .semantics { contentDescription = "$label, ${labels[rating] ?: ""}" }
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(label, style = MaterialTheme.typography.labelLarge)
-                    labels[rating]?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(18.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge, color = foreground, fontWeight = FontWeight.SemiBold)
+                labels[rating]?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = foreground.copy(alpha = 0.8f))
                 }
             }
         }
     }
-    lastRated?.let { /* analytics: review_rated, rating + interval only, never card content */ }
 }
 
 @Preview(showBackground = true)
