@@ -1,5 +1,7 @@
 package com.smartstudy.core.network
 
+import com.smartstudy.core.api.*
+
 import com.smartstudy.core.ai.AiTask
 import com.smartstudy.core.ai.AiUsage
 import com.smartstudy.core.ai.RawCitation

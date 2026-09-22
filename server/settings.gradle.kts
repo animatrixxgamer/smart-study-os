@@ -33,15 +33,16 @@ include(":core:entitlement")
 // The grounded-generation pipelines are pure JVM orchestrators over the AiClient port, so they
 // belong in this build as well — server-side generation must run the identical validation code.
 include(":core:ai")
-// Wire DTOs are shared too, so the client and the server cannot drift apart on field names.
-// Follow-up for M2: extract the DTOs into a dependency-light `:core:api` module — this module also
-// drags Retrofit/OkHttp onto the server classpath, which is harmless but unnecessary.
+// The wire DTOs (:core:api) are shared, so the client and the server cannot drift apart on
+// field names. Dependency-light by design: kotlinx-serialization only, no Retrofit/OkHttp.
+include(":core:api")
 include(":core:network")
 
 project(":core:common").projectDir = file("../core/common")
 project(":core:model").projectDir = file("../core/model")
 project(":core:entitlement").projectDir = file("../core/entitlement")
 project(":core:ai").projectDir = file("../core/ai")
+project(":core:api").projectDir = file("../core/api")
 project(":core:network").projectDir = file("../core/network")
 
 // Guard rail: :core:entitlement must stay Android-free or the server cannot reuse it.

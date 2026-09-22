@@ -1,5 +1,7 @@
 package com.smartstudy.core.network
 
+import com.smartstudy.core.api.*
+
 import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.ErrorKey
 import com.smartstudy.core.common.Outcome

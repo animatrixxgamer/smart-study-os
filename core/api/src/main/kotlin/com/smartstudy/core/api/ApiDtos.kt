@@ -1,4 +1,4 @@
-package com.smartstudy.core.network
+package com.smartstudy.core.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

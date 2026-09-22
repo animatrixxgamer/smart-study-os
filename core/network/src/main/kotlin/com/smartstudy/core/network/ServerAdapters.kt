@@ -1,5 +1,7 @@
 package com.smartstudy.core.network
 
+import com.smartstudy.core.api.*
+
 import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.AiTask
 import com.smartstudy.core.ai.ContextSelector

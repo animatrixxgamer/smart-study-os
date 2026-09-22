@@ -4,9 +4,9 @@ import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.entitlement.ResolvedEntitlement
 import com.smartstudy.core.model.ClientRequestId
-import com.smartstudy.core.network.ApiErrorDto
-import com.smartstudy.core.network.ConsumeScanRequest
-import com.smartstudy.core.network.ConsumeScanResponse
+import com.smartstudy.core.api.ApiErrorDto
+import com.smartstudy.core.api.ConsumeScanRequest
+import com.smartstudy.core.api.ConsumeScanResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive

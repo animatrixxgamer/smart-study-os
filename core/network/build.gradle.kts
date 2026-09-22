@@ -12,6 +12,9 @@ dependencies {
     api(project(":core:common"))
     api(project(":core:ai"))
     api(project(":core:entitlement"))
+    // Wire DTOs now live in :core:api so the server build can share the contract without
+    // dragging Retrofit/OkHttp onto its classpath (see server/settings.gradle.kts).
+    api(project(":core:api"))
 
     api(libs.retrofit)
     api(libs.retrofit.serialization)

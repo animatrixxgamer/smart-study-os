@@ -20,6 +20,7 @@ dependencies {
     // Shared with the Android app (pure JVM, no Android deps).
     implementation(project(":core:common"))
     implementation(project(":core:model"))
+    implementation(project(":core:api"))
     implementation(project(":core:entitlement"))
     implementation(project(":core:network"))
 

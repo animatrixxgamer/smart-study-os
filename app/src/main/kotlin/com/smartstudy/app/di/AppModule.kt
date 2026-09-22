@@ -319,7 +319,7 @@ class TokenRefreshAuthenticator(
             // Interceptors and authenticators run on OkHttp's background threads, so blocking
             // here is safe. The alternative (a suspend Authenticator) does not exist in OkHttp.
             kotlinx.coroutines.runBlocking {
-                api.get().refreshToken(com.smartstudy.core.network.RefreshTokenRequest(refreshToken))
+                api.get().refreshToken(com.smartstudy.core.api.RefreshTokenRequest(refreshToken))
             }
         } catch (failure: Throwable) {
             tokenStore.clear() // refresh token is dead: force a clean sign-in rather than looping
