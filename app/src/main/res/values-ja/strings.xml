@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">同期ためにサインイン</string>
+    <string name="auth_sign_in_body">連続記録、カード、科目がすべてのデバイスであなたと共に。</string>
+    <string name="auth_sign_in_button">Google で続行</string>
+    <string name="auth_sign_in_unavailable">このビルドではサインインはまだ設定されていません。</string>
+    <string name="auth_signing_in">サインイン中…</string>
+    <string name="auth_sign_out">サインアウト</string>
+    <string name="auth_signed_in_as">%1$s としてサインイン中</string>
+    <string name="auth_sync_on">同期オン</string>
+    <string name="auth_error">サインインを完了できませんでした。もう一度お試しください。</string>
+    <string name="auth_cancelled">サインインをキャンセルしました。</string>
+    <string name="cd_avatar">アカウント</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">レベル %1$d</string>
+    <string name="xp_level_short">Lv %1$d</string>
+    <string name="xp_to_next">レベル %2$d まで %1$d XP</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">レベル %1$d！</string>
+    <string name="xp_level_up_body">いい調子です — 連続記録を守りましょう。</string>
+    <string name="cd_level_ring">レベル %1$d、次のレベルまで %3$d XP 中 %2$d</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">チューター</string>
+    <string name="chat_empty_title">スキャンした内容について何でも質問</string>
+    <string name="chat_empty_body">「ミトコンドリアはなぜ ATP を作るの？」— 答えはあなたのノートの中、出典付きで。</string>
+    <string name="chat_input_hint">ノートに質問…</string>
+    <string name="cd_chat_send">送信</string>
+    <string name="chat_thinking">ノートを読んでいます…</string>
+    <string name="chat_unsourced_banner">あなたの資料からではありません — この回答は一般的な知識です。</string>
+    <string name="chat_sources_label">あなたの資料から</string>
+    <string name="chat_source_quote">「%1$s」</string>
+    <string name="chat_error_title">チューターが回答できませんでした</string>
+    <string name="chat_suggested_1">ノートで一番難しい概念を説明して</string>
+    <string name="chat_suggested_2">これについて1問クイズを出して</string>
+    <string name="chat_suggested_3">3つのポイントで要約して</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">ノートの 1 ページをフラッシュカードに</string>
+    <string name="onboard_body">写真を撮るだけ。Retain が読み取り、あなたの言葉で要約を作り、忘れる前に復習をスケジュールします。</string>
+    <string name="onboard_cta">最初のページをスキャン</string>
+    <string name="onboard_skip">まず見てみる</string>
+    <string name="onboard_first_done_title">最初のフラッシュカードができました ✨</string>
+    <string name="onboard_first_done_body">今すぐ復習を — 忘れる直前に、また届きます。</string>
+    <string name="onboard_first_done_cta">復習を始める</string>
+</resources>

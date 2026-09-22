@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">Anmelden und synchronisieren</string>
+    <string name="auth_sign_in_body">Dein streak, deine Karten und Fächer folgen dir auf jedes Gerät.</string>
+    <string name="auth_sign_in_button">Mit Google fortfahren</string>
+    <string name="auth_sign_in_unavailable">Die Anmeldung ist in diesem Build noch nicht eingerichtet.</string>
+    <string name="auth_signing_in">Anmeldung läuft…</string>
+    <string name="auth_sign_out">Abmelden</string>
+    <string name="auth_signed_in_as">Angemeldet als %1$s</string>
+    <string name="auth_sync_on">Synchronisierung aktiv</string>
+    <string name="auth_error">Die Anmeldung konnte nicht abgeschlossen werden. Versuch es nochmal.</string>
+    <string name="auth_cancelled">Anmeldung abgebrochen.</string>
+    <string name="cd_avatar">Konto</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">Level %1$d</string>
+    <string name="xp_level_short">Lv %1$d</string>
+    <string name="xp_to_next">%1$d XP bis Level %2$d</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">Level %1$d!</string>
+    <string name="xp_level_up_body">Du bist im Flow — halte den streak am Leben.</string>
+    <string name="cd_level_ring">Level %1$d, %2$d von %3$d XP bis zum nächsten Level</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">Tutor</string>
+    <string name="chat_empty_title">Frag alles zu deinen gescannten Notizen</string>
+    <string name="chat_empty_body">„Warum produziert das Mitochondrium ATP?“ — deine Notizen haben die Antwort, mit Quellen.</string>
+    <string name="chat_input_hint">Frag deine Notizen…</string>
+    <string name="cd_chat_send">Senden</string>
+    <string name="chat_thinking">Lese deine Notizen…</string>
+    <string name="chat_unsourced_banner">Nicht aus deinem Material — diese Antwort ist allgemeines Wissen.</string>
+    <string name="chat_sources_label">Aus deinem Material</string>
+    <string name="chat_source_quote">„%1$s“</string>
+    <string name="chat_error_title">Der Tutor konnte nicht antworten</string>
+    <string name="chat_suggested_1">Erkläre das schwerste Konzept aus meinen Notizen</string>
+    <string name="chat_suggested_2">Quizze mich mit einer Frage dazu</string>
+    <string name="chat_suggested_3">Fasse das in drei Stichpunkten zusammen</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">Verwandle eine Seite Notizen in Karten</string>
+    <string name="onboard_body">Mach ein Foto. Retain liest es, schreibt eine Zusammenfassung in deinen eigenen Worten und plant die Wiederholungen, damit es hängen bleibt.</string>
+    <string name="onboard_cta">Erste Seite scannen</string>
+    <string name="onboard_skip">Ich schaue mich erst um</string>
+    <string name="onboard_first_done_title">Deine ersten Karten sind fertig ✨</string>
+    <string name="onboard_first_done_body">Wiederhole sie jetzt — wir bringen jede zurück, kurz bevor du sie vergessen hättest.</string>
+    <string name="onboard_first_done_cta">Jetzt wiederholen</string>
+</resources>

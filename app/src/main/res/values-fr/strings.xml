@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">Connecte-toi pour synchroniser</string>
+    <string name="auth_sign_in_body">Ta série, tes cartes et tes matières te suivent sur tous tes appareils.</string>
+    <string name="auth_sign_in_button">Continuer avec Google</string>
+    <string name="auth_sign_in_unavailable">La connexion n\\'est pas encore configurée sur cette version.</string>
+    <string name="auth_signing_in">Connexion…</string>
+    <string name="auth_sign_out">Se déconnecter</string>
+    <string name="auth_signed_in_as">Connecté en tant que %1$s</string>
+    <string name="auth_sync_on">Synchronisation activée</string>
+    <string name="auth_error">Nous n\\'avons pas pu terminer la connexion. Réessaie.</string>
+    <string name="auth_cancelled">Connexion annulée.</string>
+    <string name="cd_avatar">Compte</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">Niveau %1$d</string>
+    <string name="xp_level_short">Nv %1$d</string>
+    <string name="xp_to_next">%1$d XP jusqu\\'au niveau %2$d</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">Niveau %1$d !</string>
+    <string name="xp_level_up_body">Tu es lancé — garde ta série active.</string>
+    <string name="cd_level_ring">Niveau %1$d, %2$d sur %3$d XP jusqu\\'au niveau suivant</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">Tuteur</string>
+    <string name="chat_empty_title">Pose une question sur tes scans</string>
+    <string name="chat_empty_body">« Pourquoi la mitochondrie produit-elle de l\\'ATP ? » — tes notes ont la réponse, avec les sources.</string>
+    <string name="chat_input_hint">Demande à tes notes…</string>
+    <string name="cd_chat_send">Envoyer</string>
+    <string name="chat_thinking">Lecture de tes notes…</string>
+    <string name="chat_unsourced_banner">Pas issu de ton support — cette réponse est une connaissance générale.</string>
+    <string name="chat_sources_label">Issu de ton support</string>
+    <string name="chat_source_quote">« %1$s »</string>
+    <string name="chat_error_title">Le tuteur n\\'a pas pu répondre</string>
+    <string name="chat_suggested_1">Explique-moi le concept le plus difficile de mes notes</string>
+    <string name="chat_suggested_2">Interroge-moi avec une seule question</string>
+    <string name="chat_suggested_3">Résume en trois points</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">Transforme une page de notes en cartes</string>
+    <string name="onboard_body">Prends une photo. Retain la lit, rédige un résumé ancré dans tes propres mots et planifie les révisions pour que ça reste.</string>
+    <string name="onboard_cta">Scanne ta première page</string>
+    <string name="onboard_skip">Je préfère explorer</string>
+    <string name="onboard_first_done_title">Tes premières cartes sont prêtes ✨</string>
+    <string name="onboard_first_done_body">Révise-les maintenant — on les ramènera juste avant que tu les oublies.</string>
+    <string name="onboard_first_done_cta">Commencer à réviser</string>
+</resources>

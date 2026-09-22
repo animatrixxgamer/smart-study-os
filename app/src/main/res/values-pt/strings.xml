@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">Entre para sincronizar</string>
+    <string name="auth_sign_in_body">Seu ofensiva, seus cartões e matérias acompanham você em todos os dispositivos.</string>
+    <string name="auth_sign_in_button">Continuar com o Google</string>
+    <string name="auth_sign_in_unavailable">O login ainda não está configurado nesta versão.</string>
+    <string name="auth_signing_in">Entrando…</string>
+    <string name="auth_sign_out">Sair</string>
+    <string name="auth_signed_in_as">Conectado como %1$s</string>
+    <string name="auth_sync_on">Sincronização ativada</string>
+    <string name="auth_error">Não conseguimos concluir o login. Tente novamente.</string>
+    <string name="auth_cancelled">Login cancelado.</string>
+    <string name="cd_avatar">Conta</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">Nível %1$d</string>
+    <string name="xp_level_short">Nv %1$d</string>
+    <string name="xp_to_next">%1$d XP para o nível %2$d</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">Nível %1$d!</string>
+    <string name="xp_level_up_body">Você está numa sequência — mantenha o ofensiva vivo.</string>
+    <string name="cd_level_ring">Nível %1$d, %2$d de %3$d XP para o próximo nível</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">Tutor</string>
+    <string name="chat_empty_title">Pergunte qualquer coisa sobre o que você digitalizou</string>
+    <string name="chat_empty_body">“Por que a mitocôndria produz ATP?” — suas anotações têm a resposta, com fontes.</string>
+    <string name="chat_input_hint">Pergunte às suas anotações…</string>
+    <string name="cd_chat_send">Enviar</string>
+    <string name="chat_thinking">Lendo suas anotações…</string>
+    <string name="chat_unsourced_banner">Não é do seu material — esta resposta é conhecimento geral.</string>
+    <string name="chat_sources_label">Do seu material</string>
+    <string name="chat_source_quote">“%1$s”</string>
+    <string name="chat_error_title">O tutor não conseguiu responder</string>
+    <string name="chat_suggested_1">Explique o conceito mais difícil das minhas anotações</string>
+    <string name="chat_suggested_2">Me teste com uma pergunta sobre isso</string>
+    <string name="chat_suggested_3">Resuma em três tópicos</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">Transforme uma página de anotações em cartões</string>
+    <string name="onboard_body">Tire uma foto. O Retain lê, escreve um resumo com suas próprias palavras e agenda revisões para você não esquecer.</string>
+    <string name="onboard_cta">Digitalize sua primeira página</string>
+    <string name="onboard_skip">Quero explorar antes</string>
+    <string name="onboard_first_done_title">Seus primeiros cartões estão prontos ✨</string>
+    <string name="onboard_first_done_body">Revise-os agora — vamos trazer cada um de volta bem antes de você esquecer.</string>
+    <string name="onboard_first_done_cta">Começar a revisar</string>
+</resources>

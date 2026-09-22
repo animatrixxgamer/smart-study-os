@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">सिंक के लिए साइन इन करें</string>
+    <string name="auth_sign_in_body">आपकी स्ट्रीक, कार्ड और विषय हर डिवाइस पर आपके साथ रहेंगे।</string>
+    <string name="auth_sign_in_button">Google से जारी रखें</string>
+    <string name="auth_sign_in_unavailable">इस बिल्ड में साइन-इन अभी सेट अप नहीं है।</string>
+    <string name="auth_signing_in">साइन इन हो रहा है…</string>
+    <string name="auth_sign_out">साइन आउट</string>
+    <string name="auth_signed_in_as">%1$s के रूप में साइन इन</string>
+    <string name="auth_sync_on">सिंक चालू</string>
+    <string name="auth_error">हम साइन-इन पूरा नहीं कर सके। फिर से कोशिश करें।</string>
+    <string name="auth_cancelled">साइन-इन रद्द किया गया।</string>
+    <string name="cd_avatar">खाता</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">लेवल %1$d</string>
+    <string name="xp_level_short">Lv %1$d</string>
+    <string name="xp_to_next">लेवल %2$d तक %1$d XP</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">लेवल %1$d!</string>
+    <string name="xp_level_up_body">आप लगातार आगे बढ़ रहे हैं — स्ट्रीक बनाए रखें।</string>
+    <string name="cd_level_ring">लेवल %1$d, अगले लेवल के लिए %3$d में से %2$d XP</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">ट्यूटर</string>
+    <string name="chat_empty_title">जो भी स्कैन किया है, उसके बारे में पूछें</string>
+    <string name="chat_empty_body">“माइटोकॉन्ड्रिया ATP क्यों बनाता है?” — जवाब आपकी नोट्स में है, स्रोतों के साथ।</string>
+    <string name="chat_input_hint">अपने नोट्स से पूछें…</string>
+    <string name="cd_chat_send">भेजें</string>
+    <string name="chat_thinking">आपकी नोट्स पढ़ रहे हैं…</string>
+    <string name="chat_unsourced_banner">आपकी सामग्री से नहीं — यह उत्तर सामान्य ज्ञान है।</string>
+    <string name="chat_sources_label">आपकी सामग्री से</string>
+    <string name="chat_source_quote">“%1$s”</string>
+    <string name="chat_error_title">ट्यूटर उत्तर नहीं दे सका</string>
+    <string name="chat_suggested_1">मेरे नोट्स की सबसे कठिन अवधारणा समझाइए</string>
+    <string name="chat_suggested_2">इस पर एक सवाल से मुझे क्विज़ करें</string>
+    <string name="chat_suggested_3">इसे तीन बिंदुओं में सारांशित करें</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">नोट्स के एक पेज को फ्लैशकार्ड में बदलें</string>
+    <string name="onboard_body">फोटो खींचें। Retain उसे पढ़ता है, आपके ही शब्दों में सारांश लिखता है, और रिव्यू शेड्यूल करता है ताकि याद रहे।</string>
+    <string name="onboard_cta">पहला पेज स्कैन करें</string>
+    <string name="onboard_skip">पहले देखूंगा</string>
+    <string name="onboard_first_done_title">आपके पहले फ्लैशकार्ड तैयार हैं ✨</string>
+    <string name="onboard_first_done_body">अभी रिव्यू करें — हम हर कार्ड को भूलने से ठीक पहले वापस लाएँगे।</string>
+    <string name="onboard_first_done_cta">रिव्यू शुरू करें</string>
+</resources>
