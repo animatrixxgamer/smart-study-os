@@ -61,6 +61,7 @@ import com.smartstudy.app.R
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.ShimmerBox
+import com.smartstudy.app.ui.theme.SmartStudyTheme
 import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.TimeProvider

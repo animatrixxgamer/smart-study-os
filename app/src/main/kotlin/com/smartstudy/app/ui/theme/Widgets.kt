@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -129,7 +130,13 @@ fun GradientButton(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(26.dp))
-            .background(if (enabled) actionGradientBrush() else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(
+                brush = if (enabled) {
+                    actionGradientBrush()
+                } else {
+                    SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                },
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .let { m -> testTag?.let { m.testTag(it) } ?: m },
         contentAlignment = Alignment.Center,

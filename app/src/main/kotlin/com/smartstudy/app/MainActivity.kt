@@ -78,6 +78,7 @@ import com.smartstudy.app.ui.theme.QuotaProgressBar
 import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.app.ui.theme.heroGradientBrush
 import com.smartstudy.app.ui.theme.SmartStudyTheme
+import dagger.hilt.android.AndroidEntryPoint
 
 /**
  * Single-activity Compose host.
