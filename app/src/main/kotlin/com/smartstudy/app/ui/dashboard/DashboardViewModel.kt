@@ -2,11 +2,14 @@ package com.smartstudy.app.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartstudy.app.data.onboarding.OnboardingStore
+import com.smartstudy.app.data.progress.ProgressStore
 import com.smartstudy.app.data.repo.DashboardRepository
 import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.data.repo.MistakeVaultRepository
 import com.smartstudy.app.data.repo.VaultGating
 import com.smartstudy.core.entitlement.EntitlementRepository
+import com.smartstudy.core.progress.ProgressEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +27,8 @@ import kotlinx.coroutines.launch
 class DashboardViewModel @Inject constructor(
     dashboardRepository: DashboardRepository,
     vaultRepository: MistakeVaultRepository,
+    progressStore: ProgressStore,
+    onboardingStore: OnboardingStore,
     private val entitlementRepository: EntitlementRepository,
 ) : ViewModel() {
 
@@ -39,6 +44,22 @@ class DashboardViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = VaultGating(vaultCount = 0, blocksNewContent = false),
+        )
+
+    /** XP/level state for the dashboard ring; pure client-side until server sync lands. */
+    val progress: StateFlow<ProgressEngine.State> = progressStore.state
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = ProgressEngine.stateFor(0),
+        )
+
+    /** Learn-first onboarding: flips only after the first successful generation. */
+    val hasCompletedFirstScan: StateFlow<Boolean> = onboardingStore.hasCompletedFirstScan
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false,
         )
 
     init {

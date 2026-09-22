@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DocumentScanner
@@ -65,11 +66,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
+import com.smartstudy.app.ui.onboarding.OnboardingRoute
 import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
 import com.smartstudy.app.ui.scan.ScanRoute
 import com.smartstudy.app.ui.theme.BrandColors
 import com.smartstudy.app.ui.theme.GradientButton
+import com.smartstudy.app.ui.theme.LevelRing
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.ShimmerBox
 import com.smartstudy.app.ui.theme.StatCard
@@ -103,16 +106,18 @@ class MainActivity : ComponentActivity() {
 
 /** Destinations as data, so deep links and analytics names come from one place. */
 enum class Destination(val route: String) {
+    ONBOARDING("onboarding"),
     DASHBOARD("dashboard"),
     SCAN("scan"),
     REVIEW("review"),
+    TUTOR("tutor"),
 
     /** Full-screen route, deliberately not a bottom-bar tab. */
     PAYWALL("paywall"),
 }
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
-private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destination.REVIEW)
+private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destination.REVIEW, Destination.TUTOR)
 
 private data class TabVisual(val filled: ImageVector, val outlined: ImageVector, val labelRes: Int)
 
@@ -122,73 +127,105 @@ fun AppRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
+    // Learn-first gate: first launch shows the welcome, and the dashboard hides the study
+    // numbers until the first scan succeeded. "I'll explore first" lands on the same gated
+    // dashboard — value is still in front of them, one tap away.
+    val dashboardViewModel: DashboardViewModel = hiltViewModel()
+    val onboarded by dashboardViewModel.hasCompletedFirstScan.collectAsStateWithLifecycle()
+    val startRoute = if (onboarded) Destination.DASHBOARD.route else Destination.ONBOARDING.route
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 3.dp,
-            ) {
-                bottomTabs.forEach { destination ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                    val visual = when (destination) {
-                        Destination.DASHBOARD -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
-                        Destination.SCAN -> TabVisual(Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, R.string.nav_scan)
-                        Destination.REVIEW -> TabVisual(Icons.Filled.Style, Icons.Outlined.Style, R.string.nav_review)
-                        Destination.PAYWALL -> TabVisual(Icons.Outlined.WorkspacePremium, Icons.Outlined.WorkspacePremium, R.string.paywall_title)
+            if (currentDestination?.route != Destination.ONBOARDING.route) {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 3.dp,
+                ) {
+                    bottomTabs.forEach { destination ->
+                        val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                        val visual = when (destination) {
+                            Destination.DASHBOARD -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
+                            Destination.SCAN -> TabVisual(Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, R.string.nav_scan)
+                            Destination.REVIEW -> TabVisual(Icons.Filled.Style, Icons.Outlined.Style, R.string.nav_review)
+                            Destination.TUTOR -> TabVisual(Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, R.string.nav_tutor)
+                            else -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
+                        }
+                        // The selected tab's icon gently springs up and swaps to its filled
+                        // variant — small motion, but it makes the switch feel acknowledged.
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (selected) 1.15f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                            label = "tabIconScale",
+                        )
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(destination.route) {
+                                    // Standard bottom-nav behaviour: single instance per tab,
+                                    // state kept, back always returns to the start destination.
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) visual.filled else visual.outlined,
+                                    contentDescription = null, // the label below carries the name for TalkBack
+                                    modifier = Modifier.scale(iconScale),
+                                )
+                            },
+                            label = { Text(stringResource(visual.labelRes)) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
+                        )
                     }
-                    // The selected tab's icon gently springs up and swaps to its filled variant —
-                    // small motion, but it makes the tab switch feel acknowledged.
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.15f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "tabIconScale",
-                    )
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                // Standard bottom-nav behaviour: single instance per tab, state kept,
-                                // back always returns to the start destination.
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) visual.filled else visual.outlined,
-                                contentDescription = null, // the label below carries the name for TalkBack
-                                modifier = Modifier.scale(iconScale),
-                            )
-                        },
-                        label = { Text(stringResource(visual.labelRes)) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
-                    )
                 }
             }
         },
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Destination.DASHBOARD.route,
+            startDestination = startRoute,
             modifier = Modifier.padding(padding),
         ) {
+            composable(Destination.ONBOARDING.route) {
+                OnboardingRoute(
+                    hasCompletedFirstScan = onboarded,
+                    onScanNow = {
+                        navController.navigate(Destination.SCAN.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSkip = {
+                        navController.navigate(Destination.DASHBOARD.route) {
+                            popUpTo(Destination.ONBOARDING.route) { inclusive = true }
+                        }
+                    },
+                    onStartReviewing = {
+                        navController.navigate(Destination.REVIEW.route) {
+                            popUpTo(Destination.ONBOARDING.route) { inclusive = true }
+                        }
+                    },
+                )
+            }
             composable(Destination.DASHBOARD.route) {
                 DashboardRoute(
+                    viewModel = dashboardViewModel,
                     onScan = { navController.navigate(Destination.SCAN.route) },
                     onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
                 )
             }
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
+            composable(Destination.TUTOR.route) { com.smartstudy.app.ui.tutor.TutorRoute() }
             composable(Destination.PAYWALL.route) {
                 PaywallRoute(
                     onBack = { navController.popBackStack() },
@@ -204,11 +241,12 @@ fun AppRoot() {
  *
  * Every state a student can hit is rendered deliberately: loading (skeleton, not a spinner),
  * empty (first run), error with retry, and the quota card. The brand hero gradient bleeds down
- * from the top of the screen; numbers animate up so progress feels earned.
+ * from the top of the screen; numbers animate up so progress feels earned. The level ring sits
+ * beside the streak — the two halves of the motivation loop.
  */
 @Composable
 fun DashboardRoute(
-    viewModel: DashboardViewModel = hiltViewModel(),
+    viewModel: DashboardViewModel,
     onScan: () -> Unit,
     onUpgrade: () -> Unit,
 ) {
@@ -218,6 +256,7 @@ fun DashboardRoute(
     // student's consent state is settled or for a paying student.
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val gating by viewModel.vaultGating.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
 
     DashboardScreen(
         state = DashboardState.Content(
@@ -228,6 +267,9 @@ fun DashboardRoute(
             resetLabel = "midnight",
             vaultCount = gating.vaultCount,
             vaultBlocksNewContent = gating.blocksNewContent,
+            level = progress.level,
+            xpIntoLevel = progress.xpIntoLevel,
+            xpForNextLevel = progress.xpForNextLevel,
         ),
         onUpgradeClick = onUpgrade,
         onScanClick = onScan,
@@ -246,6 +288,9 @@ sealed interface DashboardState {
         val resetLabel: String,
         val vaultCount: Int = 0,
         val vaultBlocksNewContent: Boolean = false,
+        val level: Int = 1,
+        val xpIntoLevel: Int = 0,
+        val xpForNextLevel: Int = 100,
     ) : DashboardState
 
     data class Failed(val messageRes: Int, val retryable: Boolean) : DashboardState
@@ -273,14 +318,28 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.dashboard_ready_title),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+        Row(
             modifier = Modifier
-                .enterAnimation(0)
-                .semantics { heading() },
-        )
+                .fillMaxWidth()
+                .enterAnimation(0),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.dashboard_ready_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (state is DashboardState.Content) {
+                LevelRing(
+                    level = state.level,
+                    xpIntoLevel = state.xpIntoLevel,
+                    xpForNextLevel = state.xpForNextLevel,
+                    size = 58,
+                )
+            }
+        }
 
         when (state) {
             DashboardState.Loading -> {
@@ -447,6 +506,9 @@ private fun DashboardContentPreview() {
                 scansUsedToday = 3,
                 scansLimit = 10,
                 resetLabel = "00:00",
+                level = 3,
+                xpIntoLevel = 40,
+                xpForNextLevel = 130,
             ),
             onUpgradeClick = {},
             onScanClick = {},

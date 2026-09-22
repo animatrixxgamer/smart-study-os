@@ -9,6 +9,16 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Applied only when the Firebase config file exists, so clones and CI without
+// google-services.json build exactly as before (sign-in surfaces as unavailable).
+val googleServicesConfigFile = rootProject.file("app/google-services.json")
+if (googleServicesConfigFile.exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    logger.lifecycle("Firebase: google-services.json found, applying google-services plugin")
+} else {
+    logger.lifecycle("Firebase: no google-services.json — building WITHOUT Firebase config (sign-in will be unavailable)")
+}
+
 /**
  * Secrets are **never** committed and never hard-coded.
  *
@@ -118,6 +128,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:ai"))
     implementation(project(":core:srs"))
+    implementation(project(":core:progress"))
     implementation(project(":core:entitlement"))
     implementation(project(":core:network"))
     implementation(project(":core:database"))
@@ -136,6 +147,15 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.billing.ktx)
     implementation(libs.mlkit.text.recognition)
+
+    // Firebase Google sign-in. The google-services plugin is applied conditionally (see below):
+    // without google-services.json the build still succeeds and sign-in degrades to a clear
+    // "not set up on this build" notice instead of failing configuration.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.credentials.auth)
+    implementation(libs.credentials.play.services)
+    implementation(libs.googleid)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

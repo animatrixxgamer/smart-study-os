@@ -141,6 +141,7 @@ class ReviewViewModel @Inject constructor(
     private val repository: ReviewRepository,
     private val scheduler: FlashcardScheduler,
     private val timeProvider: TimeProvider,
+    private val progressStore: com.smartstudy.app.data.progress.ProgressStore,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
@@ -200,6 +201,22 @@ class ReviewViewModel @Inject constructor(
         }
     }
 
+    private val _levelUp = MutableStateFlow<com.smartstudy.core.progress.ProgressEngine.State?>(null)
+    /** Non-null exactly once per level crossing; the screen celebrates and acknowledges. */
+    val levelUp: StateFlow<com.smartstudy.core.progress.ProgressEngine.State?> = _levelUp.asStateFlow()
+
+    fun acknowledgeLevelUp() {
+        _levelUp.value = null
+    }
+
+    /** Rating-weighted XP (see [ProgressEngine.XpRewards]); Again still earns — effort is rewarded. */
+    private fun xpFor(rating: Rating): Int = when (rating) {
+        Rating.AGAIN -> com.smartstudy.core.progress.ProgressEngine.XpRewards.AGAIN
+        Rating.HARD -> com.smartstudy.core.progress.ProgressEngine.XpRewards.HARD
+        Rating.GOOD -> com.smartstudy.core.progress.ProgressEngine.XpRewards.GOOD
+        Rating.EASY -> com.smartstudy.core.progress.ProgressEngine.XpRewards.EASY
+    }
+
     fun rate(rating: Rating, advanced: Boolean = false) {
         val current = _state.value as? ReviewUiState.Reviewing ?: return
         val now = timeProvider.now()
@@ -207,7 +224,11 @@ class ReviewViewModel @Inject constructor(
         val result = scheduler.review(current.card.scheduling, rating, now, config(advanced))
         viewModelScope.launch {
             when (val applied = repository.applyRating(current.card.flashcardId, result, durationMsSince(now))) {
-                is Outcome.Success -> load(advanced = advanced)
+                is Outcome.Success -> {
+                    val (before, after) = progressStore.addXp(xpFor(rating))
+                    if (after.level > before.level) _levelUp.value = after
+                    load(advanced = advanced)
+                }
                 is Outcome.Failure -> _state.value = ReviewUiState.Failed(
                     messageRes = applied.error.toMessageRes(),
                     retryable = applied.error.isRetryable,
@@ -251,6 +272,14 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
         onRate = { rating -> viewModel.rate(rating) },
         onReviewAhead = { viewModel.load() },
     )
+
+    val levelUpState by viewModel.levelUp.collectAsStateWithLifecycle()
+    levelUpState?.let { achieved ->
+        com.smartstudy.app.ui.theme.LevelUpOverlay(
+            newLevel = achieved.level,
+            onDismiss = viewModel::acknowledgeLevelUp,
+        )
+    }
 }
 
 @Composable

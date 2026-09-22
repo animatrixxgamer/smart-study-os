@@ -58,6 +58,7 @@ class ScanViewModel @Inject constructor(
     private val flashcardsPipeline: FlashcardGenerationPipeline,
     private val server: ServerPurchaseVerifier,
     private val timeProvider: TimeProvider,
+    private val onboardingStore: com.smartstudy.app.data.onboarding.OnboardingStore,
     private val zone: ZoneId,
 ) : ViewModel() {
 
@@ -261,6 +262,9 @@ class ScanViewModel @Inject constructor(
 
         busy = false
         renderBanner()
+        // Learn-first onboarding completes on the first *successful* generation — not on
+        // visiting the screen — so the welcome offer keeps returning until real value landed.
+        onboardingStore.markFirstScanComplete()
         _state.value = ScanUiState.Result(
             note = note,
             cards = cards,

@@ -162,6 +162,52 @@
     <string name="ads_rewarded_unavailable">No ad available right now. Try again in a bit.</string>
     <string name="ads_rewarded_failed">We couldn\'t reach the server just now — your scans didn\'t change.</string>
 
+    <!-- Account / Google sign-in -->
+    <string name="auth_sign_in_title">Sign in to sync</string>
+    <string name="auth_sign_in_body">Your streak, cards and subjects follow you to every device you study on.</string>
+    <string name="auth_sign_in_button">Continue with Google</string>
+    <string name="auth_sign_in_unavailable">Sign-in isn\'t set up on this build yet.</string>
+    <string name="auth_signing_in">Signing you in…</string>
+    <string name="auth_sign_out">Sign out</string>
+    <string name="auth_signed_in_as">Signed in as %1$s</string>
+    <string name="auth_sync_on">Sync on</string>
+    <string name="auth_error">We couldn\'t complete the sign-in. Try again.</string>
+    <string name="auth_cancelled">Sign-in cancelled.</string>
+    <string name="cd_avatar">Account</string>
+
+    <!-- XP & levels -->
+    <string name="xp_level">Level %1$d</string>
+    <string name="xp_level_short">Lv %1$d</string>
+    <string name="xp_to_next">%1$d XP to level %2$d</string>
+    <string name="xp_awarded">+%1$d XP</string>
+    <string name="xp_level_up_title">Level %1$d!</string>
+    <string name="xp_level_up_body">You\'re on a roll — keep the streak alive.</string>
+    <string name="cd_level_ring">Level %1$d, %2$d of %3$d XP to the next level</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_title">Tutor</string>
+    <string name="chat_empty_title">Ask about anything you\'ve scanned</string>
+    <string name="chat_empty_body">“Why does the mitochondria produce ATP?” — your notes hold the answer, with sources.</string>
+    <string name="chat_input_hint">Ask your notes…</string>
+    <string name="cd_chat_send">Send</string>
+    <string name="chat_thinking">Reading your notes…</string>
+    <string name="chat_unsourced_banner">Not from your material — this answer is general knowledge.</string>
+    <string name="chat_sources_label">From your material</string>
+    <string name="chat_source_quote">“%1$s”</string>
+    <string name="chat_error_title">The tutor couldn\'t answer</string>
+    <string name="chat_suggested_1">Explain the hardest concept in my notes</string>
+    <string name="chat_suggested_2">Quiz me on this in one question</string>
+    <string name="chat_suggested_3">Summarise this in three bullet points</string>
+
+    <!-- Learn-first onboarding -->
+    <string name="onboard_title">Turn one page of notes into flashcards</string>
+    <string name="onboard_body">Snap a photo. Retain reads it, writes a summary grounded in your own words, and schedules reviews so it sticks.</string>
+    <string name="onboard_cta">Scan your first page</string>
+    <string name="onboard_skip">I\'ll explore first</string>
+    <string name="onboard_first_done_title">Your first flashcards are ready ✨</string>
+    <string name="onboard_first_done_body">Review them now — we\'ll bring each one back right before you\'d forget it.</string>
+    <string name="onboard_first_done_cta">Start reviewing</string>
+
     <!-- Content descriptions (accessibility: every icon-only control needs one) -->
     <string name="cd_back">Back</string>
     <string name="cd_citation_verified">Citation verified against your source</string>
