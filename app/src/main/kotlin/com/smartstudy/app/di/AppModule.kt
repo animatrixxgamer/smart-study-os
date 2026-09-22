@@ -103,7 +103,7 @@ object AppModule {
             .apply {
                 // A debug-only escape hatch. `schema` diffing + migration tests are the real
                 // protection; this only prevents a developer from being stuck mid-refactor.
-                if (BuildConfig.DEBUG) fallbackToDestructiveMigration(dropAllTables = false)
+                if (BuildConfig.DEBUG) fallbackToDestructiveMigration()
             }
             .build()
 

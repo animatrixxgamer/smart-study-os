@@ -18,6 +18,7 @@ dependencies {
     api(libs.okhttp)
     api(libs.okhttp.logging)
     api(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit4)
     testImplementation(libs.truth)

@@ -19,7 +19,8 @@ import java.net.UnknownHostException
  * The single backend surface. Versioned in the path (`/v1`).
  *
  * ## Design notes
- *  - **No AI provider SDK is used on the client.** `/v1/generate/*` and `/v1/tutor/ask` are our
+ *  - **No AI provider SDK is used on the client.** `/v1/generate/...` (notes, flashcards, quiz)
+ *    and `/v1/tutor/ask` are our
  *    own endpoints; the provider key lives only on the server. This is what makes the free-tier
  *    limit enforceable, protects the key from APK extraction, and lets us swap models freely.
  *  - **Quota is consumed server-side** (`/v1/usage/scan`) *before* the provider call. The client

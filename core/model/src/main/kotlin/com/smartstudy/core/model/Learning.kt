@@ -76,8 +76,12 @@ data class SchedulingConfig(
     val masteryIntervalDays: Int = 21,
     /** Relearn delay after a lapse, in minutes. Fractional days are not representable. */
     val relearnDelayMinutes: Long = 10,
-    /** Premium "hard" multiplier for the HARD button. */
-    val hardIntervalMultiplier: Double = 1.2,
+    /**
+     * HARD interval growth multiplier. The ease drop already shortens HARD, so the default
+     * 1.0 (canonical SM-2) guarantees HARD never schedules further out than GOOD; a value
+     * above 1.0 can invert that ordering at low ease factors.
+     */
+    val hardIntervalMultiplier: Double = 1.0,
     /** Premium "easy" multiplier for the EASY button. */
     val easyIntervalMultiplier: Double = 1.3,
     /**

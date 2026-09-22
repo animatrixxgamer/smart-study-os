@@ -247,6 +247,10 @@ interface ReviewDao {
         enqueueSync(syncItem)
     }
 
+    /** Replaces one scheduling row; scoped here so [applyReview] can run in one transaction. */
+    @Update
+    suspend fun updateScheduling(state: SchedulingEntity)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertReviewLog(log: ReviewLogEntity)
 

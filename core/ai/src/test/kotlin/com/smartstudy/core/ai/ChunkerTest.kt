@@ -69,7 +69,7 @@ class ChunkerTest {
         val chunks = Chunker.chunk(document(1 to pageText))
 
         chunks.forEach { chunk ->
-            assertThat(chunk.text).doesNotEndWith(" ")
+            assertThat(chunk.text.endsWith(" ")).isFalse()
             chunk.text.split(" ").forEach { word ->
                 if (word.isNotEmpty()) assertThat(word.first().isLetterOrDigit()).isTrue()
             }

@@ -92,7 +92,7 @@ class Sm2SchedulerTest {
         val good = review(start, Rating.GOOD).next.intervalDays
         val easy = review(start, Rating.EASY).next.intervalDays
 
-        assertThat(hard).isEqualTo(17)  // 6 * 2.36 * 1.2
+        assertThat(hard).isEqualTo(14)  // 6 * 2.36 * 1.0 (ease drop only)
         assertThat(good).isEqualTo(15)  // 6 * 2.50 * 1.0
         assertThat(easy).isEqualTo(20)  // 6 * 2.60 * 1.3
         assertThat(hard).isLessThan(good)
@@ -228,7 +228,7 @@ class Sm2SchedulerTest {
 
     @Test
     fun `mastery is only flagged once and only on forward progress`() {
-        val nearlyMastered = state(repetitions = 2, intervalDays = 6)
+        val nearlyMastered = state(repetitions = 2, intervalDays = 20)
         assertThat(review(nearlyMastered, Rating.GOOD).becameMastered).isTrue()
 
         val alreadyMastered = state(repetitions = 4, intervalDays = 30)
@@ -305,7 +305,7 @@ class Sm2SchedulerTest {
         )
 
         assertThat(log.intervalBeforeDays).isEqualTo(6)
-        assertThat(log.intervalAfterDays).isEqualTo(17)
+        assertThat(log.intervalAfterDays).isEqualTo(14)
         assertThat(log.easeBefore).isWithin(1e-9).of(2.5)
         assertThat(log.easeAfter).isWithin(1e-9).of(2.36)
         assertThat(log.studyDayKey).isEqualTo("2026-09-13")

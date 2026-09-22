@@ -131,7 +131,7 @@ class UmpConsentManager(
                 if (formError != null) {
                     continuation.resume(ConsentResult.Failed("${formError.errorCode}: ${formError.message}"))
                 } else {
-                    continuation.resume(ConsentResult.Resolved(status()))
+                    continuation.resume(ConsentResult.Resolved(statusNow()))
                 }
             }
         }

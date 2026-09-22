@@ -121,7 +121,7 @@ internal fun androidx.room.RoomDatabase.Builder<StudyDatabase>.allowDestructiveO
     callback: () -> Unit = {},
 ): androidx.room.RoomDatabase.Builder<StudyDatabase> {
     if (isDebug) {
-        fallbackToDestructiveMigration(dropAllTables = false)
+        fallbackToDestructiveMigration()
         callback()
     }
     return this
