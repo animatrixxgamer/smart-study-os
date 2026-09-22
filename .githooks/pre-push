@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Pre-push: run the local Hilt MissingBinding sanity check on the commits being pushed.
+# Bypass with `git push --no-verify` when you truly mean to.
+set -uo pipefail
+echo "pre-push: Hilt binding sanity check…"
+exec "$(git rev-parse --show-toplevel)/scripts/check-hilt-bindings.sh"
