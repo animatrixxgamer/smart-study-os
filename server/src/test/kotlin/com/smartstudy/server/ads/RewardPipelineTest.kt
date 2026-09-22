@@ -116,11 +116,12 @@ class AdMobRewardVerifierTest {
 
     @Test
     fun `a signature from an unknown key is rejected`() = runTest {
+        // The key source knows only key 999, but the callback cites $keyId: the lookup returns
+        // null and the callback must be rejected as UNKNOWN_KEY, never signed off as verified.
         val otherKeys = mapOf(999L to keyPair.public)
 
-        val rejected = verifier().verify(signedQuery()) as RewardVerification.Rejected
+        val rejected = verifier(keys = otherKeys).verify(signedQuery()) as RewardVerification.Rejected
         assertThat(rejected.reason).isEqualTo(RejectionReason.UNKNOWN_KEY)
-        assertThat(otherKeys).isNotEmpty() // documents that the key set is the variable under test
     }
 
     @Test
