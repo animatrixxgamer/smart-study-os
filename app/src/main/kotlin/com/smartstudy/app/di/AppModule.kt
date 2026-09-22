@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import com.smartstudy.app.BuildConfig
 import com.smartstudy.core.ai.AiClient
+import com.smartstudy.core.ai.FlashcardGenerationPipeline
+import com.smartstudy.core.ai.NotesGenerationPipeline
+import com.smartstudy.core.ai.QuizGenerationPipeline
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.common.SystemTimeProvider
 import com.smartstudy.core.database.AccountDao
@@ -162,6 +165,29 @@ object AppModule {
     @Provides
     @Singleton
     fun aiClient(api: SmartStudyApi): AiClient = ServerAiClient(api)
+
+    /**
+     * Grounded generation pipelines: pure orchestrators over [AiClient] with no mutable state
+     * (see `core/ai/GenerationPipelines.kt`), so one instance each is safe for the whole app.
+     * Binding them in one place keeps grounding/retry tuning identical for every call site.
+     * `QuizGenerationPipeline` has no injecting screen yet; binding it now keeps the graph
+     * complete for the quiz flow instead of failing CI the way the notes/flashcards bindings
+     * just did.
+     */
+    @Provides
+    @Singleton
+    fun notesGenerationPipeline(aiClient: AiClient, clock: TimeProvider): NotesGenerationPipeline =
+        NotesGenerationPipeline(aiClient, clock)
+
+    @Provides
+    @Singleton
+    fun flashcardGenerationPipeline(aiClient: AiClient, clock: TimeProvider): FlashcardGenerationPipeline =
+        FlashcardGenerationPipeline(aiClient, clock)
+
+    @Provides
+    @Singleton
+    fun quizGenerationPipeline(aiClient: AiClient, clock: TimeProvider): QuizGenerationPipeline =
+        QuizGenerationPipeline(aiClient, clock)
 
     /**
      * Bound twice on purpose: domain code depends on the port, while the rewarded-ad flow needs the
