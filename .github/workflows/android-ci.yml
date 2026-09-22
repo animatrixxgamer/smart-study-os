@@ -70,6 +70,16 @@ jobs:
           API_BASE_URL: ${{ secrets.API_BASE_URL }}
           ENVIRONMENT: ${{ secrets.ENVIRONMENT }}
 
+      # Fail fast on Gradle configuration mistakes: both builds configure in ~30 s, versus the
+      # ~4 min test/compile cycle that used to mask "project not found"-class errors until after
+      # every test had run. Help tasks are skipped because `help` succeeds vacuously and would
+      # make these steps pass even when configuration is broken.
+      - name: Configure check (Android build)
+        run: ./gradlew help
+
+      - name: Configure check (server build)
+        run: ./gradlew -p server help
+
       # `test` is a lifecycle task in every module (Android and plain-JVM alike), so this one
       # invocation runs the entire unit-test suite regardless of module type.
       - name: Unit tests (all modules)
