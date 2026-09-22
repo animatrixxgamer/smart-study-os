@@ -77,4 +77,6 @@ sealed interface QuizResultsState {
         val missedQuestionIds: List<String>,
         val sentToVault: Boolean,
     ) : QuizResultsState
+
+    data class Failed(val retryable: Boolean) : QuizResultsState
 }

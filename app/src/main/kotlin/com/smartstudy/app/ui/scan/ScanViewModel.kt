@@ -162,18 +162,21 @@ class ScanViewModel @Inject constructor(
         val requestId = RequestIds.new("scan")
 
         // 1 — local reservation (advisory; the server is the authority)
-        val decision = ScanQuotaPolicy.reserve(
+        val reservation = when (val decision = ScanQuotaPolicy.reserve(
             state = base,
             entitlement = ResolvedEntitlement.free(userId),
             now = now,
             requestId = requestId,
-        )
-        if (decision is QuotaDecision.Deny) {
-            busy = false
-            _state.value = ScanUiState.QuotaBlocked(resetsAtEpochMillis = decision.resetsAt.toEpochMilli())
-            return
+        )) {
+            is QuotaDecision.Deny -> {
+                busy = false
+                _state.value = ScanUiState.QuotaBlocked(resetsAtEpochMillis = decision.resetsAt.toEpochMilli())
+                return
+            }
+
+            is QuotaDecision.Allow -> decision.reservation
         }
-        quotaState = ScanQuotaPolicy.onReserved(base, decision.reservation)
+        quotaState = ScanQuotaPolicy.onReserved(base, reservation)
 
         // 2 — consume server-side before spending the student's time
         var consumedRemotely = false
