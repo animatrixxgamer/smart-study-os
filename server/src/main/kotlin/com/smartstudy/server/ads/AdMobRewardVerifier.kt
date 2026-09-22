@@ -264,7 +264,7 @@ class HttpAdMobVerificationKeySource(
     override suspend fun publicKey(keyId: Long): PublicKey? {
         // Fast path: a fresh cache that already knows this key. NOTE: `refresh()` takes the same
         // mutex, so it must never be called while holding it (Mutex is not reentrant).
-        mutex.withLock { if (isFresh()) keys[keyId] }?.let { return it }
+        mutex.withLock { if (isFresh()) keys[keyId] else null }?.let { return it }
 
         // Stale or unknown (keys rotate): refresh once, then look again.
         refresh()
