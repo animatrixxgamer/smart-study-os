@@ -3,6 +3,10 @@ package com.smartstudy.core.network
 import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.AiTask
 import com.smartstudy.core.ai.ContextSelector
+import com.smartstudy.core.network.ApiMappings.toDomain
+import com.smartstudy.core.network.ApiMappings.toDto
+import com.smartstudy.core.network.ApiMappings.toGeneration
+import com.smartstudy.core.network.ApiMappings.toQuotaSnapshot
 import com.smartstudy.core.ai.FlashcardGenerationRequest
 import com.smartstudy.core.ai.FlashcardGenerationResponse
 import com.smartstudy.core.ai.NoteGenerationRequest

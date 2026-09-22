@@ -147,8 +147,10 @@ class ChunkerTest {
 
         val selected = ContextSelector.select(candidates, tokenBudget = 250)
 
-        assertThat(selected.chunks.map { it.id.value }).containsExactly("a", "b").inOrder()
-        assertThat(selected.droppedChunkIds.map { it.value }).containsExactly("c")
+        // Selection ranks by relevance: b (0.9) and c (0.5) fit 250 tokens; a (0.2) does not.
+        // The chosen set is then restored to document order: b before c.
+        assertThat(selected.chunks.map { it.id.value }).containsExactly("b", "c").inOrder()
+        assertThat(selected.droppedChunkIds.map { it.value }).containsExactly("a")
     }
 
     @Test

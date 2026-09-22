@@ -172,5 +172,6 @@ internal suspend fun <T> safeApiCall(block: suspend () -> T): Outcome<T> = try {
 } catch (cancellation: CancellationException) {
     throw cancellation
 } catch (failure: Throwable) {
-    Outcome.Failure(failure.toAppError())
+    // toAppError is a member extension of ApiErrors; safeApiCall is file-top-level.
+    Outcome.Failure(with(ApiErrors) { failure.toAppError() })
 }

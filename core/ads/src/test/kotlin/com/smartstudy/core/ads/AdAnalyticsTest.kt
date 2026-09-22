@@ -20,7 +20,7 @@ class AdAnalyticsTest {
 
     private fun assertValuesAreBuckets(event: AdAnalyticsEvent) {
         event.properties.forEach { (key, value) ->
-            assertThat(value).matches(allowedValuePattern)
+            assertThat(value).matches(allowedValuePattern.toPattern())
             assertThat(value).doesNotContain("@") // no emails
             assertThat(value).doesNotContain(" ")  // no free text / sentences
         }
