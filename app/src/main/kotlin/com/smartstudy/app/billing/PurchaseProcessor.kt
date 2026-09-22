@@ -92,37 +92,45 @@ class PurchaseProcessor @Inject constructor(
         if (alreadyProcessed(purchase)) return
 
         _state.value = PurchaseUiState.Verifying
-        when (val verification = verifier.verify(
+        // verify() returns Outcome<VerificationResult>: a transport failure is retryable, while
+        // the inner result carries the store's own verdict (granted / pending / rejected).
+        when (val verificationOutcome = verifier.verify(
             userId = com.smartstudy.core.model.UserId("local-user"),
             purchaseToken = purchase.purchaseToken,
             productId = purchase.productId,
             restored = purchase.restored,
         )) {
-            is VerificationResult.Granted -> {
-                entitlementRepository.cacheSnapshot(verification.snapshot)
-                persistToken(purchase, verified = true, eventKey = purchase.eventKey)
-                // Acknowledge only after the grant: an unacknowledged purchase is refunded by
-                // the store, which is the correct outcome if we could not honour it.
-                if (PurchaseEntitlementRules.needsAcknowledgement(purchase, verification)) {
-                    gateway.acknowledgePurchase(purchase.purchaseToken)
-                }
-                _state.value = PurchaseUiState.Granted
+            is com.smartstudy.core.common.Outcome.Failure -> {
+                _state.value = PurchaseUiState.Failed(retryable = true, detail = "Could not reach the verifier")
             }
 
-            is VerificationResult.Pending -> {
-                persistToken(purchase, verified = false, eventKey = purchase.eventKey)
-                _state.value = PurchaseUiState.Pending
-            }
-
-            is VerificationResult.Rejected -> {
-                if (verification.reason == com.smartstudy.core.entitlement.VerificationFailure.REVOKED) {
-                    entitlementRepository.markTokenRevoked(purchase.purchaseToken)
+            is com.smartstudy.core.common.Outcome.Success -> when (val verification = verificationOutcome.value) {
+                is VerificationResult.Granted -> {
+                    entitlementRepository.cacheSnapshot(verification.snapshot)
+                    persistToken(purchase, verified = true, eventKey = purchase.eventKey)
+                    // Acknowledge only after the grant: an unacknowledged purchase is refunded by
+                    // the store, which is the correct outcome if we could not honour it.
+                    if (PurchaseEntitlementRules.needsAcknowledgement(purchase, verification)) {
+                        gateway.acknowledgePurchase(purchase.purchaseToken)
+                    }
+                    _state.value = PurchaseUiState.Granted
                 }
-                _state.value = PurchaseUiState.Failed(
-                    retryable = verification.reason ==
-                        com.smartstudy.core.entitlement.VerificationFailure.VERIFIER_UNAVAILABLE,
-                    detail = verification.detail,
-                )
+
+                is VerificationResult.Pending -> {
+                    persistToken(purchase, verified = false, eventKey = purchase.eventKey)
+                    _state.value = PurchaseUiState.Pending
+                }
+
+                is VerificationResult.Rejected -> {
+                    if (verification.reason == com.smartstudy.core.entitlement.VerificationFailure.REVOKED) {
+                        entitlementRepository.markTokenRevoked(purchase.purchaseToken)
+                    }
+                    _state.value = PurchaseUiState.Failed(
+                        retryable = verification.reason ==
+                            com.smartstudy.core.entitlement.VerificationFailure.VERIFIER_UNAVAILABLE,
+                        detail = verification.detail,
+                    )
+                }
             }
         }
     }

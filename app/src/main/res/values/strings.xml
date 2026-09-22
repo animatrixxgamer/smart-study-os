@@ -138,6 +138,19 @@
     <string name="scan_error_ocr">We couldn\'t read that photo</string>
     <string name="scan_error_ocr_body">Try a clearer photo with good lighting — or paste the text instead.</string>
 
+    <!-- Rewarded scan offer (bottom sheet) -->
+    <string name="ads_rewarded_title">Need more scans today?</string>
+    <string name="ads_rewarded_body">Watch a short ad and get %1$d more scans. You can earn %2$d bonus scans today.</string>
+    <string name="ads_rewarded_cta">Watch ad · +%1$d scans</string>
+    <string name="ads_rewarded_loading">Loading a short ad…</string>
+    <string name="ads_rewarded_confirming">Adding your %1$d scans…</string>
+    <string name="ads_rewarded_granted">+%1$d scans added — happy studying!</string>
+    <string name="ads_rewarded_pending">Your %1$d scans will appear in a moment — no need to watch again.</string>
+    <string name="ads_rewarded_dismiss">Got it</string>
+    <string name="ads_rewarded_cap_reached">That\'s the last bonus scan for today. Premium removes the limit.</string>
+    <string name="ads_rewarded_unavailable">No ad available right now. Try again in a bit.</string>
+    <string name="ads_rewarded_failed">We couldn\'t reach the server just now — your scans didn\'t change.</string>
+
     <!-- Content descriptions (accessibility: every icon-only control needs one) -->
     <string name="cd_back">Back</string>
     <string name="cd_citation_verified">Citation verified against your source</string>

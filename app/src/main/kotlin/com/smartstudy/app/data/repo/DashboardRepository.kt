@@ -37,7 +37,7 @@ class DashboardRepository @Inject constructor(
         val endOfToday = StudyDay.of(now, zone).endOfDayExclusive().toEpochMilli()
 
         val dueCount = reviewDao.observeDueCount(dueBefore = endOfToday)
-        val streak = accountDao.observeStreak()
+        val streak = reviewDao.observeStreak()
         val vaultCount = reviewDao.observeVaultCount()
         val quota = accountDao.observeQuota()
 
@@ -63,10 +63,10 @@ class DashboardRepository @Inject constructor(
     suspend fun rollStreakIfNeeded() {
         val today = StudyDay.of(timeProvider.now(), zone)
         val todayKey = StudyDay.key(today.date)
-        val current = accountDao.streak()
+        val current = reviewDao.streak()
 
         when {
-            current == null -> accountDao.upsertStreak(
+            current == null -> reviewDao.upsertStreak(
                 com.smartstudy.core.database.StudyStreakEntity(
                     currentDays = 0,
                     longestDays = 0,
@@ -80,7 +80,7 @@ class DashboardRepository @Inject constructor(
                 val yesterdayKey = StudyDay.key(today.date.minusDays(1))
                 val continued = current.lastStudyDayKey == yesterdayKey
                 val newCurrent = if (continued) current.currentDays + 1 else 1
-                accountDao.upsertStreak(
+                reviewDao.upsertStreak(
                     current.copy(
                         currentDays = newCurrent,
                         longestDays = maxOf(current.longestDays, newCurrent),

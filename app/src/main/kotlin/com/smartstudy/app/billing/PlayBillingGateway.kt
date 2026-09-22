@@ -120,9 +120,17 @@ class PlayBillingGateway @Inject constructor(
         // Classic per-id query (stable since Billing 5); flattened in id order.
         val details = mutableListOf<StoreProductDetails>()
         for (productId in productIds) {
+            // Billing 7 groups the product descriptor under QueryProductDetailsParams.Product;
+            // the outer builder only has setProductList.
             val params = QueryProductDetailsParams.newBuilder()
-                .setProductId(productId)
-                .setProductType(BillingClient.ProductType.SUBS)
+                .setProductList(
+                    listOf(
+                        QueryProductDetailsParams.Product.newBuilder()
+                            .setProductId(productId)
+                            .setProductType(BillingClient.ProductType.SUBS)
+                            .build(),
+                    ),
+                )
                 .build()
             val result = suspendCancellableCoroutine<Pair<BillingResult, List<ProductDetails>>> { continuation ->
                 client.queryProductDetailsAsync(params) { billingResult, list ->
@@ -200,7 +208,7 @@ class PlayBillingGateway @Inject constructor(
     override suspend fun acknowledgePurchase(purchaseToken: String): Outcome<Unit> {
         val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build()
         return suspendCancellableCoroutine { continuation ->
-            client.acknowledgePurchaseAsync(params) { billingResult ->
+            client.acknowledgePurchase(params) { billingResult ->
                 if (continuation.isActive) {
                     continuation.resume(
                         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {

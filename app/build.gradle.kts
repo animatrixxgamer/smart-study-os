@@ -135,6 +135,7 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.security.crypto)
     implementation(libs.billing.ktx)
+    implementation(libs.mlkit.text.recognition)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

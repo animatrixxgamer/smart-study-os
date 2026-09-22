@@ -60,16 +60,7 @@ fun QuizResultsRoute(
     )
 }
 
-sealed interface QuizResultsState {
-    data object Loading : QuizResultsState
-    data class Content(
-        val scorePercent: Int,
-        val totalQuestions: Int,
-        val missedQuestionIds: List<String>,
-    ) : QuizResultsState
-
-    data class Failed(val retryable: Boolean) : QuizResultsState
-}
+/** UI states live in `QuizResultsViewModel.kt` (`QuizResultsState`), next to the state holder. */
 
 @Composable
 fun QuizResultsScreen(
@@ -154,7 +145,13 @@ fun QuizResultsScreen(
 private fun QuizResultsPreview() {
     SmartStudyTheme {
         QuizResultsScreen(
-            state = QuizResultsState.Content(scorePercent = 80, totalQuestions = 5, missedQuestionIds = listOf("q3")),
+            state = QuizResultsState.Content(
+                attemptId = "attempt-1",
+                scorePercent = 80,
+                totalQuestions = 5,
+                missedQuestionIds = listOf("q3"),
+                sentToVault = false,
+            ),
             onRetake = {},
             onReviewMissed = {},
         )

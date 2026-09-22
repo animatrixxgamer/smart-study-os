@@ -54,7 +54,8 @@ class RoomReviewRepository @Inject constructor(
      */
     private val userId = UserId("local-user")
 
-    override suspend fun nextCard(subjectId: String?): Outcome<ReviewCardUi?> = try {
+    override suspend fun nextCard(subjectId: String?): Outcome<ReviewCardUi?> {
+        return try {
         val now = timeProvider.now()
         val due = reviewDao
             .observeDueCards(dueBefore = now.toEpochMilli(), subjectId = subjectId, limit = QUEUE_LIMIT)
@@ -86,9 +87,10 @@ class RoomReviewRepository @Inject constructor(
             ),
         )
     } catch (failure: kotlinx.coroutines.CancellationException) {
-        throw failure
-    } catch (failure: Throwable) {
-        Outcome.Failure(AppError.Storage("Queue read failed: ${failure.message}", failure))
+            throw failure
+        } catch (failure: Throwable) {
+            Outcome.Failure(AppError.Storage("Queue read failed: ${failure.message}", failure))
+        }
     }
 
     override suspend fun applyRating(

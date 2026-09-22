@@ -6,6 +6,7 @@ import com.smartstudy.app.billing.PlayBillingGateway
 import com.smartstudy.app.billing.PurchaseProcessor
 import com.smartstudy.app.billing.PurchaseUiState
 import com.smartstudy.core.common.Outcome
+import com.smartstudy.core.common.onFailure
 import com.smartstudy.core.entitlement.ProductCatalog
 import com.smartstudy.core.entitlement.ProductOffer
 import com.smartstudy.core.entitlement.StoreProductDetails

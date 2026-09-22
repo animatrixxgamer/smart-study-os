@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -149,8 +150,12 @@ class ReviewViewModel @Inject constructor(
                     } else {
                         cardStartedAt = timeProvider.now()
                         // Preview with the REAL scheduler and the card's REAL state, so the
-                        // button labels and the applied intervals can never disagree.
-                        val previews = scheduler.previewIntervals(card.scheduling, cardStartedAt, config(advanced))
+                        // button labels and the applied intervals can never disagree. Computed
+                        // through the FlashcardScheduler port (same pure function the object
+                        // exposes as previewIntervals).
+                        val previews = Rating.entries.associateWith { rating ->
+                            scheduler.review(card.scheduling, rating, cardStartedAt, config(advanced))
+                        }
                         _state.value = ReviewUiState.Reviewing(
                             card.copy(intervalLabels = previews.mapValues { (_, r) -> formatInterval(r) }),
                             index = 0,
@@ -378,6 +383,7 @@ private fun ReviewPreview() {
                     scheduling = SchedulingState(
                         flashcardId = FlashcardId("c1"),
                         dueAt = Instant.EPOCH,
+                        updatedAt = Instant.EPOCH,
                     ),
                     inMistakeVault = false,
                     intervalLabels = mapOf(

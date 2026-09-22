@@ -12,15 +12,18 @@ import com.smartstudy.core.ai.NotesGenerationPipeline
 import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.StudyDay
 import com.smartstudy.core.common.TimeProvider
+import com.smartstudy.core.common.onFailure
+import com.smartstudy.core.common.onSuccess
 import com.smartstudy.core.entitlement.QuotaDecision
 import com.smartstudy.core.entitlement.ResolvedEntitlement
 import com.smartstudy.core.entitlement.ScanQuotaPolicy
-import com.smartstudy.core.entitlement.ScanQuotaState
+import com.smartstudy.core.model.DeckId
 import com.smartstudy.core.model.Flashcard
 import com.smartstudy.core.model.MaterialId
 import com.smartstudy.core.model.NoteDoc
 import com.smartstudy.core.model.NoteId
 import com.smartstudy.core.model.RequestIds
+import com.smartstudy.core.model.ScanQuotaState
 import com.smartstudy.core.model.SubjectId
 import com.smartstudy.core.model.UserId
 import com.smartstudy.core.network.ServerPurchaseVerifier
@@ -281,7 +284,7 @@ class ScanViewModel @Inject constructor(
 
     private fun quotaBannerText(): String? {
         val state = quotaState ?: return null
-        val remaining = state.remaining
+        val remaining = (state.limit - state.consumed - state.pendingReservations).coerceAtLeast(0)
         return if (state.limit <= 0) null else "$remaining/${state.limit}"
     }
 

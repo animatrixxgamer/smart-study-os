@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -100,7 +101,7 @@ fun SubjectListScreen(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Text(
-                                stringResource(R.string.review_remaining, subject.dueCards),
+                                pluralStringResource(R.plurals.review_remaining, subject.dueCards, subject.dueCards),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
