@@ -14,6 +14,7 @@ import com.smartstudy.server.ads.ServerTelemetry
 import com.smartstudy.server.ads.Session
 import com.smartstudy.server.ads.UserZoneLookup
 import com.smartstudy.server.ads.adRoutes
+import com.smartstudy.server.auth.authRoutes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.get
@@ -144,7 +145,7 @@ fun Application.module(
             fallbackZone = ZoneId.of("UTC"),
         )
 
-        com.smartstudy.server.auth.authRoutes(authService, progressStore)
+        authRoutes(authService, progressStore)
     }
 }
 
