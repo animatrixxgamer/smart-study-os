@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "450618664350",
+    "project_id": "animatrixx-smart-study-os",
+    "storage_bucket": "animatrixx-smart-study-os.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:450618664350:android:a506b06c90984cba86628f",
+        "android_client_info": {
+          "package_name": "com.smartstudy.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBYXc711slVJBnA1V-2_xDp4_pzR3lOS6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:450618664350:android:debug00000000000000",
+        "android_client_info": {
+          "package_name": "com.smartstudy.app.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBYXc711slVJBnA1V-2_xDp4_pzR3lOS6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
