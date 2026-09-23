@@ -195,6 +195,9 @@
     <string name="chat_sources_label">From your material</string>
     <string name="chat_source_quote">“%1$s”</string>
     <string name="chat_error_title">The tutor couldn\'t answer</string>
+    <string name="chat_error_ai_unavailable">The AI service isn\'t set up for this build yet. Enable the Gemini API for your Firebase project (or deploy the backend) and try again.</string>
+    <string name="chat_error_network">You seem offline. Reconnect and try again.</string>
+    <string name="chat_error_rate_limited">Too many requests right now. Wait a moment and retry.</string>
     <string name="chat_suggested_1">Explain the hardest concept in my notes</string>
     <string name="chat_suggested_2">Quiz me on this in one question</string>
     <string name="chat_suggested_3">Summarise this in three bullet points</string>
@@ -235,6 +238,20 @@
     <string name="exam_save">Save</string>
     <string name="exam_cancel">Cancel</string>
     <string name="cd_exam_card">Exam countdown</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_tagline">Retain. Don\'t cram.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_developer_name">Animatrixx Gamer</string>
+    <string name="about_contact">Contact</string>
+    <string name="about_contact_email">animatrixxgamer@gmail.com</string>
+    <string name="about_made_in">Made in</string>
+    <string name="about_country">Nigeria</string>
+    <string name="about_privacy">Privacy Policy</string>
+    <string name="about_terms">Terms of Service</string>
+    <string name="about_copyright">© 2026 Animatrixx Gamer. All rights reserved.</string>
 
     <!-- Account -->
     <string name="account_sign_in">Sign in with Google</string>

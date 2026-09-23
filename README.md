@@ -58,6 +58,33 @@ cp secrets.properties.example secrets.properties   # then paste your AdMob ids
 Open in Android Studio for the emulator: Run → `app`. First Gradle sync downloads
 dependencies; the wrapper (Gradle 8.10.2) is committed, so nothing else is needed.
 
+## AI: two paths, one port
+
+Every generation call goes through the `AiClient` port. Two implementations exist:
+
+| Client | When it's used | Needs |
+|---|---|---|
+| `ServerAiClient` (default) | Release builds always; any build without Firebase config | The backend deployed (`API_BASE_URL`) |
+| `FirebaseAiClient` | Debug builds with `google-services.json` present | Gemini API enabled on the Firebase project |
+
+**To make the AI work without deploying anything (dev builds):**
+1. In the Firebase console: *AI services → Gemini API → enable* (Spark free tier works).
+2. Drop your `google-services.json` into `app/` (already gitignored).
+3. Build & install the **debug** APK — Tutor/Scan/flashcards now answer from the student's own notes.
+
+Client-side grounding: the tutor retrieves the student's chunks on-device (`ContextSelector`),
+prompts Gemini to cite them as `[cN]`, and `GroundingValidator` drops any citation that does
+not resolve — identical guarantees to the server path.
+
+### Deploying the backend (production path)
+
+The Ktor server in `server/` is a drop-in replacement once deployed (Fly.io / Railway / Render):
+
+1. `docker build -t retain-api ./server && docker run -p 8080:8080 retain-api` to test locally.
+2. Set env vars: `GOOGLE_ANDROID_CLIENT_ID` (Firebase → Authentication → Google → Web client id),
+   `AUTH_SECRET` (random base64), and your provider API key(s) — never in the APK.
+3. Deploy, then set `API_BASE_URL=https://<your-host>/v1/` in `secrets.properties`.
+
 ## Backend
 
 The Ktor server is a **separate Gradle build** (`server/`) that shares the pure-JVM core

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Inbox
@@ -44,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -132,6 +134,9 @@ enum class Destination(val route: String) {
 
     /** Mistake Vault: opened from the dashboard banner, full-screen with back. */
     VAULT("vault"),
+
+    /** About: identity, version, developer contact, privacy/terms. */
+    ABOUT("about"),
 }
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
@@ -240,10 +245,14 @@ fun AppRoot() {
                     onScan = { navController.navigate(Destination.SCAN.route) },
                     onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
                     onOpenVault = { navController.navigate(Destination.VAULT.route) },
+                    onOpenAbout = { navController.navigate(Destination.ABOUT.route) },
                 )
             }
             composable(Destination.VAULT.route) {
                 com.smartstudy.app.ui.vault.VaultRoute(onBack = { navController.popBackStack() })
+            }
+            composable(Destination.ABOUT.route) {
+                com.smartstudy.app.ui.about.AboutRoute(onBack = { navController.popBackStack() })
             }
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
@@ -272,6 +281,7 @@ fun DashboardRoute(
     onScan: () -> Unit,
     onUpgrade: () -> Unit,
     onOpenVault: () -> Unit,
+    onOpenAbout: () -> Unit = {},
 ) {
     // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
     // getCredentialAsync needs an Activity, while everything data-ish lives in ViewModels.
@@ -306,6 +316,7 @@ fun DashboardRoute(
         onUpgradeClick = onUpgrade,
         onScanClick = onScan,
         onOpenVault = onOpenVault,
+        onOpenAbout = onOpenAbout,
         account = viewModel.account.collectAsStateWithLifecycle().value,
         onSignIn = { signInManager?.signIn(onResult = viewModel::onSignInResult) },
         authEvents = viewModel.authEvents,
@@ -340,6 +351,7 @@ fun DashboardScreen(
     onUpgradeClick: () -> Unit,
     onScanClick: () -> Unit,
     onOpenVault: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     account: com.smartstudy.app.data.auth.AccountProfile? = null,
     onSignIn: () -> Unit = {},
     authEvents: kotlinx.coroutines.flow.Flow<com.smartstudy.app.ui.dashboard.DashboardViewModel.AuthUiEvent>? = null,
@@ -383,6 +395,14 @@ fun DashboardScreen(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() },
             )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onOpenAbout) {
+                Icon(
+                    Icons.Outlined.Info,
+                    contentDescription = stringResource(R.string.about_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (state is DashboardState.Content) {
                 LevelRing(
                     level = state.level,

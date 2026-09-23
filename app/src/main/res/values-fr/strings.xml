@@ -78,4 +78,20 @@
     <string name="account_signed_in_as">Connecté en tant que %1$s</string>
     <string name="account_sync_hint">Ta progression se synchronise sur tous tes appareils</string>
     <string name="cd_sign_in">Se connecter avec Google</string>
+    <!-- Tutor honesty + About -->
+    <string name="chat_error_ai_unavailable">Le service d’IA n’est pas encore configuré pour cette version. Active l’API Gemini pour ton projet Firebase (ou déploie le backend), puis réessaie.</string>
+    <string name="chat_error_network">Tu sembles hors ligne. Reconnecte-toi puis réessaie.</string>
+    <string name="chat_error_rate_limited">Trop de requêtes pour le moment. Patiente un instant puis réessaie.</string>
+    <string name="about_title">À propos</string>
+    <string name="about_tagline">Retain. N’apprends pas par cœur — retiens.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_developer">Développeur</string>
+    <string name="about_contact">Contact</string>
+    <string name="about_made_in">Créé au</string>
+    <string name="about_privacy">Politique de confidentialité</string>
+    <string name="about_terms">Conditions d’utilisation</string>
+    <string name="about_copyright">© 2026 Animatrixx Gamer. Tous droits réservés.</string>
+    <string name="about_developer_name">Animatrixx Gamer</string>
+    <string name="about_contact_email">animatrixxgamer@gmail.com</string>
+    <string name="about_country">Nigeria</string>
 </resources>

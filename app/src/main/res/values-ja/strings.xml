@@ -78,4 +78,20 @@
     <string name="account_signed_in_as">%1$sとしてログイン中</string>
     <string name="account_sync_hint">進捗はデバイス間で同期されます</string>
     <string name="cd_sign_in">Googleでログイン</string>
+    <!-- Tutor honesty + About -->
+    <string name="chat_error_ai_unavailable">このビルドではAIサービスがまだ設定されていません。FirebaseプロジェクトでGemini APIを有効にするか（またはバックエンドをデプロイし）、もう一度お試しください。</string>
+    <string name="chat_error_network">オフラインのようです。接続を確認してもう一度お試しください。</string>
+    <string name="chat_error_rate_limited">現在リクエストが集中しています。少しお待ちしてからもう一度お試しください。</string>
+    <string name="about_title">このアプリについて</string>
+    <string name="about_tagline">Retain。暗記ではなく、定着させる。</string>
+    <string name="about_version">バージョン %1$s</string>
+    <string name="about_developer">開発者</string>
+    <string name="about_contact">連絡先</string>
+    <string name="about_made_in">製作国</string>
+    <string name="about_privacy">プライバシーポリシー</string>
+    <string name="about_terms">利用規約</string>
+    <string name="about_copyright">© 2026 Animatrixx Gamer. All rights reserved.</string>
+    <string name="about_developer_name">Animatrixx Gamer</string>
+    <string name="about_contact_email">animatrixxgamer@gmail.com</string>
+    <string name="about_country">Nigeria</string>
 </resources>

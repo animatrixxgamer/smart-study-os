@@ -78,4 +78,20 @@
     <string name="account_signed_in_as">%1$s के रूप में साइन इन</string>
     <string name="account_sync_hint">आपकी प्रगति सभी डिवाइस पर सिंक होती है</string>
     <string name="cd_sign_in">Google से साइन इन करें</string>
+    <!-- Tutor honesty + About -->
+    <string name="chat_error_ai_unavailable">इस बिल्ड के लिए AI सेवा अभी सेट अप नहीं है। अपने Firebase प्रोजेक्ट के लिए Gemini API सक्षम करें (या बैकएंड डिप्लॉय करें) और फिर से कोशिश करें।</string>
+    <string name="chat_error_network">आप ऑफ़लाइन लगते हैं। दोबारा कनेक्ट होकर फिर से कोशिश करें।</string>
+    <string name="chat_error_rate_limited">अभी बहुत अधिक अनुरोध हैं। थोड़ा रुककर फिर से कोशिश करें।</string>
+    <string name="about_title">ऐप के बारे में</string>
+    <string name="about_tagline">Retain। रटना नहीं, स्थायी याद रखें।</string>
+    <string name="about_version">संस्करण %1$s</string>
+    <string name="about_developer">डेवलपर</string>
+    <string name="about_contact">संपर्क</string>
+    <string name="about_made_in">निर्मित</string>
+    <string name="about_privacy">गोपनीयता नीति</string>
+    <string name="about_terms">सेवा की शर्तें</string>
+    <string name="about_copyright">© 2026 Animatrixx Gamer। सर्वाधिकार सुरक्षित।</string>
+    <string name="about_developer_name">Animatrixx Gamer</string>
+    <string name="about_contact_email">animatrixxgamer@gmail.com</string>
+    <string name="about_country">Nigeria</string>
 </resources>
