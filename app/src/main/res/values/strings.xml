@@ -208,6 +208,40 @@
     <string name="onboard_first_done_body">Review them now — we\'ll bring each one back right before you\'d forget it.</string>
     <string name="onboard_first_done_cta">Start reviewing</string>
 
+    <!-- Mistake Vault screen -->
+    <string name="vault_title">Mistake Vault</string>
+    <string name="vault_subtitle">Clear these to unlock new material</string>
+    <string name="vault_hint">Answer Good or Easy to promote a card out — it comes back before you\'d forget it.</string>
+    <string name="vault_clear_all">I\'ve dealt with these</string>
+    <string name="vault_card_due">Due now</string>
+    <string name="vault_card_lapses">%1$d misses</string>
+    <string name="vault_banner_cta">Open vault</string>
+    <string name="cd_vault_clear">Clear the mistake vault</string>
+
+    <!-- Share as image -->
+    <string name="share_card">Share card</string>
+    <string name="cd_share_card">Share this flashcard as an image</string>
+    <string name="share_failed">Could not share — storage unavailable</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">Set exam date</string>
+    <string name="exam_days_left">%1$s in %2$d days</string>
+    <string name="exam_tomorrow">%1$s tomorrow!</string>
+    <string name="exam_today">%1$s is today — good luck!</string>
+    <string name="exam_daily_target">Aim for %1$d cards today</string>
+    <string name="exam_change_date">Change</string>
+    <string name="exam_dialog_title">When is your exam?</string>
+    <string name="exam_name_hint">Exam name (e.g. Biology final)</string>
+    <string name="exam_save">Save</string>
+    <string name="exam_cancel">Cancel</string>
+    <string name="cd_exam_card">Exam countdown</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Sign in with Google</string>
+    <string name="account_signed_in_as">Signed in as %1$s</string>
+    <string name="account_sync_hint">Your progress syncs across devices</string>
+    <string name="cd_sign_in">Sign in with Google</string>
+
     <!-- Content descriptions (accessibility: every icon-only control needs one) -->
     <string name="cd_back">Back</string>
     <string name="cd_citation_verified">Citation verified against your source</string>

@@ -45,4 +45,37 @@
     <string name="onboard_first_done_title">आपके पहले फ्लैशकार्ड तैयार हैं ✨</string>
     <string name="onboard_first_done_body">अभी रिव्यू करें — हम हर कार्ड को भूलने से ठीक पहले वापस लाएँगे।</string>
     <string name="onboard_first_done_cta">रिव्यू शुरू करें</string>
+    <!-- Mistake Vault -->
+    <string name="vault_title">गलती वॉल्ट</string>
+    <string name="vault_subtitle">नया कंटेंट अनलॉक करने के लिए इन्हें पूरा करें</string>
+    <string name="vault_hint">कार्ड छोड़ने के लिए “ठीक” या “आसान” चुनें — यह भूलने से ठीक पहले लौटेगा।</string>
+    <string name="vault_clear_all">मैंने इन्हें देख लिया</string>
+    <string name="vault_card_due">अभी देखें</string>
+    <string name="vault_card_lapses">%1$d गलतियाँ</string>
+    <string name="vault_banner_cta">वॉल्ट खोलें</string>
+    <string name="cd_vault_clear">गलती वॉल्ट खाली करें</string>
+
+    <!-- Share as image -->
+    <string name="share_card">कार्ड साझा करें</string>
+    <string name="cd_share_card">इस कार्ड को इमेज के रूप में साझा करें</string>
+    <string name="share_failed">साझा नहीं हो सका — स्टोरेज उपलब्ध नहीं</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">परीक्षा की तारीख सेट करें</string>
+    <string name="exam_days_left">%1$s में %2$d दिन</string>
+    <string name="exam_tomorrow">%1$s कल है!</string>
+    <string name="exam_today">%1$s आज है — शुभकामनाएँ!</string>
+    <string name="exam_daily_target">आज का लक्ष्य: %1$d कार्ड</string>
+    <string name="exam_change_date">बदलें</string>
+    <string name="exam_dialog_title">आपकी परीक्षा कब है?</string>
+    <string name="exam_name_hint">परीक्षा का नाम (जैसे जीव विज्ञान फ़ाइनल)</string>
+    <string name="exam_save">सहेजें</string>
+    <string name="exam_cancel">रद्द करें</string>
+    <string name="cd_exam_card">परीक्षा काउंटडाउन</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Google से साइन इन करें</string>
+    <string name="account_signed_in_as">%1$s के रूप में साइन इन</string>
+    <string name="account_sync_hint">आपकी प्रगति सभी डिवाइस पर सिंक होती है</string>
+    <string name="cd_sign_in">Google से साइन इन करें</string>
 </resources>

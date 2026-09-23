@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider paths: only the share cache dir is exposed, and only read-only, and only
+     while the student is actively sharing. Nothing else of the app is reachable. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

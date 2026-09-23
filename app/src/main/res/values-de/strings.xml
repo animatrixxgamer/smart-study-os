@@ -45,4 +45,37 @@
     <string name="onboard_first_done_title">Deine ersten Karten sind fertig ✨</string>
     <string name="onboard_first_done_body">Wiederhole sie jetzt — wir bringen jede zurück, kurz bevor du sie vergessen hättest.</string>
     <string name="onboard_first_done_cta">Jetzt wiederholen</string>
+    <!-- Mistake Vault -->
+    <string name="vault_title">Fehler-Archiv</string>
+    <string name="vault_subtitle">Erledige diese Karten, um neue Inhalte freizuschalten</string>
+    <string name="vault_hint">Antworte mit Gut oder Leicht, um eine Karte zu entlassen — sie kommt zurück, kurz bevor du sie vergessen hättest.</string>
+    <string name="vault_clear_all">Erledigt</string>
+    <string name="vault_card_due">Jetzt fällig</string>
+    <string name="vault_card_lapses">%1$d Fehler</string>
+    <string name="vault_banner_cta">Archiv öffnen</string>
+    <string name="cd_vault_clear">Fehler-Archiv leeren</string>
+
+    <!-- Share as image -->
+    <string name="share_card">Karte teilen</string>
+    <string name="cd_share_card">Diese Karte als Bild teilen</string>
+    <string name="share_failed">Teilen nicht möglich — Speicher nicht verfügbar</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">Prüfungsdatum festlegen</string>
+    <string name="exam_days_left">%1$s in %2$d Tagen</string>
+    <string name="exam_tomorrow">%1$s morgen!</string>
+    <string name="exam_today">%1$s ist heute — viel Erfolg!</string>
+    <string name="exam_daily_target">Ziel heute: %1$d Karten</string>
+    <string name="exam_change_date">Ändern</string>
+    <string name="exam_dialog_title">Wann ist deine Prüfung?</string>
+    <string name="exam_name_hint">Prüfungsname (z. B. Biologie-Abschluss)</string>
+    <string name="exam_save">Speichern</string>
+    <string name="exam_cancel">Abbrechen</string>
+    <string name="cd_exam_card">Prüfungs-Countdown</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Mit Google anmelden</string>
+    <string name="account_signed_in_as">Angemeldet als %1$s</string>
+    <string name="account_sync_hint">Dein Fortschritt wird geräteübergreifend synchronisiert</string>
+    <string name="cd_sign_in">Mit Google anmelden</string>
 </resources>

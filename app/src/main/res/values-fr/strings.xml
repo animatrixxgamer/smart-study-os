@@ -45,4 +45,37 @@
     <string name="onboard_first_done_title">Tes premières cartes sont prêtes ✨</string>
     <string name="onboard_first_done_body">Révise-les maintenant — on les ramènera juste avant que tu les oublies.</string>
     <string name="onboard_first_done_cta">Commencer à réviser</string>
+    <!-- Mistake Vault -->
+    <string name="vault_title">Armoire à erreurs</string>
+    <string name="vault_subtitle">Termine-les pour débloquer du nouveau contenu</string>
+    <string name="vault_hint">Réponds Bien ou Facile pour libérer une carte — elle revient juste avant que tu l’oublies.</string>
+    <string name="vault_clear_all">C’est fait</string>
+    <string name="vault_card_due">À revoir</string>
+    <string name="vault_card_lapses">%1$d erreurs</string>
+    <string name="vault_banner_cta">Ouvrir</string>
+    <string name="cd_vault_clear">Vider l’armoire à erreurs</string>
+
+    <!-- Share as image -->
+    <string name="share_card">Partager la carte</string>
+    <string name="cd_share_card">Partager cette carte en image</string>
+    <string name="share_failed">Impossible de partager — stockage indisponible</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">Définir la date de l’examen</string>
+    <string name="exam_days_left">%1$s dans %2$d jours</string>
+    <string name="exam_tomorrow">%1$s, c’est demain !</string>
+    <string name="exam_today">%1$s, c’est aujourd’hui — bonne chance !</string>
+    <string name="exam_daily_target">Objectif du jour : %1$d cartes</string>
+    <string name="exam_change_date">Modifier</string>
+    <string name="exam_dialog_title">C’est quand ton examen ?</string>
+    <string name="exam_name_hint">Nom de l’examen (ex. : examen de bio)</string>
+    <string name="exam_save">Enregistrer</string>
+    <string name="exam_cancel">Annuler</string>
+    <string name="cd_exam_card">Compte à rebours de l’examen</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Se connecter avec Google</string>
+    <string name="account_signed_in_as">Connecté en tant que %1$s</string>
+    <string name="account_sync_hint">Ta progression se synchronise sur tous tes appareils</string>
+    <string name="cd_sign_in">Se connecter avec Google</string>
 </resources>

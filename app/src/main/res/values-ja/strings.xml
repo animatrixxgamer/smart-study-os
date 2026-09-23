@@ -45,4 +45,37 @@
     <string name="onboard_first_done_title">最初のフラッシュカードができました ✨</string>
     <string name="onboard_first_done_body">今すぐ復習を — 忘れる直前に、また届きます。</string>
     <string name="onboard_first_done_cta">復習を始める</string>
+    <!-- Mistake Vault -->
+    <string name="vault_title">まちがえたカード</string>
+    <string name="vault_subtitle">これをクリアすると新しい教材が解放されます</string>
+    <string name="vault_hint">「できた」か「簡単」で答えると卒業 — 忘れかけた頃にまた登場します。</string>
+    <string name="vault_clear_all">もう大丈夫</string>
+    <string name="vault_card_due">すぐ復習</string>
+    <string name="vault_card_lapses">%1$d回まちがい</string>
+    <string name="vault_banner_cta">開く</string>
+    <string name="cd_vault_clear">まちがえたカードを空にする</string>
+
+    <!-- Share as image -->
+    <string name="share_card">カードをシェア</string>
+    <string name="cd_share_card">このカードを画像でシェア</string>
+    <string name="share_failed">シェアできません — ストレージ利用不可</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">試験日を設定</string>
+    <string name="exam_days_left">%1$sまであと%2$d日</string>
+    <string name="exam_tomorrow">%1$sは明日！</string>
+    <string name="exam_today">%1$sは今日 — 頑張って！</string>
+    <string name="exam_daily_target">今日の目標：%1$d枚</string>
+    <string name="exam_change_date">変更</string>
+    <string name="exam_dialog_title">試験はいつですか？</string>
+    <string name="exam_name_hint">試験名（例：生物の期末）</string>
+    <string name="exam_save">保存</string>
+    <string name="exam_cancel">キャンセル</string>
+    <string name="cd_exam_card">試験カウントダウン</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Googleでログイン</string>
+    <string name="account_signed_in_as">%1$sとしてログイン中</string>
+    <string name="account_sync_hint">進捗はデバイス間で同期されます</string>
+    <string name="cd_sign_in">Googleでログイン</string>
 </resources>

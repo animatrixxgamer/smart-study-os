@@ -45,4 +45,37 @@
     <string name="onboard_first_done_title">Seus primeiros cartões estão prontos ✨</string>
     <string name="onboard_first_done_body">Revise-os agora — vamos trazer cada um de volta bem antes de você esquecer.</string>
     <string name="onboard_first_done_cta">Começar a revisar</string>
+    <!-- Mistake Vault -->
+    <string name="vault_title">Cofre de erros</string>
+    <string name="vault_subtitle">Domine-os para desbloquear conteúdo novo</string>
+    <string name="vault_hint">Responda Bom ou Fácil para liberar um cartão — ele volta bem antes de você esquecer.</string>
+    <string name="vault_clear_all">Já revisei</string>
+    <string name="vault_card_due">Revisar agora</string>
+    <string name="vault_card_lapses">%1$d erros</string>
+    <string name="vault_banner_cta">Abrir cofre</string>
+    <string name="cd_vault_clear">Esvaziar o cofre de erros</string>
+
+    <!-- Share as image -->
+    <string name="share_card">Compartilhar cartão</string>
+    <string name="cd_share_card">Compartilhar este cartão como imagem</string>
+    <string name="share_failed">Não foi possível compartilhar — armazenamento indisponível</string>
+
+    <!-- Exam countdown -->
+    <string name="exam_set_date">Definir data da prova</string>
+    <string name="exam_days_left">%1$s em %2$d dias</string>
+    <string name="exam_tomorrow">%1$s é amanhã!</string>
+    <string name="exam_today">%1$s é hoje — boa sorte!</string>
+    <string name="exam_daily_target">Meta de hoje: %1$d cartões</string>
+    <string name="exam_change_date">Alterar</string>
+    <string name="exam_dialog_title">Quando é a sua prova?</string>
+    <string name="exam_name_hint">Nome da prova (ex.: final de Biologia)</string>
+    <string name="exam_save">Salvar</string>
+    <string name="exam_cancel">Cancelar</string>
+    <string name="cd_exam_card">Contagem regressiva da prova</string>
+
+    <!-- Account -->
+    <string name="account_sign_in">Entrar com Google</string>
+    <string name="account_signed_in_as">Conectado como %1$s</string>
+    <string name="account_sync_hint">Seu progresso sincroniza entre dispositivos</string>
+    <string name="cd_sign_in">Entrar com Google</string>
 </resources>
