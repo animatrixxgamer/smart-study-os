@@ -11,6 +11,10 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
+    // On the classpath (apply false) so :app can conditionally apply it when
+    // app/google-services.json exists. Without this, the conditional apply fails with
+    // "Plugin with id 'com.google.gms.google-services' not found".
+    alias(libs.plugins.google.services) apply false
 }
 
 tasks.register<Delete>("clean") {
