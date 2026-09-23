@@ -23,10 +23,10 @@ import com.smartstudy.core.ai.RawQuizQuestion
 import com.smartstudy.core.ai.TutorRequest
 import com.smartstudy.core.ai.TutorResponse
 import com.smartstudy.core.ai.TutorTurn
+import com.smartstudy.core.ai.RawGeneration
 import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.model.GenerationProvenance
-import com.smartstudy.core.model.RawGeneration
 import com.smartstudy.core.model.SourceChunk
 import java.io.IOException
 import java.time.Instant
