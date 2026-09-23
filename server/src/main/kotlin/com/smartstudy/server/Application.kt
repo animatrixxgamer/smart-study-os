@@ -128,21 +128,23 @@ fun Application.module(
         com.smartstudy.server.auth.InMemoryProgressSyncStore()
 
     routing {
-        get("/health") { call.respond(mapOf("status" to "ok")) }            adRoutes(
-                verifier = verifier,
-                ledger = ledger,
-                usage = usage,
-                sessions = com.smartstudy.server.ads.SessionResolver { call ->
-                    // Placeholder: replace with the JWT middleware. Returning null makes every
-                    // authenticated route answer 401 rather than inventing an identity.
-                    sessionResolver?.invoke(call)
-                },
-                userZones = userZones,
-                telemetry = telemetry,
-                fallbackZone = ZoneId.of("UTC"),
-            )
+        get("/health") { call.respond(mapOf("status" to "ok")) }
 
-            com.smartstudy.server.auth.authRoutes(authService, progressStore)
+        adRoutes(
+            verifier = verifier,
+            ledger = ledger,
+            usage = usage,
+            sessions = com.smartstudy.server.ads.SessionResolver { call ->
+                // Placeholder: replace with the JWT middleware. Returning null makes every
+                // authenticated route answer 401 rather than inventing an identity.
+                sessionResolver?.invoke(call)
+            },
+            userZones = userZones,
+            telemetry = telemetry,
+            fallbackZone = ZoneId.of("UTC"),
+        )
+
+        com.smartstudy.server.auth.authRoutes(authService, progressStore)
     }
 }
 
