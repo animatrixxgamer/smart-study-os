@@ -161,7 +161,10 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
 # Firebase / sign-in
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
-firebase-auth = { module = "com.google.firebase:firebase-auth" }
+# Pinned OVER the BOM: BOM 34.19.0 raises auth to 24.2.0, which ships Kotlin 2.3.0 metadata that
+# our Kotlin 2.1.0 toolchain cannot read (kspDebugKotlin fails). 23.1.0 is the last version proven
+# green in this repo. Re-check when Kotlin is bumped past 2.3.
+firebase-auth = { module = "com.google.firebase:firebase-auth", version = "23.1.0" }
 firebase-ai = { module = "com.google.firebase:firebase-ai" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 credentials-auth = { module = "androidx.credentials:credentials", version.ref = "credentials" }
