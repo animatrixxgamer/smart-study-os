@@ -161,10 +161,12 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 
 # Firebase / sign-in
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
-# Pinned OVER the BOM: BOM 34.19.0 raises auth to 24.2.0, which ships Kotlin 2.3.0 metadata that
-# our Kotlin 2.1.0 toolchain cannot read (kspDebugKotlin fails). 23.1.0 is the last version proven
-# green in this repo. Re-check when Kotlin is bumped past 2.3.
-firebase-auth = { module = "com.google.firebase:firebase-auth", version = "23.1.0" }
+# Pinned OVER the BOM with `strictly`: BOM 34.19.0 constrains auth to 24.2.0, whose AAR bundles
+# a kotlin_module with metadata 2.3.0 that our Kotlin 2.1.0 toolchain cannot read (kspDebugKotlin
+# fails with "expected version is 2.1.0"). A plain version pin LOSES to the BOM's platform
+# constraint — `strictly` is required. 23.1.0 is the last version proven green in this repo.
+# Re-check when the project's Kotlin is bumped past 2.3.
+firebase-auth = { module = "com.google.firebase:firebase-auth", version = { strictly = "23.1.0" } }
 firebase-ai = { module = "com.google.firebase:firebase-ai" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 credentials-auth = { module = "androidx.credentials:credentials", version.ref = "credentials" }
