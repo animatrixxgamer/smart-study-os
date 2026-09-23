@@ -70,6 +70,8 @@ fun LevelRing(
         label = "levelSweep",
     )
     val ringGradient = actionGradientBrush()
+    // Composable-scope reads must happen outside the Canvas draw lambda (not @Composable).
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val description = stringResource(R.string.cd_level_ring, level, xpIntoLevel, xpForNextLevel)
 
     Box(modifier = modifier.size(size.dp), contentAlignment = Alignment.Center) {
@@ -82,7 +84,7 @@ fun LevelRing(
             val inset = stroke.width / 2 + 1.dp.toPx()
             val arcSize = this.size.width - inset * 2
             drawArc(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = trackColor,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,

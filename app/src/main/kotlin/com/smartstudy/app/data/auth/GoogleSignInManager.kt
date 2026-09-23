@@ -1,8 +1,9 @@
 package com.smartstudy.app.data.auth
 
 import androidx.activity.ComponentActivity
-import androidx.credentials.GetCredentialException
 import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
@@ -66,7 +67,7 @@ class GoogleSignInManager(
             null,
             executor,
             object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
-                override fun onSuccess(response: GetCredentialResponse) {
+                override fun onResult(response: GetCredentialResponse) {
                     val idToken = (response.credential as? GoogleIdTokenCredential)?.idToken
                     activity.runOnUiThread {
                         if (idToken == null) onResult(AuthEvent.Cancelled)
@@ -77,7 +78,7 @@ class GoogleSignInManager(
                 override fun onError(error: GetCredentialException) {
                     activity.runOnUiThread {
                         onResult(
-                            if (error.type == GetCredentialException.TYPE_NO_CREDENTIAL) {
+                            if (error is NoCredentialException) {
                                 AuthEvent.Cancelled
                             } else {
                                 AuthEvent.Unavailable

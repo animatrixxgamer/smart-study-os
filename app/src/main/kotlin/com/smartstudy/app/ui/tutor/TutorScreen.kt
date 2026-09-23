@@ -1,5 +1,10 @@
 package com.smartstudy.app.ui.tutor
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,6 +101,7 @@ fun TutorScreen(
 
         if (messages.isEmpty()) {
             EmptyChat(
+                modifier = Modifier.weight(1f),
                 suggestions = listOf(
                     stringResource(R.string.chat_suggested_1),
                     stringResource(R.string.chat_suggested_2),
@@ -136,11 +142,13 @@ fun TutorScreen(
 }
 
 @Composable
-private fun EmptyChat(suggestions: List<String>, onSuggestion: (String) -> Unit) {
+private fun EmptyChat(
+    modifier: Modifier = Modifier,
+    suggestions: List<String>,
+    onSuggestion: (String) -> Unit,
+) {
     Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -309,13 +317,13 @@ private fun TypingBubble() {
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         repeat(3) { index ->
-            val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "typing")
+            val transition = rememberInfiniteTransition(label = "typing")
             val alpha by transition.animateFloat(
                 initialValue = 0.25f,
                 targetValue = 1f,
-                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                    animation = androidx.compose.animation.core.tween(durationMillis = 600, delayMillis = index * 180),
-                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 600, delayMillis = index * 180),
+                    repeatMode = RepeatMode.Reverse,
                 ),
                 label = "dot$index",
             )

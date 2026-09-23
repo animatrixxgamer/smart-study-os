@@ -110,6 +110,12 @@ android {
     }
     kotlinOptions { jvmTarget = libs.versions.javaTarget.get() }
 
+    lint {
+        // Locales fill in progressively (de/es/fr/hi/pt/ja cover the new screens first);
+        // missing translations must not wall a release build. Lint still reports them.
+        warning.add("MissingTranslation")
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
     }
