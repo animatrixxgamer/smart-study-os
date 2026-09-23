@@ -40,6 +40,18 @@ interface SmartStudyApi {
     @POST("v1/auth/refresh")
     suspend fun refreshToken(@Body body: RefreshTokenRequest): AuthTokensDto
 
+    /** Exchanges a verified Google id_token for our session tokens. */
+    @POST("v1/auth/google")
+    suspend fun exchangeGoogleToken(@Body body: GoogleAuthRequest): GoogleAuthResponse
+
+    /** Pushes this device's progress snapshot and returns the merged truth. */
+    @POST("v1/sync/progress")
+    suspend fun pushProgress(@Body body: ProgressSyncRequest): ProgressSyncResponse
+
+    /** Pulls the merged progress across devices (404 before the first push). */
+    @GET("v1/sync/progress")
+    suspend fun pullProgress(): ProgressSyncResponse
+
     @GET("v1/me")
     suspend fun currentUser(): UserProfileDto
 

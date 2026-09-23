@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Dashboard
@@ -94,8 +96,13 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var accountStore: com.smartstudy.app.data.auth.AccountStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bridges Theme.Retain.Starting (system splash with the R logo) to Theme.SmartStudy.
+        installSplashScreen()
         enableEdgeToEdge()
         setContent {
             SmartStudyTheme {
@@ -115,6 +122,9 @@ enum class Destination(val route: String) {
 
     /** Full-screen route, deliberately not a bottom-bar tab. */
     PAYWALL("paywall"),
+
+    /** Mistake Vault: opened from the dashboard banner, full-screen with back. */
+    VAULT("vault"),
 }
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
@@ -222,7 +232,11 @@ fun AppRoot() {
                     viewModel = dashboardViewModel,
                     onScan = { navController.navigate(Destination.SCAN.route) },
                     onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
+                    onOpenVault = { navController.navigate(Destination.VAULT.route) },
                 )
+            }
+            composable(Destination.VAULT.route) {
+                com.smartstudy.app.ui.vault.VaultRoute(onBack = { navController.popBackStack() })
             }
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
@@ -250,7 +264,14 @@ fun DashboardRoute(
     viewModel: DashboardViewModel,
     onScan: () -> Unit,
     onUpgrade: () -> Unit,
+    onOpenVault: () -> Unit,
 ) {
+    // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
+    // getCredentialAsync needs an Activity, while everything data-ish lives in ViewModels.
+    val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+    val signInManager = remember(activity) {
+        activity?.let { com.smartstudy.app.data.auth.GoogleSignInManager(it, it.accountStore) }
+    }
     // The ad slot is injected rather than rendered inside `DashboardScreen` so that screen stays
     // pure and previewable, and the placement decision is made once, in one place. Until consent
     // resolves and the entitlement is known, pass nothing: an ad must never appear before the
@@ -258,6 +279,7 @@ fun DashboardRoute(
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val gating by viewModel.vaultGating.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val exam by viewModel.exam.collectAsStateWithLifecycle()
 
     DashboardScreen(
         state = DashboardState.Content(
@@ -272,8 +294,14 @@ fun DashboardRoute(
             xpIntoLevel = progress.xpIntoLevel,
             xpForNextLevel = progress.xpForNextLevel,
         ),
+        exam = exam,
+        onSetExam = viewModel::setExam,
         onUpgradeClick = onUpgrade,
         onScanClick = onScan,
+        onOpenVault = onOpenVault,
+        account = viewModel.account.collectAsStateWithLifecycle().value,
+        onSignIn = { signInManager?.signIn(onResult = viewModel::onSignInResult) },
+        authEvents = viewModel.authEvents,
         adSlot = {},
     )
 }
@@ -300,8 +328,14 @@ sealed interface DashboardState {
 @Composable
 fun DashboardScreen(
     state: DashboardState,
+    exam: com.smartstudy.app.data.exam.ExamTarget? = null,
+    onSetExam: (String, java.time.LocalDate) -> Unit = { _, _ -> },
     onUpgradeClick: () -> Unit,
     onScanClick: () -> Unit,
+    onOpenVault: () -> Unit = {},
+    account: com.smartstudy.app.data.auth.AccountProfile? = null,
+    onSignIn: () -> Unit = {},
+    authEvents: kotlinx.coroutines.flow.Flow<com.smartstudy.app.ui.dashboard.DashboardViewModel.AuthUiEvent>? = null,
     /**
      * The only ad surface on this screen, and it sits **after** the student's own content (due
      * count, streak, quota) so study information always has visual priority. Empty by default so
@@ -309,6 +343,16 @@ fun DashboardScreen(
      */
     adSlot: @Composable () -> Unit = {},
 ) {
+    var authNotice by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        authEvents?.collect { event ->
+            authNotice = when (event) {
+                com.smartstudy.app.ui.dashboard.DashboardViewModel.AuthUiEvent.Unavailable -> R.string.auth_sign_in_unavailable
+                com.smartstudy.app.ui.dashboard.DashboardViewModel.AuthUiEvent.Failed -> R.string.auth_error
+                else -> null
+            }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -394,6 +438,22 @@ fun DashboardScreen(
 
                 StreakFlame(days = state.streakDays, modifier = Modifier.enterAnimation(3))
 
+                // Account row: quiet sign-in prompt when signed out; identity + sync hint when in.
+                AccountRow(
+                    account = account,
+                    onSignIn = onSignIn,
+                    modifier = Modifier.enterAnimation(4),
+                )
+
+                authNotice?.let { notice ->
+                    Text(
+                        text = stringResource(notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.enterAnimation(4),
+                    )
+                }
+
                 if (state.vaultBlocksNewContent) {
                     Card(
                         modifier = Modifier
@@ -402,22 +462,48 @@ fun DashboardScreen(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         ),
+                        onClick = onOpenVault,
                     ) {
-                        Text(
-                            text = stringResource(R.string.dashboard_vault_banner, state.vaultCount),
+                        Row(
                             modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.dashboard_vault_banner, state.vaultCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = stringResource(R.string.vault_banner_cta),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
+
+                com.smartstudy.app.ui.exam.ExamCountdownCard(
+                    exam = exam,
+                    today = java.time.LocalDate.now(),
+                    onSetExam = onSetExam,
+                    modifier = Modifier.enterAnimation(5),
+                )
 
                 // Quota: honest numbers, a bar that fills as scans are used, and the premium
                 // escape hatch — an upsell must explain the limit, not just dangle the paywall.
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .enterAnimation(5),
+                        .enterAnimation(6),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
@@ -456,11 +542,11 @@ fun DashboardScreen(
                     text = stringResource(R.string.dashboard_scan_cta),
                     icon = Icons.Outlined.DocumentScanner,
                     onClick = onScanClick,
-                    modifier = Modifier.enterAnimation(6),
+                    modifier = Modifier.enterAnimation(7),
                 )
 
                 // Footer placement: below everything the student came for.
-                Box(Modifier.enterAnimation(7)) { adSlot() }
+                Box(Modifier.enterAnimation(8)) { adSlot() }
             }
 
             is DashboardState.Failed -> {
@@ -493,7 +579,7 @@ fun DashboardScreen(
 @Preview(name = "Dashboard empty", showBackground = true)
 @Composable
 private fun DashboardEmptyPreview() {
-    SmartStudyTheme { DashboardScreen(DashboardState.Empty, {}, {}) }
+    SmartStudyTheme { DashboardScreen(DashboardState.Empty, onUpgradeClick = {}, onScanClick = {}) }
 }
 
 @Preview(name = "Dashboard content", showBackground = true)
@@ -514,5 +600,53 @@ private fun DashboardContentPreview() {
             onUpgradeClick = {},
             onScanClick = {},
         )
+    }
+}
+
+/**
+ * One quiet row for identity: a gradient sign-in button when signed out, the profile + sync hint
+ * when signed in. Kept below the study numbers — motivation first, account plumbing second.
+ */
+@Composable
+private fun AccountRow(
+    account: com.smartstudy.app.data.auth.AccountProfile?,
+    onSignIn: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (account == null) {
+        GradientButton(
+            text = stringResource(R.string.account_sign_in),
+            icon = Icons.Outlined.AccountCircle,
+            onClick = onSignIn,
+            modifier = modifier,
+        )
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                Icons.Outlined.WorkspacePremium,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column {
+                Text(
+                    text = stringResource(
+                        R.string.account_signed_in_as,
+                        account.displayName ?: account.email ?: account.uid,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = stringResource(R.string.account_sync_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

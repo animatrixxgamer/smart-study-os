@@ -52,6 +52,43 @@ data class UserProfileDto(
     @SerialName("locale") val localeTag: String = "en",
 )
 
+/** Client → server: exchange a Google id_token (from Credential Manager) for our session tokens. */
+@Serializable
+data class GoogleAuthRequest(@SerialName("google_id_token") val googleIdToken: String)
+
+@Serializable
+data class GoogleAuthResponse(
+    @SerialName("user_id") val userId: String,
+    val email: String? = null,
+    @SerialName("display_name") val displayName: String? = null,
+    @SerialName("access_token") val accessToken: String,
+    @SerialName("refresh_token") val refreshToken: String,
+    @SerialName("expires_in") val expiresInSeconds: Long,
+)
+
+/** One device's progress snapshot for cross-device sync (last-write-wins by [updatedAt]). */
+@Serializable
+data class ProgressSyncRequest(
+    @SerialName("xp_total") val xpTotal: Int,
+    val level: Int,
+    @SerialName("streak_days") val streakDays: Int,
+    @SerialName("reviews_total") val reviewsTotal: Int,
+    @SerialName("vault_count") val vaultCount: Int = 0,
+    @SerialName("updated_at") val updatedAt: Long,
+    @SerialName("device_name") val deviceName: String? = null,
+)
+
+@Serializable
+data class ProgressSyncResponse(
+    @SerialName("xp_total") val xpTotal: Int,
+    val level: Int,
+    @SerialName("streak_days") val streakDays: Int,
+    @SerialName("reviews_total") val reviewsTotal: Int,
+    @SerialName("vault_count") val vaultCount: Int = 0,
+    @SerialName("updated_at") val updatedAt: Long,
+    @SerialName("device_name") val deviceName: String? = null,
+)
+
 // ---- materials -------------------------------------------------------------------------
 
 @Serializable

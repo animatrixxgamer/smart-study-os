@@ -114,22 +114,35 @@ fun Application.module(
     val ledger = BonusScanLedger(store = store, clock = clock, config = adConfig)
     val usage = ScanUsageService(store = store, ledger = ledger, clock = clock, config = adConfig)
 
-    routing {
-        get("/health") { call.respond(mapOf("status" to "ok")) }
+    // Auth + cross-device progress sync. AUTH_SECRET must be set in production; a fresh random
+    // value per boot keeps dev running (tokens invalidate on restart, which is honest for dev).
+    val authSecret = System.getenv("AUTH_SECRET")?.let { java.util.Base64.getDecoder().decode(it) }
+        ?: javax.crypto.KeyGenerator.getInstance("HmacSHA256").apply { init(256) }.generateKey().encoded
+    val authService = com.smartstudy.server.auth.AuthService(
+        httpClient = http,
+        clock = clock,
+        androidClientId = System.getenv("GOOGLE_ANDROID_CLIENT_ID"),
+        authSecret = authSecret,
+    )
+    val progressStore: com.smartstudy.server.auth.ProgressSyncStore =
+        com.smartstudy.server.auth.InMemoryProgressSyncStore()
 
-        adRoutes(
-            verifier = verifier,
-            ledger = ledger,
-            usage = usage,
-            sessions = com.smartstudy.server.ads.SessionResolver { call ->
-                // Placeholder: replace with the JWT middleware. Returning null makes every
-                // authenticated route answer 401 rather than inventing an identity.
-                sessionResolver?.invoke(call)
-            },
-            userZones = userZones,
-            telemetry = telemetry,
-            fallbackZone = ZoneId.of("UTC"),
-        )
+    routing {
+        get("/health") { call.respond(mapOf("status" to "ok")) }            adRoutes(
+                verifier = verifier,
+                ledger = ledger,
+                usage = usage,
+                sessions = com.smartstudy.server.ads.SessionResolver { call ->
+                    // Placeholder: replace with the JWT middleware. Returning null makes every
+                    // authenticated route answer 401 rather than inventing an identity.
+                    sessionResolver?.invoke(call)
+                },
+                userZones = userZones,
+                telemetry = telemetry,
+                fallbackZone = ZoneId.of("UTC"),
+            )
+
+            com.smartstudy.server.auth.authRoutes(authService, progressStore)
     }
 }
 

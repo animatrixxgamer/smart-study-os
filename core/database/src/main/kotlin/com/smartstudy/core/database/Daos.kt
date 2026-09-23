@@ -127,6 +127,17 @@ interface GeneratedContentDao {
     @Query("SELECT * FROM generated_claims WHERE owner_type = :owner AND owner_id = :ownerId ORDER BY ordinal")
     suspend fun claimsFor(owner: ClaimOwner, ownerId: String): List<GeneratedClaimEntity>
 
+    /** Front text for every vault card, joined live so promotions drop rows automatically. */
+    @Query(
+        """
+        SELECT c.owner_id AS ownerId, c.text AS text
+        FROM generated_claims c
+        JOIN flashcards f ON f.id = c.owner_id
+        WHERE c.owner_type = 'FLASHCARD_FRONT' AND f.in_mistake_vault = 1 AND f.deleted_at IS NULL
+        """,
+    )
+    fun observeVaultFronts(): Flow<List<VaultFrontRow>>
+
     @Query("SELECT * FROM claim_citations WHERE claim_id IN (:claimIds) ORDER BY ordinal")
     suspend fun citationsFor(claimIds: List<String>): List<ClaimCitationEntity>
 
@@ -217,6 +228,18 @@ interface ReviewDao {
     @Query("UPDATE flashcards SET in_mistake_vault = 0, updated_at = :now WHERE in_mistake_vault = 1 AND deleted_at IS NULL")
     suspend fun clearVault(now: Long)
 
+    /** Vault screen membership: id, lapse count and due time for every vault card. */
+    @Query(
+        """
+        SELECT f.id AS id, s.lapses AS lapses, s.due_at AS dueAt
+        FROM flashcards f
+        JOIN flashcard_scheduling s ON s.flashcard_id = f.id
+        WHERE f.in_mistake_vault = 1 AND f.deleted_at IS NULL
+        ORDER BY s.due_at ASC, f.id ASC
+        """,
+    )
+    fun observeVaultMembers(): Flow<List<VaultMemberRow>>
+
     @Query("SELECT COUNT(*) FROM flashcard_scheduling WHERE interval_days >= :masteryDays")
     fun observeMasteredCount(masteryDays: Int): Flow<Int>
 
@@ -294,6 +317,19 @@ data class DueCardRow(
     val dueAt: Long,
     val intervalDays: Int,
     val easeFactor: Double,
+)
+
+/** Projection for the vault screen's member list. */
+data class VaultMemberRow(
+    val id: String,
+    val lapses: Int,
+    val dueAt: Long,
+)
+
+/** Projection pairing a vault card id with its front text. */
+data class VaultFrontRow(
+    val ownerId: String,
+    val text: String,
 )
 
 /** One missed question, as the results screen and the Mistake Vault consume them. */

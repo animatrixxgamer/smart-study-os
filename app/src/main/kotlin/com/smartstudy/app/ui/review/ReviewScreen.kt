@@ -25,9 +25,11 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.South
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -142,6 +144,8 @@ class ReviewViewModel @Inject constructor(
     private val scheduler: FlashcardScheduler,
     private val timeProvider: TimeProvider,
     private val progressStore: com.smartstudy.app.data.progress.ProgressStore,
+    private val shareRenderer: com.smartstudy.app.ui.share.FlashcardShareRenderer,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
@@ -217,6 +221,27 @@ class ReviewViewModel @Inject constructor(
         Rating.EASY -> com.smartstudy.core.progress.ProgressEngine.XpRewards.EASY
     }
 
+    /** The rendered share image, consumed by the route which starts the system chooser. */
+    private val _shareIntent = MutableStateFlow<android.content.Intent?>(null)
+    val shareIntent: StateFlow<android.content.Intent?> = _shareIntent.asStateFlow()
+
+    /** Renders the current card as a branded PNG (off the main thread) and arms the chooser. */
+    fun shareCard() {
+        val current = _state.value as? ReviewUiState.Reviewing ?: return
+        viewModelScope.launch {
+            _shareIntent.value = shareRenderer.shareIntent(
+                context = appContext,
+                subject = current.card.subjectName,
+                front = current.card.front,
+                back = current.card.back,
+            )
+        }
+    }
+
+    fun acknowledgeShare() {
+        _shareIntent.value = null
+    }
+
     fun rate(rating: Rating, advanced: Boolean = false) {
         val current = _state.value as? ReviewUiState.Reviewing ?: return
         val now = timeProvider.now()
@@ -271,7 +296,19 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
         onReveal = viewModel::revealAnswer,
         onRate = { rating -> viewModel.rate(rating) },
         onReviewAhead = { viewModel.load() },
+        onShare = viewModel::shareCard,
     )
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shareIntent by viewModel.shareIntent.collectAsStateWithLifecycle()
+    LaunchedEffect(shareIntent) {
+        shareIntent?.let { intent ->
+            context.startActivity(
+                android.content.Intent.createChooser(intent, context.getString(R.string.share_card)),
+            )
+            viewModel.acknowledgeShare()
+        }
+    }
 
     val levelUpState by viewModel.levelUp.collectAsStateWithLifecycle()
     levelUpState?.let { achieved ->
@@ -288,6 +325,7 @@ fun ReviewScreen(
     onReveal: () -> Unit,
     onRate: (Rating) -> Unit,
     onReviewAhead: () -> Unit,
+    onShare: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -309,6 +347,7 @@ fun ReviewScreen(
                 state = state,
                 onReveal = onReveal,
                 onRate = onRate,
+                onShare = onShare,
             )
 
             is ReviewUiState.Failed -> FailedReview(state, onReviewAhead)
@@ -396,6 +435,7 @@ private fun ReviewingCard(
     state: ReviewUiState.Reviewing,
     onReveal: () -> Unit,
     onRate: (Rating) -> Unit,
+    onShare: () -> Unit,
 ) {
     val progress by animateFloatAsState(
         targetValue = (state.index + 1).toFloat() / state.total.coerceAtLeast(1),
@@ -409,11 +449,22 @@ private fun ReviewingCard(
             .clip(RoundedCornerShape(4.dp)),
         trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
-    Text(
-        text = stringResource(R.string.review_progress, state.index + 1, state.total),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.review_progress, state.index + 1, state.total),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onShare, modifier = Modifier.size(34.dp)) {
+            Icon(
+                Icons.Outlined.Share,
+                contentDescription = stringResource(R.string.cd_share_card),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 
     FlipCard(
         showingBack = state.showingAnswer,

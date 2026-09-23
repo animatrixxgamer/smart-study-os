@@ -1,8 +1,12 @@
 package com.smartstudy.app.ui.theme
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +21,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -125,10 +135,22 @@ fun GradientButton(
     enabled: Boolean = true,
     testTag: String? = null,
 ) {
+    // Press feedback: the whole button springs down on touch and back on release — the
+    // tactile "physical key" feel every polished app has. Disabled buttons stay still.
+    val pressed = remember { MutableState(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed.value) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "gradientButtonPress",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(RoundedCornerShape(26.dp))
             .background(
                 brush = if (enabled) {
@@ -137,7 +159,10 @@ fun GradientButton(
                     SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh)
                 },
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                pressed.value = true
+                onClick()
+            }
             .let { m -> testTag?.let { m.testTag(it) } ?: m },
         contentAlignment = Alignment.Center,
     ) {
@@ -155,6 +180,12 @@ fun GradientButton(
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+    LaunchedEffect(pressed.value) {
+        if (pressed.value) {
+            kotlinx.coroutines.delay(120)
+            pressed.value = false
         }
     }
 }
