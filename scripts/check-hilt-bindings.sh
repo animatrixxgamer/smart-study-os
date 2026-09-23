@@ -100,6 +100,124 @@ for f in "${changed_res[@]}"; do
   fi
 done
 
+# Rule 4: single-word capitalized identifiers used in code must resolve to an import, a
+# declaration in the same file, or a member of a package (dotted reference). Run #29 failed on
+# exactly this (remember/FontWeight/ErrorOutline without imports); comments, strings and fully
+# qualified names are excluded before matching, which the old grep could not do.
+mapfile -t changed_kt < <(git diff --name-only --diff-filter=ACMR @{push}..HEAD -- '*.kt' 2>/dev/null)
+if [ ${#changed_kt[@]} -eq 0 ]; then
+  mapfile -t changed_kt < <(find app core server -name '*.kt' -not -path '*/build/*')
+fi
+python3 - "${changed_kt[@]}" <<'PYEOF'
+import re, sys, glob
+
+# Same-package declarations never need imports. Build a package -> names index once.
+decls_in_package = {}
+def declared_names(src):
+    names = set()
+    for m in re.finditer(r'\b(?:class|interface|object|enum class|data class|sealed class|sealed interface|typealias)\s+`?([A-Za-z_][A-Za-z0-9_]*)', src):
+        names.add(m.group(1))
+    # top-level and member functions/properties (any visibility, incl. suspend/const)
+    for m in re.finditer(r'\b(?:fun|val|var)\s+`?([A-Za-z_][A-Za-z0-9_]*)', src):
+        names.add(m.group(1))
+    # enum entries and object members: capitalized identifiers at start of a declaration line
+    for m in re.finditer(r'^\s{4,8}([A-Z][A-Za-z0-9_]{2,})(\s*[(,:\s=]|$)', src, flags=re.M):
+        names.add(m.group(1))
+    return names
+
+all_files = [p for p in glob.glob('app/src/**/*.kt', recursive=True)
+           + glob.glob('core/*/src/**/*.kt', recursive=True)
+           + glob.glob('server/src/**/*.kt', recursive=True) if '/build/' not in p]
+package_of = {}
+decls_by_package = {}
+for p in all_files:
+    try:
+        s = open(p, encoding='utf-8').read()
+    except OSError:
+        continue
+    m = re.match(r'\s*package\s+([\w.]+)', s)
+    pkg = m.group(1) if m else ''
+    package_of[p] = pkg
+    decls_by_package.setdefault(pkg, set()).update(declared_names(s))
+
+# kotlin.*, kotlin.collections.*, kotlin.text.*, kotlin.js.* and java.lang are auto-imported.
+auto_imported = {
+    'String', 'Int', 'Long', 'Boolean', 'Double', 'Float', 'Char', 'Byte', 'Short',
+    'List', 'Map', 'Set', 'Pair', 'Triple', 'MutableList', 'MutableMap', 'MutableSet',
+    'Sequence', 'Result', 'Comparable', 'Iterable', 'Collection', 'MutableCollection',
+    'Array', 'BooleanArray', 'ByteArray', 'IntArray', 'LongArray', 'ShortArray', 'CharArray',
+    'Nothing', 'Any', 'Unit', 'Charsets', 'Throwable', 'Exception', 'Error', 'RuntimeException',
+    'IllegalArgumentException', 'IllegalStateException', 'NoClassDefFoundError', 'NullPointerException',
+    'System', 'Math', 'Thread', 'Runnable', 'StringBuilder', 'ArrayList', 'LinkedHashMap',
+    'LinkedHashSet', 'HashMap', 'HashSet', 'RegexOption', 'Lazy', 'Enum', 'Comparable',
+    'Number', 'Comparable', 'AutoCloseable', 'Iterable', 'Character', 'Class', 'Object',
+    'Deprecated', 'Override', 'Suppress', 'JvmStatic', 'JvmOverloads', 'JvmInline', 'Volatile',
+    'Transient', 'SafeVarargs', 'Repeatable', 'Retention', 'Target', 'MustBeDocumented',
+    'Regex', 'ArrayDeque', 'UByte', 'UShort', 'UInt', 'ULong',
+}
+
+fail = 0
+for path in sys.argv[1:]:
+    try:
+        src = open(path, encoding='utf-8').read()
+    except OSError:
+        continue
+    # strip block comments, line comments and string templates (kept crude; false negatives fine)
+    code = re.sub(r'/\*.*?\*/', ' ', src, flags=re.S)
+    code = re.sub(r'//[^\n]*', ' ', code)
+    code = re.sub(r'""".*?"""', ' ', code, flags=re.S)
+    code = re.sub(r'"(?:\\.|[^"\\\n])*"', ' ', code)
+
+    imports = set()
+    star_packages = set()
+    for m in re.finditer(r'^import\s+([\w.*]+)', code, flags=re.M):
+        spec = m.group(1)
+        if spec.endswith('.*'):
+            star_packages.add(spec[:-2])
+        else:
+            imports.add(spec.split('.')[-1])
+    pkg = package_of.get(path, '')
+    siblings = decls_by_package.get(pkg, set())
+    declared = declared_names(src)
+    # star imports pull every declaration of the target package into scope
+    for sp in star_packages:
+        imports |= decls_by_package.get(sp, set())
+    known = imports | declared | siblings | auto_imported
+
+    # Compose/library helpers that ALWAYS need an import (lowercase, so the capitalized
+    # heuristic cannot see them). remember-without-import is the exact run #29 failure.
+    needs_import_lower = {
+        'remember', 'rememberSaveable', 'mutableStateOf', 'mutableIntStateOf',
+        'mutableFloatStateOf', 'mutableLongStateOf', 'rememberInfiniteTransition',
+        'rememberNavController', 'rememberLazyListState', 'rememberScrollState',
+        'rememberDatePickerState', 'rememberCoroutineScope', 'collectAsState',
+        'collectAsStateWithLifecycle', 'hiltViewModel', 'stringResource', 'pluralStringResource',
+        'painterResource', 'animateFloatAsState', 'animateColorAsState', 'animateDpAsState',
+        'animateContentSize', 'derivedStateOf', 'snapshotFlow',
+    }
+    lower_known = imports | declared | siblings
+
+    for m in re.finditer(r'(?<![.\w`])([A-Z][A-Za-z0-9_]{2,})(?!\w)', code):
+        name = m.group(1)
+        if name in known:
+            continue
+        if re.fullmatch(r'[A-Z0-9_]+', name):
+            continue
+        start = m.start()
+        if start > 0 and code[start-1] == '@':
+            continue
+        print(f"FAIL {path}: '{name}' used but not imported or declared (likely compile error).", file=sys.stderr)
+        fail = 1
+
+    for m in re.finditer(r'(?<![.\w`])([a-z_][a-z0-9_]*)\s*[({]', code):
+        name = m.group(1)
+        if name in needs_import_lower and name not in lower_known:
+            print(f"FAIL {path}: '{name}' used but not imported (likely compile error).", file=sys.stderr)
+            fail = 1
+sys.exit(1 if fail else 0)
+PYEOF
+if [ $? -ne 0 ]; then fail=1; fi
+
 if [ "$fail" -eq 0 ]; then
   echo "✓ Hilt binding sanity check passed (${#changed[@]} files)."
 fi

@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,7 +138,7 @@ fun GradientButton(
 ) {
     // Press feedback: the whole button springs down on touch and back on release — the
     // tactile "physical key" feel every polished app has. Disabled buttons stay still.
-    val pressed = remember { MutableState(false) }
+    val pressed = remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed.value) 0.96f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
