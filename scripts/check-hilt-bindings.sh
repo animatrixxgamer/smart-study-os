@@ -84,6 +84,22 @@ for f in "${changed[@]}"; do
   check_param_bindings "$f"
 done
 
+# Rule 3: string resources must not contain "\\'" (escaped backslash + bare apostrophe).
+# aapt reads that pair as a completed backslash escape followed by a bare quote and dies with
+# "Invalid unicode escape sequence" at mergeResources — values-fr cost CI run #26 this way.
+# The correct escape for an apostrophe is a single backslash: \'
+mapfile -t changed_res < <(git diff --name-only --diff-filter=ACMR @{push}..HEAD -- 'app/src/main/res/*strings.xml' 2>/dev/null)
+if [ ${#changed_res[@]} -eq 0 ]; then
+  mapfile -t changed_res < <(find app/src/main/res -name strings.xml)
+fi
+for f in "${changed_res[@]}"; do
+  [ -f "$f" ] || continue
+  if grep -qF "\\\\'" "$f"; then
+    echo "✗ $f: double backslash before an apostrophe - aapt fails with 'Invalid unicode escape sequence'. Use a single backslash before the apostrophe."
+    fail=1
+  fi
+done
+
 if [ "$fail" -eq 0 ]; then
   echo "✓ Hilt binding sanity check passed (${#changed[@]} files)."
 fi
