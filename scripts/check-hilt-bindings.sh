@@ -165,6 +165,13 @@ for path in sys.argv[1:]:
     # strip block comments, line comments and string templates (kept crude; false negatives fine)
     code = re.sub(r'/\*.*?\*/', ' ', src, flags=re.S)
     code = re.sub(r'//[^\n]*', ' ', code)
+    # collapse \${...} template expressions (repeat for nesting) BEFORE quote-stripping,
+    # otherwise inner quotes leak identifiers like if/else branches into the code stream
+    while True:
+        collapsed = re.sub(r'\$\{[^{}]*\}', 'X', code)
+        if collapsed == code:
+            break
+        code = collapsed
     code = re.sub(r'""".*?"""', ' ', code, flags=re.S)
     code = re.sub(r'"(?:\\.|[^"\\\n])*"', ' ', code)
 

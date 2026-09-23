@@ -37,8 +37,13 @@ hiltWork = "1.2.0"
 # --- Firebase / sign-in ---
 # BOM keeps auth + the google-services plugin aligned. Verify against
 # https://firebase.google.com/support/release-notes/android before bumping.
-firebaseBom = "33.7.0"
+# BOM 34.x manages firebase-ai 17.x (client-side Gemini via Firebase AI Logic).
+# firebase-ai is used directly when Firebase is initialized and the build allows direct
+# AI calls (debug); the server proxy stays the production path. Verify before bumping:
+# https://firebase.google.com/support/release-notes/android
+firebaseBom = "34.19.0"
 googleServices = "4.4.2"
+browser = "1.8.0"                 # Verify: https://developer.android.com/jetpack/androidx/releases/browser
 credentials = "1.3.0"
 googleid = "1.1.1"
 media3 = "1.5.1"
@@ -157,6 +162,8 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 # Firebase / sign-in
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-auth = { module = "com.google.firebase:firebase-auth" }
+firebase-ai = { module = "com.google.firebase:firebase-ai" }
+androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 credentials-auth = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }

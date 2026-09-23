@@ -3,6 +3,7 @@ package com.smartstudy.app.di
 import android.content.Context
 import androidx.room.Room
 import com.smartstudy.app.BuildConfig
+import com.smartstudy.app.data.ai.FirebaseAiClient
 import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.FlashcardGenerationPipeline
 import com.smartstudy.core.ai.NotesGenerationPipeline
@@ -164,7 +165,24 @@ object AppModule {
      */
     @Provides
     @Singleton
-    fun aiClient(api: SmartStudyApi): AiClient = ServerAiClient(api)
+    fun aiClient(
+        @ApplicationContext context: Context,
+        api: SmartStudyApi,
+    ): AiClient {
+        // Direct Gemini (Firebase AI Logic) when the app actually has a Firebase config and the
+        // build allows direct provider calls (debug). CI/clones build without google-services.json,
+        // and release builds always go through the server proxy — no key, no client-side quota bypass.
+        val firebaseReady = try {
+            com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()
+        } catch (_: Throwable) {
+            false
+        }
+        return if (firebaseReady && BuildConfig.ALLOW_DIRECT_AI_CALLS) {
+            FirebaseAiClient()
+        } else {
+            ServerAiClient(api)
+        }
+    }
 
     /**
      * Grounded generation pipelines: pure orchestrators over [AiClient] with no mutable state

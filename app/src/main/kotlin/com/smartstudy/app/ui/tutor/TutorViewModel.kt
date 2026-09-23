@@ -4,10 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.data.auth.AccountStore
 import com.smartstudy.core.ai.AiClient
+import com.smartstudy.core.ai.ContextSelector
 import com.smartstudy.core.ai.TutorRequest
 import com.smartstudy.core.ai.TutorTurn
+import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.TimeProvider
+import com.smartstudy.core.database.ContentDao
+import com.smartstudy.core.database.SourceChunkEntity
+import com.smartstudy.core.model.MaterialId
+import com.smartstudy.core.model.SourceChunk
 import com.smartstudy.core.model.SubjectId
 import com.smartstudy.core.model.UserId
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,16 +28,21 @@ import kotlinx.coroutines.launch
 /**
  * Tutor chat state holder.
  *
- * Retrieval happens **server-side** (the client sends only question + recent history), and the
- * server answers every question against the student's own material. When retrieval found
- * nothing usable the response says so ([TutorResponse.answeredWithoutSources]) and the screen
- * labels the answer honestly instead of pretending it came from the notes.
+ * Grounding: the student's own material is retrieved **on-device** — every stored chunk is
+ * scored against the question with a light lexical overlap and the top hits (within a token
+ * budget) are passed to the [AiClient] as context. The server proxy keeps doing retrieval
+ * its own way; the request shape is identical, so the swap is invisible to the UI.
+ *
+ * Honesty: failures carry the [AppError] taxonomy so the screen can say "no AI connection
+ * configured" versus "answer blocked" versus "network down" — and offer a real retry —
+ * instead of a bare "couldn't answer".
  */
 @HiltViewModel
 class TutorViewModel @Inject constructor(
     private val aiClient: AiClient,
     private val timeProvider: TimeProvider,
     private val accountStore: AccountStore,
+    private val contentDao: ContentDao,
 ) : ViewModel() {
 
     data class Message(
@@ -42,8 +53,13 @@ class TutorViewModel @Inject constructor(
         val unsourced: Boolean = false,
         /** Verbatim quotes from the student's material backing this answer. */
         val sourceQuotes: List<String> = emptyList(),
+        /** A failure the screen renders as an honest, retryable error card. */
         val failed: Boolean = false,
-    )
+        /** Stable taxonomy key the screen maps to a localized explanation. */
+        val errorKey: com.smartstudy.core.common.ErrorKey? = null,
+    ) {
+        val canRetry: Boolean get() = failed && (errorKey == null || RETRYABLE_KEYS.contains(errorKey))
+    }
 
     private val _messages = MutableStateFlow<List<Message>>(emptyList())
     val messages: StateFlow<List<Message>> = _messages.asStateFlow()
@@ -54,22 +70,36 @@ class TutorViewModel @Inject constructor(
     /** Last N turns only — the server re-budgets context per question. */
     private var history: List<TutorTurn> = emptyList()
 
+    /** The most recent student question, kept so the screen's Retry can re-ask it. */
+    private var lastQuestion: String? = null
+
     fun send(question: String) {
         val trimmed = question.trim()
         if (trimmed.isEmpty() || _busy.value) return
-        val studentMessage = Message(id = "q${timeProvider.now().toEpochMilli()}", fromStudent = true, text = trimmed)
+        lastQuestion = trimmed
+        ask(trimmed)
+    }
+
+    /** Re-asks the last student question after a failure (Retry button). */
+    fun retryLast() {
+        val question = lastQuestion ?: return
+        if (_busy.value) return
+        ask(question)
+    }
+
+    private fun ask(question: String) {
+        val studentMessage = Message(id = "q${timeProvider.now().toEpochMilli()}", fromStudent = true, text = question)
         _messages.value = _messages.value + studentMessage
         viewModelScope.launch {
             _busy.value = true
             val profile = accountStore.profile.first()
+            val context = retrieve(question)
             val response = aiClient.answerTutorQuestion(
                 TutorRequest(
                     userId = UserId(profile?.uid ?: "local-user"),
                     subjectId = SubjectId("default-subject"),
-                    // Server-side retrieval; the client never picks chunks, so it cannot steer
-                    // which sources get cited.
-                    context = emptyList(),
-                    question = trimmed,
+                    context = context,
+                    question = question,
                     history = history.takeLast(MAX_HISTORY_TURNS),
                     languageTag = Locale.getDefault().toLanguageTag(),
                     clientRequestId = "tutor:${timeProvider.now().toEpochMilli()}",
@@ -90,7 +120,7 @@ class TutorViewModel @Inject constructor(
                         unsourced = tutorResponse.answeredWithoutSources,
                         sourceQuotes = quotes,
                     )
-                    history = history + TutorTurn(TutorTurn.Role.STUDENT, trimmed) +
+                    history = history + TutorTurn(TutorTurn.Role.STUDENT, question) +
                         TutorTurn(TutorTurn.Role.TUTOR, answerText)
                 }
 
@@ -100,6 +130,7 @@ class TutorViewModel @Inject constructor(
                         fromStudent = false,
                         text = "",
                         failed = true,
+                        errorKey = response.error.key,
                     )
                 }
             }
@@ -107,8 +138,60 @@ class TutorViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Light on-device retrieval: score every stored chunk against the question's terms and
+     * hand the model only what fits the budget. A library with no material yields an empty
+     * context, which the prompt + [TutorResponse.answeredWithoutSources] handle honestly.
+     */
+    private suspend fun retrieve(question: String): List<SourceChunk> {
+        val terms = question.lowercase()
+            .split(Regex("\\W+"))
+            .filter { it.length >= MIN_TERM_LENGTH }
+            .toSet()
+        if (terms.isEmpty()) return emptyList()
+        val entities = contentDao.allChunks()
+        if (entities.isEmpty()) return emptyList()
+        val candidates = entities.map { it.toDomain() to overlapScore(terms, it.text) }
+        return ContextSelector.select(
+            candidates = candidates,
+            tokenBudget = RETRIEVAL_TOKEN_BUDGET,
+            maxChunks = RETRIEVAL_MAX_CHUNKS,
+        ).chunks
+    }
+
+    /** Share of the question's terms found in the chunk (simple, fast, on-device). */
+    private fun overlapScore(terms: Set<String>, text: String): Double {
+        if (terms.isEmpty()) return 0.0
+        val haystack = text.lowercase()
+        var hits = 0
+        terms.forEach { term -> if (haystack.contains(term)) hits++ }
+        return hits.toDouble() / terms.size
+    }
+
+    private fun SourceChunkEntity.toDomain() = SourceChunk(
+        id = com.smartstudy.core.model.ChunkId(id),
+        materialId = MaterialId(materialId),
+        userId = UserId("local-user"),
+        ordinal = ordinal,
+        text = text,
+        page = page,
+        charStart = charStart,
+        charEnd = charEnd,
+        tokenEstimate = tokenEstimate,
+    )
+
     private companion object {
         const val MAX_HISTORY_TURNS = 6
         const val MAX_SHOWN_QUOTES = 3
+        const val MIN_TERM_LENGTH = 3
+        const val RETRIEVAL_TOKEN_BUDGET = 3_000
+        const val RETRIEVAL_MAX_CHUNKS = 12
+        private val RETRYABLE_KEYS = setOf(
+            com.smartstudy.core.common.ErrorKey.NETWORK_UNAVAILABLE,
+            com.smartstudy.core.common.ErrorKey.NETWORK_TIMEOUT,
+            com.smartstudy.core.common.ErrorKey.AI_PROVIDER_UNAVAILABLE,
+            com.smartstudy.core.common.ErrorKey.RATE_LIMITED,
+            com.smartstudy.core.common.ErrorKey.UNKNOWN,
+        )
     }
 }

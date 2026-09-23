@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,7 +69,12 @@ import com.smartstudy.app.ui.theme.enterAnimation
 fun TutorRoute(viewModel: TutorViewModel = hiltViewModel()) {
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
-    TutorScreen(messages = messages, busy = busy, onSend = viewModel::send)
+    TutorScreen(
+        messages = messages,
+        busy = busy,
+        onSend = viewModel::send,
+        onRetryMessage = viewModel::retryLast,
+    )
 }
 
 @Composable
@@ -76,6 +82,7 @@ fun TutorScreen(
     messages: List<TutorViewModel.Message>,
     busy: Boolean,
     onSend: (String) -> Unit,
+    onRetryMessage: () -> Unit = {},
 ) {
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -118,7 +125,7 @@ fun TutorScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(messages, key = { it.id }) { message ->
-                    MessageBubble(message)
+                    MessageBubble(message, onRetry = onRetryMessage)
                 }
                 if (busy) {
                     item {
@@ -197,7 +204,10 @@ private fun EmptyChat(
 }
 
 @Composable
-private fun MessageBubble(message: TutorViewModel.Message) {
+private fun MessageBubble(
+    message: TutorViewModel.Message,
+    onRetry: () -> Unit,
+) {
     val corner = RoundedCornerShape(
         topStart = 18.dp,
         topEnd = 18.dp,
@@ -231,11 +241,28 @@ private fun MessageBubble(message: TutorViewModel.Message) {
                 ),
         ) {
             if (message.failed) {
-                Text(
-                    text = stringResource(R.string.chat_error_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
+                Column {
+                    Text(
+                        text = stringResource(
+                            when (message.errorKey) {
+                                com.smartstudy.core.common.ErrorKey.AI_PROVIDER_UNAVAILABLE -> R.string.chat_error_ai_unavailable
+                                com.smartstudy.core.common.ErrorKey.NETWORK_UNAVAILABLE,
+                                com.smartstudy.core.common.ErrorKey.NETWORK_TIMEOUT,
+                                -> R.string.chat_error_network
+                                com.smartstudy.core.common.ErrorKey.RATE_LIMITED -> R.string.chat_error_rate_limited
+                                else -> R.string.chat_error_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    if (message.canRetry) {
+                        TextButton(onClick = onRetry) {
+                            Text(stringResource(R.string.error_retry))
+                        }
+                        // All copy is string resources, localized in the 7 locales.
+                    }
+                }
             } else {
                 Text(
                     text = message.text,

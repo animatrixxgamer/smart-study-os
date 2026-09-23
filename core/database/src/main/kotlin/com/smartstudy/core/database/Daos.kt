@@ -56,6 +56,10 @@ interface ContentDao {
     @Query("SELECT * FROM source_chunks WHERE id IN (:ids) ORDER BY ordinal")
     suspend fun chunksByIds(ids: List<String>): List<SourceChunkEntity>
 
+    /** Whole-library scan for client-side tutor retrieval (bounded by the caller). */
+    @Query("SELECT * FROM source_chunks ORDER BY material_id, ordinal")
+    suspend fun allChunks(): List<SourceChunkEntity>
+
     /** Used by "what referenced this material?" before a destructive delete. */
     @Query("SELECT COUNT(*) FROM claim_citations WHERE material_id = :materialId")
     suspend fun citationCountFor(materialId: String): Int

@@ -160,6 +160,11 @@ dependencies {
     // "not set up on this build" notice instead of failing configuration.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    // Client-side Gemini (Firebase AI Logic). Used by FirebaseAiClient in debug builds when the
+    // google-services.json is present; CI builds without the config and keep the server proxy.
+    implementation(libs.firebase.ai)
+    // In-app browser tabs for privacy policy / terms (About screen).
+    implementation(libs.androidx.browser)
     implementation(libs.credentials.auth)
     implementation(libs.credentials.play.services)
     implementation(libs.googleid)
