@@ -108,7 +108,7 @@ class GoogleSignInManager(
                         }
                         onResult(AuthEvent.Success)
                     } else {
-                        onResult(AuthEvent.Error)
+                        onResult(AuthEvent.Error())
                     }
                 }
         } catch (state: IllegalStateException) {

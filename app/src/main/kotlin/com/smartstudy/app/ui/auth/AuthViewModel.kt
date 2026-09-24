@@ -59,7 +59,7 @@ class AuthViewModel @Inject constructor(
     fun signInWithGoogle() {
         val manager = signInManager ?: return
         if (_state.value.busy) return
-        _state.value = _state.value.copy(busy = true)
+        _state.value = _state.value.copy(busy = true, transientEvent = null)
         manager.signIn { event ->
             when (event) {
                 is AuthEvent.Success -> onAuthSuccess()

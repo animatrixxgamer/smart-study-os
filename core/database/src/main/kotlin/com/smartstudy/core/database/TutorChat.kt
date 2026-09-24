@@ -1,5 +1,6 @@
 package com.smartstudy.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index

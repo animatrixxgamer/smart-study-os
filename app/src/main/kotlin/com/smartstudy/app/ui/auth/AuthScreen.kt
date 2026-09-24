@@ -76,7 +76,6 @@ fun AuthRoute(
         onEmailSignUp = viewModel::signUpWithEmail,
         onForgotPassword = viewModel::sendPasswordReset,
         onDismissResetDialog = viewModel::consumeResetSent,
-        onEventHandled = viewModel::consumeEvent,
     )
 }
 
@@ -88,7 +87,6 @@ fun AuthScreen(
     onEmailSignUp: (String, String) -> Unit,
     onForgotPassword: (String) -> Unit,
     onDismissResetDialog: () -> Unit = {},
-    onEventHandled: () -> Unit = {},
 ) {
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
@@ -102,13 +100,12 @@ fun AuthScreen(
         }
     }
 
-    // One-shot event surface (sign-in success is navigated by AuthRoute via `signedIn`).
+    // One-shot event surface. The error is intentionally STICKY: it renders until the next
+    // attempt starts (each entry point clears `transientEvent` when it flips `busy`), so the
+    // student can actually read it — no one-frame flash.
     val eventMessage = when (val event = state.transientEvent) {
         is AuthEvent.Error -> errorMessageRes(event.key)
         null -> null
-    }
-    LaunchedEffect(state.transientEvent) {
-        if (state.transientEvent != null) onEventHandled()
     }
 
     Column(
