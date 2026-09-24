@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -74,6 +76,7 @@ fun TutorRoute(viewModel: TutorViewModel = hiltViewModel()) {
         busy = busy,
         onSend = viewModel::send,
         onRetryMessage = viewModel::retryLast,
+        onNewChat = viewModel::newChat,
     )
 }
 
@@ -83,6 +86,7 @@ fun TutorScreen(
     busy: Boolean,
     onSend: (String) -> Unit,
     onRetryMessage: () -> Unit = {},
+    onNewChat: () -> Unit = {},
 ) {
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -98,13 +102,37 @@ fun TutorScreen(
             .imePadding()
             .padding(horizontal = 16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.chat_title),
-            style = MaterialTheme.typography.headlineSmall,
+        Row(
             modifier = Modifier
-                .padding(top = 16.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.chat_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+            // "New chat": clears the persisted thread and starts fresh. Disabled mid-turn so a
+            // landing answer cannot resurrect rows the student just wiped.
+            IconButton(
+                onClick = onNewChat,
+                enabled = !busy && messages.isNotEmpty(),
+                modifier = Modifier.testTag("chat_new_chat"),
+            ) {
+                Icon(
+                    Icons.Outlined.AddComment,
+                    contentDescription = stringResource(R.string.chat_new_chat),
+                    tint = if (busy || messages.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
 
         if (messages.isEmpty()) {
             EmptyChat(

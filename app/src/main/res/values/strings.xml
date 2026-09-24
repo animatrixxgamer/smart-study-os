@@ -10,6 +10,10 @@
 <resources>
     <string name="app_name">Retain: AI Study Companion</string>
 
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">Don\'t cram</string>
+
     <!-- Navigation -->
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_scan">Scan</string>
@@ -186,6 +190,7 @@
 
     <!-- Tutor chat -->
     <string name="chat_title">Tutor</string>
+    <string name="chat_new_chat">New chat</string>
     <string name="chat_empty_title">Ask about anything you\'ve scanned</string>
     <string name="chat_empty_body">“Why does the mitochondria produce ATP?” — your notes hold the answer, with sources.</string>
     <string name="chat_input_hint">Ask your notes…</string>
@@ -202,8 +207,73 @@
     <string name="chat_suggested_2">Quiz me on this in one question</string>
     <string name="chat_suggested_3">Summarise this in three bullet points</string>
 
-    <!-- Learn-first onboarding -->
-    <string name="onboard_title">Turn one page of notes into flashcards</string>
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">Skip</string>
+    <string name="onboard_carousel_next">Next</string>
+    <string name="onboard_carousel_get_started">Get Started</string>
+    <string name="onboard_p1_title">Scan any page</string>
+    <string name="onboard_p1_body">Snap a photo of your notes. Retain reads the text on your device and turns it into clean, grounded revision notes.</string>
+    <string name="onboard_p2_title">Learn it your way</string>
+    <string name="onboard_p2_body">Flashcards, quizzes or full summaries — pick the format that fits the subject. Everything is generated from your own material, with sources.</string>
+    <string name="onboard_p3_title">Remember forever</string>
+    <string name="onboard_p3_body">Smart scheduling brings each card back right before you\'d forget it, so a few minutes a day beats a night of cramming.</string>
+    <string name="onboard_p4_title">Your AI study partner</string>
+    <string name="onboard_p4_body">Ask your notes anything. The tutor answers from your own pages — and says so plainly when it\'s using general knowledge.</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">Create your account</string>
+    <string name="auth_gate_body">Your streak, cards and subjects follow you to every device you study on.</string>
+    <string name="auth_gate_or_email">or continue with email</string>
+    <string name="auth_gate_email_label">Email</string>
+    <string name="auth_gate_password_label">Password</string>
+    <string name="auth_gate_sign_in_cta">Sign in</string>
+    <string name="auth_gate_sign_up_cta">Sign up</string>
+    <string name="auth_gate_new_here">New here? Sign up</string>
+    <string name="auth_gate_have_account">Already have an account? Sign in</string>
+    <string name="auth_gate_forgot_password">Forgot password?</string>
+    <string name="auth_gate_reset_sent_title">Check your inbox</string>
+    <string name="auth_gate_reset_sent_body">If an account exists for %1$s, a reset link is on its way.</string>
+    <string name="auth_error_email_in_use">That email already has an account. Try signing in instead.</string>
+    <string name="auth_error_wrong_password">That email or password isn\'t right. Try again.</string>
+    <string name="auth_error_weak_password">Passwords need at least 6 characters.</string>
+    <string name="auth_error_network">You seem offline. Reconnect and try again.</string>
+    <string name="auth_error_malformed_email">That email doesn\'t look complete.</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">Not signed in</string>
+    <string name="account_sheet_subtitle">Your data stays on this device unless you sign in.</string>
+    <string name="account_clear_chat">Clear chat history</string>
+    <string name="account_clear_chat_body">Deletes this device\'s tutor conversation. It cannot be undone.</string>
+    <string name="account_sign_out_body">Signs you out and clears local chat history.</string>
+    <string name="account_simulate_premium">Simulate Premium (debug)</string>
+    <string name="account_simulate_premium_body">Test premium screens without a store purchase. Debug builds only.</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium unavailable — try again later</string>
+    <string name="paywall_unavailable_body">The store isn\'t responding right now. Your study data is safe; premium will appear once the store connects.</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">Record a lecture</string>
+    <string name="voice_notes_title">Voice Notes</string>
+    <string name="voice_notes_intro">Record a lecture or read your notes aloud. Speech is transcribed on your device — nothing leaves your phone until you tap Generate.</string>
+    <string name="voice_notes_allow_mic">Allow microphone</string>
+    <string name="voice_notes_mic_denied">The microphone is off. Enable it in Settings to record lectures.</string>
+    <string name="voice_notes_unsupported">This device can\'t transcribe speech on-device. Paste your notes in Scan instead.</string>
+    <string name="voice_notes_recording">Recording…</string>
+    <string name="voice_notes_speak_now">Listening…</string>
+    <string name="voice_notes_stop">Stop recording</string>
+    <string name="voice_notes_record_more">Record more</string>
+    <string name="voice_notes_transcript_label">Transcript</string>
+    <string name="voice_notes_transcript_hint">Your dictated notes appear here — you can edit them before generating.</string>
+    <string name="voice_notes_generate">Generate summary &amp; flashcards</string>
+    <string name="voice_notes_generating">Turning your recording into notes and flashcards…</string>
+    <string name="voice_notes_done_title">Generated!</string>
+    <string name="voice_notes_done_body">%1$d flashcards created · %2$d%% matched to your material</string>
+    <string name="voice_notes_no_match">Nothing heard — tap the mic and try again.</string>
+    <string name="voice_notes_mic_error">Microphone error — the transcript so far is kept.</string>
+    <string name="voice_notes_service_error">Speech service stopped — tap the mic to continue.</string>
+    <string name="voice_notes_too_little">There isn\'t enough text yet. Record a little more first.</string>
+    <string name="voice_notes_discard">Discard transcript</string>
     <string name="onboard_body">Snap a photo. Retain reads it, writes a summary grounded in your own words, and schedules reviews so it sticks.</string>
     <string name="onboard_cta">Scan your first page</string>
     <string name="onboard_skip">I\'ll explore first</string>

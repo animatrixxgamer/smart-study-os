@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">रट्टा नहीं, समझो</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">नया चैट</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">छोड़ें</string>
+    <string name="onboard_carousel_next">आगे</string>
+    <string name="onboard_carousel_get_started">शुरू करें</string>
+    <string name="onboard_p1_title">कोई भी पेज स्कैन करें</string>
+    <string name="onboard_p1_body">अपनी नोट्स की फ़ोटो लें। Retain आपके डिवाइस पर ही टेक्स्ट पढ़ता है और उसे साफ़, संदर्भित रिवीज़न नोट्स में बदल देता है।</string>
+    <string name="onboard_p2_title">अपने अंदाज़ से सीखें</string>
+    <string name="onboard_p2_body">फ़्लैशकार्ड, क्विज़ या पूरे सारांश — हर विषय के लिए फ़ॉर्मेट चुनें। सब आपके अपने मैटीरियल से, संदर्भों के साथ।</string>
+    <string name="onboard_p3_title">हमेशा के लिए याद रखें</string>
+    <string name="onboard_p3_body">स्मार्ट शेड्यूलिंग हर कार्ड तभी वापस लाती है जब आप उसे भूलने ही वाले होते हैं — रोज़ाना कुछ मिनट रात भर रट्टे मारने से बेहतर है।</string>
+    <string name="onboard_p4_title">आपका AI स्टडी पार्टनर</string>
+    <string name="onboard_p4_body">अपनी नोट्स से कुछ भी पूछें। ट्यूटर आपके अपने पेजों से जवाब देता है — और जब सामान्य ज्ञान का उपयोग करता है तब साफ़-साफ़ बताता है।</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">अपना खाता बनाएँ</string>
+    <string name="auth_gate_body">आपकी स्ट्रीक, कार्ड और विषय आपके हर डिवाइस पर साथ चलेंगे।</string>
+    <string name="auth_gate_or_email">या ईमेल से जारी रखें</string>
+    <string name="auth_gate_email_label">ईमेल</string>
+    <string name="auth_gate_password_label">पासवर्ड</string>
+    <string name="auth_gate_sign_in_cta">साइन इन</string>
+    <string name="auth_gate_sign_up_cta">साइन अप</string>
+    <string name="auth_gate_new_here">नए हैं? साइन अप करें</string>
+    <string name="auth_gate_have_account">खाता है? साइन इन करें</string>
+    <string name="auth_gate_forgot_password">पासवर्ड भूल गए?</string>
+    <string name="auth_gate_reset_sent_title">अपना इनबॉक्स देखें</string>
+    <string name="auth_gate_reset_sent_body">अगर %1$s के लिए खाता मौजूद है, तो रीसेट लिंक रास्ते में है।</string>
+    <string name="auth_error_email_in_use">इस ईमेल का खाता पहले से मौजूद है। साइन इन करने की कोशिश करें।</string>
+    <string name="auth_error_wrong_password">वह ईमेल या पासवर्ड सही नहीं है। फिर से कोशिश करें।</string>
+    <string name="auth_error_weak_password">पासवर्ड में कम से कम 6 अक्षर चाहिए।</string>
+    <string name="auth_error_network">आप ऑफ़लाइन लग रहे हैं। कनेक्शन वापस लाकर फिर से कोशिश करें।</string>
+    <string name="auth_error_malformed_email">यह ईमेल अधूरा लग रहा है।</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">साइन इन नहीं</string>
+    <string name="account_sheet_subtitle">साइन इन तक आपका डेटा इस डिवाइस पर ही रहता है।</string>
+    <string name="account_clear_chat">चैट हिस्ट्री मिटाएं</string>
+    <string name="account_clear_chat_body">इस डिवाइस की ट्यूटर बातचीत हमेशा के लिए हट जाएगी।</string>
+    <string name="account_sign_out_body">साइन आउट करता है और लोकल चैट हिस्ट्री मिटाता है।</string>
+    <string name="account_simulate_premium">प्रीमियम सिमुलेट करें (डिबग)</string>
+    <string name="account_simulate_premium_body">स्टोर ख़रीदारी के बिना प्रीमियम स्क्रीन टेस्ट करें। केवल डिबग बिल्डों में।</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">प्रीमियम उपलब्ध नहीं — बाद में कोशिश करें</string>
+    <string name="paywall_unavailable_body">स्टोर अभी जवाब नहीं दे रहा है। आपका स्टडी डेटा सुरक्षित है; स्टोर कनेक्ट होते ही प्रीमियम दिखाई देगा।</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">लेक्चर रिकॉर्ड करें</string>
+    <string name="voice_notes_title">वॉयस नोट्स</string>
+    <string name="voice_notes_intro">लेक्चर रिकॉर्ड करें या अपनी नोट्स ब़ोलकर पढ़ें। आवाज़ आपके डिवाइस पर ही लिखी जाती है — Generate दबाने तक कुछ भी फ़ोन से बाहर नहीं जाता।</string>
+    <string name="voice_notes_allow_mic">माइक की अनुमति दें</string>
+    <string name="voice_notes_mic_denied">माइक बंद है। लेक्चर रिकॉर्ड करने के लिए इसे सेटिंग्स में चालू करें।</string>
+    <string name="voice_notes_unsupported">यह डिवाइस आवाज़ डिवाइस पर नहीं लिख सकता। नोट्स को स्कैन टैब में पेस्ट करें।</string>
+    <string name="voice_notes_recording">रिकॉर्डिंग…</string>
+    <string name="voice_notes_speak_now">सुन रहा हूँ…</string>
+    <string name="voice_notes_stop">रिकॉर्डिंग रोकें</string>
+    <string name="voice_notes_record_more">और रिकॉर्ड करें</string>
+    <string name="voice_notes_transcript_label">ट्रान्सक्रिप्ट</string>
+    <string name="voice_notes_transcript_hint">आपकी बोली हुई नोट्स यहां दिसेंगी — Generate से पहले आप उन्हें बदल सकते हैं।</string>
+    <string name="voice_notes_generate">सारांश और फ़्लैशकार्ड बनाएं</string>
+    <string name="voice_notes_generating">आपकी रिकॉर्डिंग नोट्स और कार्ड बन रही है…</string>
+    <string name="voice_notes_done_title">बन गया!</string>
+    <string name="voice_notes_done_body">%1$d फ़्लैशकार्ड बनी बनीं · %2$d%% आपके मैटीरियल से मेल खाता है</string>
+    <string name="voice_notes_no_match">कुछ सुनाई नहीं दिया — माइक दबाकर फिर कोशिश करें।</string>
+    <string name="voice_notes_mic_error">माइक त्रुटि — ट्रान्सक्रिप्ट सुरक्षित है।</string>
+    <string name="voice_notes_service_error">स्पीच सर्विस रुक गया — जारी रखने के लिए माइक दबाएं।</string>
+    <string name="voice_notes_too_little">अभी काफ़ी टेक्स्ट नहीं है। पहले थोड़ा और रिकॉर्ड करें।</string>
+    <string name="voice_notes_discard">ट्रान्सक्रिप्ट हटाएं</string>
 </resources>

@@ -43,30 +43,46 @@ class PaywallViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _state.value = when (val result = gateway.queryProducts(offers.map { it.productId })) {
-                is Outcome.Failure -> PaywallUiState.Offline
-                is Outcome.Success ->
-                    if (result.value.isEmpty()) PaywallUiState.Offline
-                    else PaywallUiState.Ready(products = result.value, offers = offers)
+            _state.value = try {
+                when (val result = gateway.queryProducts(offers.map { it.productId })) {
+                    is Outcome.Failure -> PaywallUiState.Unavailable
+                    is Outcome.Success ->
+                        // An empty catalog is the "Play Console not configured" case: render the
+                        // explicit unavailable screen, never an empty Ready that crashes rendering.
+                        if (result.value.isEmpty()) PaywallUiState.Unavailable
+                        else PaywallUiState.Ready(products = result.value, offers = offers)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                // Last-resort guard: the paywall must never crash the app, whatever the store
+                // throws — Binder transactions, dead objects, SDK internal errors.
+                PaywallUiState.Unavailable
             }
             // Restore runs on every paywall open: a reinstall or a second device must light up
             // premium without the student hunting for a button.
-            processor.processRestoredPurchases()
+            runCatching { processor.processRestoredPurchases() }
         }
     }
 
     fun buy(offer: ProductOffer) {
         viewModelScope.launch {
             _state.value = PaywallUiState.Buying
-            gateway.launchPurchaseFlow(
-                productId = offer.productId,
-                basePlanId = offer.basePlanId,
-                obfuscatedAccountId = processor.obfuscatedAccountId(),
-            ).onFailure {
-                _state.value = PaywallUiState.Failed(
-                    retryable = true,
-                    detail = "The store could not start this purchase",
-                )
+            try {
+                gateway.launchPurchaseFlow(
+                    productId = offer.productId,
+                    basePlanId = offer.basePlanId,
+                    obfuscatedAccountId = processor.obfuscatedAccountId(),
+                ).onFailure {
+                    _state.value = PaywallUiState.Failed(
+                        retryable = true,
+                        detail = "The store could not start this purchase",
+                    )
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                _state.value = PaywallUiState.Failed(retryable = true, detail = failure.message ?: "Store error")
             }
         }
     }
@@ -111,7 +127,13 @@ sealed interface PaywallUiState {
         val offers: List<ProductOffer>,
     ) : PaywallUiState
 
-    /** Store unreachable: render the pitch without prices, plus a retry. */
+    /**
+     * Store unreachable OR catalog empty (Play Console not set up): the explicit
+     * "Premium unavailable — try again later" screen. Never a crash, never a blank list.
+     */
+    data object Unavailable : PaywallUiState
+
+    /** Store unreachable (no connection): pitch without prices, plus a retry. */
     data object Offline : PaywallUiState
 
     data object Buying : PaywallUiState

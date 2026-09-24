@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">Não decore, entenda</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">Novo chat</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">Pular</string>
+    <string name="onboard_carousel_next">Próximo</string>
+    <string name="onboard_carousel_get_started">Começar</string>
+    <string name="onboard_p1_title">Digitalize qualquer página</string>
+    <string name="onboard_p1_body">Tire uma foto dos seus apontamentos. O Retain lê o texto no seu dispositivo e transforma-o em resumos claros e com fontes.</string>
+    <string name="onboard_p2_title">Aprenda do seu jeito</string>
+    <string name="onboard_p2_body">Cartões, quizzes ou resumos completos — escolha o formato que combina com cada matéria. Tudo a partir do seu próprio material, com citações.</string>
+    <string name="onboard_p3_title">Lembre para sempre</string>
+    <string name="onboard_p3_body">O agendamento inteligente traz cada cartão de volta bem antes de você esquecer: poucos minutos por dia valem mais que uma noite inteira de revira.</string>
+    <string name="onboard_p4_title">Seu parceiro de estudos com IA</string>
+    <string name="onboard_p4_body">Pergunte qualquer coisa aos seus apontamentos. O tutor responde a partir das suas próprias páginas — e avisa claramente quando usa conhecimento geral.</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">Crie a sua conta</string>
+    <string name="auth_gate_body">Seu ofensiva, cartões e matérias acompanham você em todos os dispositivos em que estuda.</string>
+    <string name="auth_gate_or_email">ou continue com e-mail</string>
+    <string name="auth_gate_email_label">E-mail</string>
+    <string name="auth_gate_password_label">Senha</string>
+    <string name="auth_gate_sign_in_cta">Entrar</string>
+    <string name="auth_gate_sign_up_cta">Criar conta</string>
+    <string name="auth_gate_new_here">Novo por aqui? Criar conta</string>
+    <string name="auth_gate_have_account">Já tem uma conta? Entrar</string>
+    <string name="auth_gate_forgot_password">Esqueceu a senha?</string>
+    <string name="auth_gate_reset_sent_title">Verifique seu e-mail</string>
+    <string name="auth_gate_reset_sent_body">Se existir uma conta para %1$s, o link de redefinição está a caminho.</string>
+    <string name="auth_error_email_in_use">Já existe uma conta com esse e-mail. Tente entrar.</string>
+    <string name="auth_error_wrong_password">Esse e-mail ou senha não está correto. Tente novamente.</string>
+    <string name="auth_error_weak_password">As senhas precisam de pelo menos 6 caracteres.</string>
+    <string name="auth_error_network">Você parece offline. Reconecte-se e tente novamente.</string>
+    <string name="auth_error_malformed_email">Esse e-mail parece incompleto.</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">Sessão não iniciada</string>
+    <string name="account_sheet_subtitle">Seus dados ficam neste dispositivo até você entrar.</string>
+    <string name="account_clear_chat">Limpar histórico do chat</string>
+    <string name="account_clear_chat_body">Apaga a conversa do tutor neste dispositivo. Não pode ser desfeito.</string>
+    <string name="account_sign_out_body">Encerra a sessão e apaga o histórico local do chat.</string>
+    <string name="account_simulate_premium">Simular Premium (depuração)</string>
+    <string name="account_simulate_premium_body">Teste as telas premium sem compra na loja. Apenas builds de depuração.</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium indisponível — tente mais tarde</string>
+    <string name="paywall_unavailable_body">A loja não está respondendo agora. Seus dados de estudo estão seguros; o premium volta assim que a loja conectar.</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">Gravar uma aula</string>
+    <string name="voice_notes_title">Notas de voz</string>
+    <string name="voice_notes_intro">Grave uma aula ou leia seus apontamentos em voz alta. A fala é transcrita no seu dispositivo — nada sai do telefone antes de tocar Gerar.</string>
+    <string name="voice_notes_allow_mic">Permitir microfone</string>
+    <string name="voice_notes_mic_denied">O microfone está desligado. Ative-o nos ajustes para gravar aulas.</string>
+    <string name="voice_notes_unsupported">Este dispositivo não consegue transcrever fala localmente. Cole seus apontamentos na aba Escanear.</string>
+    <string name="voice_notes_recording">Gravando…</string>
+    <string name="voice_notes_speak_now">Ouvindo…</string>
+    <string name="voice_notes_stop">Parar gravação</string>
+    <string name="voice_notes_record_more">Continuar gravando</string>
+    <string name="voice_notes_transcript_label">Transcrição</string>
+    <string name="voice_notes_transcript_hint">Seus apontamentos ditados aparecem aqui — você pode editá-los antes de gerar.</string>
+    <string name="voice_notes_generate">Gerar resumo e cartões</string>
+    <string name="voice_notes_generating">Transformando sua gravação em notas e cartões…</string>
+    <string name="voice_notes_done_title">Gerado!</string>
+    <string name="voice_notes_done_body">%1$d cartões criados · %2$d%% correspondem ao seu material</string>
+    <string name="voice_notes_no_match">Nada foi ouvido — toque no microfone e tente de novo.</string>
+    <string name="voice_notes_mic_error">Erro de microfone — a transcrição foi guardada.</string>
+    <string name="voice_notes_service_error">O serviço de voz parou — toque no microfone para continuar.</string>
+    <string name="voice_notes_too_little">Ainda há pouco texto. Grave um pouco mais primeiro.</string>
+    <string name="voice_notes_discard">Descartar transcrição</string>
 </resources>

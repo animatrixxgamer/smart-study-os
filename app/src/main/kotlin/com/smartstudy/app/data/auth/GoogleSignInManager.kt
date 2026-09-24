@@ -139,6 +139,6 @@ sealed interface AuthEvent {
     /** This build cannot sign in (no Firebase config). UI shows a static notice. */
     data object Unavailable : AuthEvent
 
-    /** Firebase rejected the credential. */
-    data object Error : AuthEvent
+    /** Firebase rejected the credential; [key] classifies the failure for friendly copy. */
+    data class Error(val key: AuthErrorKey? = null) : AuthEvent
 }

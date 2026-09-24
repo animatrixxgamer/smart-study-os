@@ -3,6 +3,7 @@ package com.smartstudy.app.ui.tutor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.data.auth.AccountStore
+import com.smartstudy.app.data.tutor.TutorChatStore
 import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.ContextSelector
 import com.smartstudy.core.ai.TutorRequest
@@ -12,6 +13,7 @@ import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.ContentDao
 import com.smartstudy.core.database.SourceChunkEntity
+import com.smartstudy.core.database.TutorMessageEntity
 import com.smartstudy.core.model.MaterialId
 import com.smartstudy.core.model.SourceChunk
 import com.smartstudy.core.model.SubjectId
@@ -43,6 +45,7 @@ class TutorViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val accountStore: AccountStore,
     private val contentDao: ContentDao,
+    private val chatStore: TutorChatStore,
 ) : ViewModel() {
 
     data class Message(
@@ -73,6 +76,38 @@ class TutorViewModel @Inject constructor(
     /** The most recent student question, kept so the screen's Retry can re-ask it. */
     private var lastQuestion: String? = null
 
+    init {
+        // Load the last MAX_LOADED messages from Room once; writes below keep the UI current.
+        viewModelScope.launch {
+            val entities = chatStore.observeRecent(TutorChatStore.MAX_LOADED).first()
+            _messages.value = entities.map { it.toMessage() }
+            history = entities.mapNotNull { entity ->
+                when (entity.role) {
+                    TutorChatStore.ROLE_STUDENT -> TutorTurn(TutorTurn.Role.STUDENT, entity.text)
+                    TutorChatStore.ROLE_TUTOR -> TutorTurn(TutorTurn.Role.TUTOR, entity.text)
+                    else -> null
+                }
+            }.takeLast(MAX_HISTORY_TURNS)
+        }
+    }
+
+    private fun TutorMessageEntity.toMessage() = Message(
+        id = id,
+        fromStudent = role == TutorChatStore.ROLE_STUDENT,
+        text = text,
+        unsourced = isUnsourced,
+        sourceQuotes = chatStore.decodeQuotes(citationsJson),
+    )
+
+    fun newChat() {
+        viewModelScope.launch {
+            chatStore.startNewChat()
+            _messages.value = emptyList()
+            history = emptyList()
+            lastQuestion = null
+        }
+    }
+
     fun send(question: String) {
         val trimmed = question.trim()
         if (trimmed.isEmpty() || _busy.value) return
@@ -90,6 +125,7 @@ class TutorViewModel @Inject constructor(
     private fun ask(question: String) {
         val studentMessage = Message(id = "q${timeProvider.now().toEpochMilli()}", fromStudent = true, text = question)
         _messages.value = _messages.value + studentMessage
+        viewModelScope.launch { chatStore.saveStudentTurn(studentMessage.id, question) }
         viewModelScope.launch {
             _busy.value = true
             val profile = accountStore.profile.first()
@@ -113,12 +149,19 @@ class TutorViewModel @Inject constructor(
                         .flatMap { claim -> claim.citations.mapNotNull { it.quote } }
                         .distinct()
                         .take(MAX_SHOWN_QUOTES)
-                    _messages.value = _messages.value + Message(
+                    val tutorMessage = Message(
                         id = "a${timeProvider.now().toEpochMilli()}",
                         fromStudent = false,
                         text = answerText,
                         unsourced = tutorResponse.answeredWithoutSources,
                         sourceQuotes = quotes,
+                    )
+                    _messages.value = _messages.value + tutorMessage
+                    chatStore.saveTutorTurn(
+                        id = tutorMessage.id,
+                        text = answerText,
+                        quotes = quotes,
+                        unsourced = tutorResponse.answeredWithoutSources,
                     )
                     history = history + TutorTurn(TutorTurn.Role.STUDENT, question) +
                         TutorTurn(TutorTurn.Role.TUTOR, answerText)

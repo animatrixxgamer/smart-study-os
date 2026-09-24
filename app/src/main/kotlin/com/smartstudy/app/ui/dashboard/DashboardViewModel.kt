@@ -19,7 +19,11 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -39,6 +43,8 @@ class DashboardViewModel @Inject constructor(
     private val accountStore: AccountStore,
     private val progressSyncManager: ProgressSyncManager,
     private val entitlementRepository: EntitlementRepository,
+    private val tutorChatStore: com.smartstudy.app.data.tutor.TutorChatStore,
+    private val premiumSimulator: com.smartstudy.app.data.repo.PremiumSimulator,
 ) : ViewModel() {
 
     val snapshot: StateFlow<DashboardSnapshot> = dashboardRepository.observeDashboard()
@@ -83,6 +89,46 @@ class DashboardViewModel @Inject constructor(
             initialValue = null,
         )
 
+    /** Debug-only Premium simulator mirror (account sheet toggle). */
+    val simulatePremium: StateFlow<Boolean> = premiumSimulator.active
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    /**
+     * Sign out everywhere: Firebase session, the local profile mirror, and the local-only chat
+     * history (chat is device-local by design and must not outlive the account on this device).
+     * The AppRoot auth-state listener then forces navigation to the Auth gate.
+     */
+    fun signOut() {
+        viewModelScope.launch {
+            try {
+                com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+            } catch (_: Throwable) {
+                // No Firebase config in this build: still clear the local mirror below.
+            }
+            tutorChatStore.clearHistory()
+            accountStore.clear()
+        }
+    }
+
+    /** Carousel finished/skipped: persisted so it never shows again. */
+    fun markOnboardingSeen() {
+        viewModelScope.launch { onboardingStore.markOnboardingSeen() }
+    }
+
+    /** Wipes the local chat thread (device-local data, irrecoverable by design). */
+    fun clearChatHistory() {
+        viewModelScope.launch { tutorChatStore.clearHistory() }
+    }
+
+    /** Debug builds only: flips the simulated premium snapshot. */
+    fun setSimulatePremium(enabled: Boolean) {
+        viewModelScope.launch { premiumSimulator.setEnabled(enabled) }
+    }
+
     /** Emits exactly once per sign-in attempt with its outcome; UI consumes and clears. */
     private val _authEvents = kotlinx.coroutines.flow.MutableSharedFlow<AuthUiEvent>(extraBufferCapacity = 1)
     val authEvents: kotlinx.coroutines.flow.SharedFlow<AuthUiEvent> = _authEvents
@@ -123,6 +169,49 @@ class DashboardViewModel @Inject constructor(
             started = SharingStarted.Eagerly,
             initialValue = false,
         )
+
+    /**
+     * Carousel gate, tri-state until DataStore answers: null = still reading. The splash
+     * navigation depends on this, so it must not guess `false` while disk I/O is in flight.
+     */
+    val hasSeenOnboarding: StateFlow<Boolean?> = onboardingStore.hasSeenOnboarding
+        .map<Boolean, Boolean?> { it }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = null,
+        )
+
+    /**
+     * Firebase session mirror for the AppRoot guard: null = not yet resolved, true/false once
+     * the first auth state lands. Kept here (not a separate gate ViewModel) so the dashboard
+     * already holds the cold-start state when it becomes the start destination.
+     */
+    val signedIn: StateFlow<Boolean?> = firebaseAuthMirror()
+
+    private fun firebaseAuthMirror(): StateFlow<Boolean?> {
+        val flow = try {
+            val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+            kotlinx.coroutines.flow.callbackFlow {
+                val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { firebaseAuth ->
+                    trySend(firebaseAuth.currentUser != null)
+                }
+                trySend(auth.currentUser != null)
+                awaitClose { auth.removeAuthStateListener(listener) }
+            }
+        } catch (_: Throwable) {
+            // No Firebase config in this build: treat as signed-in so the gate doesn't trap
+            // the app on Auth in CI builds (sign-in surfaces as unavailable, as before).
+            kotlinx.coroutines.flow.flowOf(true)
+        }
+        return flow
+            .map<Boolean, Boolean?> { it }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = null,
+            )
+    }
 
     init {
         viewModelScope.launch {

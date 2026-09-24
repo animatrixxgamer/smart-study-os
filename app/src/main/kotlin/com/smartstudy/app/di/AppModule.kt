@@ -117,6 +117,7 @@ object AppModule {
     @Provides fun accountDao(db: StudyDatabase): AccountDao = db.accountDao()
     @Provides fun syncQueueDao(db: StudyDatabase): SyncQueueDao = db.syncQueueDao()
     @Provides fun quizDao(db: StudyDatabase): com.smartstudy.core.database.QuizDao = db.quizDao()
+    @Provides fun tutorChatDao(db: StudyDatabase): com.smartstudy.core.database.TutorChatDao = db.tutorChatDao()
 
     // ---- network -----------------------------------------------------------------------
 

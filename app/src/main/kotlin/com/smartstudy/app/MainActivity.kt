@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -46,10 +47,12 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +81,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
-import com.smartstudy.app.ui.onboarding.OnboardingRoute
 import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
 import com.smartstudy.app.ui.scan.ScanRoute
@@ -123,7 +125,15 @@ class MainActivity : ComponentActivity() {
 
 /** Destinations as data, so deep links and analytics names come from one place. */
 enum class Destination(val route: String) {
+    /** Animated brand splash; always the start destination, decides where to go next. */
+    SPLASH("splash"),
+
+    /** Four-page carousel; shown on first launch only. */
     ONBOARDING("onboarding"),
+
+    /** Mandatory sign-in gate before the main app. */
+    AUTH("auth"),
+
     DASHBOARD("dashboard"),
     SCAN("scan"),
     REVIEW("review"),
@@ -137,6 +147,9 @@ enum class Destination(val route: String) {
 
     /** About: identity, version, developer contact, privacy/terms. */
     ABOUT("about"),
+
+    /** Voice Notes → Flashcards: record a lecture, transcribe on-device, generate. */
+    VOICE_NOTES("voice_notes"),
 }
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
@@ -144,23 +157,48 @@ private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destina
 
 private data class TabVisual(val filled: ImageVector, val outlined: ImageVector, val labelRes: Int)
 
+/**
+ * True while the gate screens (splash / carousel / auth) are on top: the bottom bar must hide
+ * so the funnel feels like its own flow, not tabs with a copy layer.
+ */
+private val gateRoutes = setOf(Destination.SPLASH.route, Destination.ONBOARDING.route, Destination.AUTH.route)
+
 @Composable
 fun AppRoot() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
 
-    // Learn-first gate: first launch shows the welcome, and the dashboard hides the study
-    // numbers until the first scan succeeded. "I'll explore first" lands on the same gated
-    // dashboard — value is still in front of them, one tap away.
+    // Learn-first gate: the dashboard hides the study numbers until the first scan succeeded
+    // (tracked in DashboardViewModel via OnboardingStore). "I'll explore first" lands on the
+    // same gated dashboard — value is still in front of them, one tap away.
     val dashboardViewModel: DashboardViewModel = hiltViewModel()
-    val onboarded by dashboardViewModel.hasCompletedFirstScan.collectAsStateWithLifecycle()
-    val startRoute = if (onboarded) Destination.DASHBOARD.route else Destination.ONBOARDING.route
+
+    // The splash reads two flags once: seen-onboarding → carousel vs skip; signed-in → auth vs
+    // dashboard. Both are tri-state until DataStore/Firebase answer, so a slow cold start
+    // never routes on a guessed default.
+    val onboardedSeen by dashboardViewModel.hasSeenOnboarding.collectAsStateWithLifecycle()
+    val signedIn by dashboardViewModel.signedIn.collectAsStateWithLifecycle()
+    val flagsReady = onboardedSeen != null && signedIn != null
+    val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
+
+    // Auth guard: a signed-out user can never sit on a main-app route. Fires whenever the
+    // Firebase session disappears (sign-out, revoked token, cleared data).
+    LaunchedEffect(flagsReady, signedIn) {
+        if (flagsReady && signedIn == false) {
+            val onGate = gateRoutes.contains(currentDestination?.route)
+            if (!onGate) {
+                navController.navigate(Destination.AUTH.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (currentDestination?.route != Destination.ONBOARDING.route) {
+            if (currentDestination?.route !in gateRoutes) {
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 3.dp,
@@ -216,25 +254,53 @@ fun AppRoot() {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = startRoute,
+            startDestination = Destination.SPLASH.route,
             modifier = Modifier.padding(padding),
         ) {
+            composable(Destination.SPLASH.route) {
+                // Animation done → flag `navigating`; navigation itself waits for the DataStore
+                // + auth flags so a slow cold start never routes on a guessed default.
+                var navigating by remember { mutableStateOf(false) }
+                com.smartstudy.app.ui.splash.SplashScreen(
+                    onFinished = { navigating = true },
+                )
+                LaunchedEffect(navigating, flagsReady) {
+                    if (navigating && flagsReady) {
+                        val target = when {
+                            onboardedSeen == false -> Destination.ONBOARDING.route
+                            signedIn == false -> Destination.AUTH.route
+                            else -> Destination.DASHBOARD.route
+                        }
+                        navController.navigate(target) {
+                            popUpTo(Destination.SPLASH.route) { inclusive = true }
+                        }
+                    }
+                }
+            }
             composable(Destination.ONBOARDING.route) {
-                OnboardingRoute(
-                    hasCompletedFirstScan = onboarded,
-                    onScanNow = {
-                        navController.navigate(Destination.SCAN.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onSkip = {
+                // Finishing or skipping both persist the flag: the carousel is a one-time funnel.
+                val onboardingDone: () -> Unit = {
+                    dashboardViewModel.markOnboardingSeen()
+                    navController.navigate(Destination.AUTH.route) {
+                        popUpTo(Destination.ONBOARDING.route) { inclusive = true }
+                    }
+                }
+                com.smartstudy.app.ui.onboarding.OnboardingCarouselRoute(
+                    onSkip = onboardingDone,
+                    onFinished = onboardingDone,
+                )
+            }
+            composable(Destination.AUTH.route) {
+                val authViewModel: com.smartstudy.app.ui.auth.AuthViewModel = hiltViewModel()
+                androidx.compose.runtime.LaunchedEffect(activity) {
+                    activity?.let { authViewModel.attachActivity(it) }
+                }
+                com.smartstudy.app.ui.auth.AuthRoute(
+                    viewModel = authViewModel,
+                    onSignedIn = {
                         navController.navigate(Destination.DASHBOARD.route) {
-                            popUpTo(Destination.ONBOARDING.route) { inclusive = true }
-                        }
-                    },
-                    onStartReviewing = {
-                        navController.navigate(Destination.REVIEW.route) {
-                            popUpTo(Destination.ONBOARDING.route) { inclusive = true }
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                 )
@@ -246,6 +312,7 @@ fun AppRoot() {
                     onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
                     onOpenVault = { navController.navigate(Destination.VAULT.route) },
                     onOpenAbout = { navController.navigate(Destination.ABOUT.route) },
+                    onOpenVoiceNotes = { navController.navigate(Destination.VOICE_NOTES.route) },
                 )
             }
             composable(Destination.VAULT.route) {
@@ -257,6 +324,9 @@ fun AppRoot() {
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
             composable(Destination.TUTOR.route) { com.smartstudy.app.ui.tutor.TutorRoute() }
+            composable(Destination.VOICE_NOTES.route) {
+                com.smartstudy.app.ui.voicenotes.VoiceNotesRoute(onBack = { navController.popBackStack() })
+            }
             composable(Destination.PAYWALL.route) {
                 PaywallRoute(
                     onBack = { navController.popBackStack() },
@@ -282,7 +352,23 @@ fun DashboardRoute(
     onUpgrade: () -> Unit,
     onOpenVault: () -> Unit,
     onOpenAbout: () -> Unit = {},
+    onOpenVoiceNotes: () -> Unit = {},
 ) {
+    // Account sheet state (identity, clear chat, sign out, debug premium toggle).
+    var accountSheetVisible by remember { mutableStateOf(false) }
+    val simulatePremium by viewModel.simulatePremium.collectAsStateWithLifecycle()
+    com.smartstudy.app.ui.account.AccountSheet(
+        visible = accountSheetVisible,
+        isDebug = com.smartstudy.app.BuildConfig.DEBUG,
+        simulatePremium = simulatePremium,
+        signedInName = viewModel.account.collectAsStateWithLifecycle().value?.displayName,
+        onDismiss = { accountSheetVisible = false },
+        actions = com.smartstudy.app.ui.account.AccountSheetActions(
+            onSignOut = viewModel::signOut,
+            onClearChatHistory = viewModel::clearChatHistory,
+            onSimulatePremiumChanged = viewModel::setSimulatePremium,
+        ),
+    )
     // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
     // getCredentialAsync needs an Activity, while everything data-ish lives in ViewModels.
     val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
@@ -317,6 +403,8 @@ fun DashboardRoute(
         onScanClick = onScan,
         onOpenVault = onOpenVault,
         onOpenAbout = onOpenAbout,
+        onOpenVoiceNotes = onOpenVoiceNotes,
+        onOpenAccount = { accountSheetVisible = true },
         account = viewModel.account.collectAsStateWithLifecycle().value,
         onSignIn = { signInManager?.signIn(onResult = viewModel::onSignInResult) },
         authEvents = viewModel.authEvents,
@@ -352,6 +440,8 @@ fun DashboardScreen(
     onScanClick: () -> Unit,
     onOpenVault: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
+    onOpenVoiceNotes: () -> Unit = {},
+    onOpenAccount: () -> Unit = {},
     account: com.smartstudy.app.data.auth.AccountProfile? = null,
     onSignIn: () -> Unit = {},
     authEvents: kotlinx.coroutines.flow.Flow<com.smartstudy.app.ui.dashboard.DashboardViewModel.AuthUiEvent>? = null,
@@ -396,6 +486,13 @@ fun DashboardScreen(
                 modifier = Modifier.semantics { heading() },
             )
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onOpenAccount) {
+                Icon(
+                    Icons.Outlined.AccountCircle,
+                    contentDescription = stringResource(R.string.cd_avatar),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             IconButton(onClick = onOpenAbout) {
                 Icon(
                     Icons.Outlined.Info,
@@ -572,8 +669,24 @@ fun DashboardScreen(
                     modifier = Modifier.enterAnimation(7),
                 )
 
-                // Footer placement: below everything the student came for.
-                Box(Modifier.enterAnimation(8)) { adSlot() }
+                // Secondary capture path: record a lecture, get flashcards. An outlined quiet
+                // action beside the primary scan CTA keeps one obvious main path.
+                OutlinedButton(
+                    onClick = onOpenVoiceNotes,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .enterAnimation(7),
+                ) {
+                    Icon(
+                        Icons.Outlined.Mic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.voice_notes_cta),
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
             }
 
             is DashboardState.Failed -> {

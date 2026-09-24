@@ -160,6 +160,13 @@ dependencies {
     // "not set up on this build" notice instead of failing configuration.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
+    // App Check (Play Integrity): the committed google-services.json is public by design —
+    // attestation is what stops someone extracting it and burning the project's free Gemini
+    // quota from outside the real app. Enforced in the Google AI console + (server-side, later)
+    // via the X-Firebase-AppCheck header on our own backend. Verify enforcement on release.
+    implementation(libs.firebase.appcheck.playintegrity)
+    // Task.await() bridge for Firebase futures (AuthViewModel email/password flows).
+    implementation(libs.kotlinx.coroutines.play.services)
     // Client-side Gemini (Firebase AI Logic). Used by FirebaseAiClient in debug builds when the
     // google-services.json is present; CI builds without the config and keep the server proxy.
     implementation(libs.firebase.ai)

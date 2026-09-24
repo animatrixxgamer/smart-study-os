@@ -25,7 +25,9 @@ import com.smartstudy.core.entitlement.StorePurchaseState
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * Google Play Billing adapter behind the platform-agnostic [BillingGateway] port.
@@ -86,84 +88,110 @@ class PlayBillingGateway @Inject constructor(
             .build()
     }
 
-    private suspend fun connect(): Outcome<Unit> {
-        if (client.isReady) return Outcome.Success(Unit)
-        return suspendCancellableCoroutine { continuation ->
-            client.startConnection(object : BillingClientStateListener {
-                override fun onBillingSetupFinished(billingResult: BillingResult) {
-                    if (continuation.isActive) {
-                        continuation.resume(
-                            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                                Outcome.Success(Unit)
-                            } else {
-                                Outcome.Failure(billingResult.toAppError("connection"))
-                            },
-                        )
+    private suspend fun connect(): Outcome<Unit> = withContext(Dispatchers.IO) {
+        try {
+            if (client.isReady) return@withContext Outcome.Success(Unit)
+            suspendCancellableCoroutine { continuation ->
+                client.startConnection(object : BillingClientStateListener {
+                    override fun onBillingSetupFinished(billingResult: BillingResult) {
+                        if (continuation.isActive) {
+                            continuation.resume(
+                                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                                    Outcome.Success(Unit)
+                                } else {
+                                    Outcome.Failure(billingResult.toAppError("connection"))
+                                },
+                            )
+                        }
                     }
-                }
 
-                override fun onBillingServiceDisconnected() {
-                    // Play retries automatically; the next gateway call re-enters startConnection.
-                }
-            })
+                    override fun onBillingServiceDisconnected() {
+                        // Play retries automatically; the next gateway call re-enters startConnection.
+                    }
+                })
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            // DeadObjectException and friends: the Play process died mid-handshake. Never crash.
+            Outcome.Failure(
+                AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Billing connection failed: ${failure.message}"),
+            )
         }
     }
 
     override suspend fun isAvailable(): Boolean = connect() is Outcome.Success
 
-    override suspend fun queryProducts(productIds: List<String>): Outcome<List<StoreProductDetails>> {
-        when (val connection = connect()) {
-            is Outcome.Failure -> return connection
-            is Outcome.Success -> Unit
+    override suspend fun queryProducts(productIds: List<String>): Outcome<List<StoreProductDetails>> =
+        withContext(Dispatchers.IO) {
+            try {
+                when (val connection = connect()) {
+                    is Outcome.Failure -> return@withContext connection
+                    is Outcome.Success -> Unit
+                }
+
+                // Classic per-id query (stable since Billing 5); flattened in id order.
+                val details = mutableListOf<StoreProductDetails>()
+                for (productId in productIds) {
+                    // Billing 7 groups the product descriptor under QueryProductDetailsParams.Product;
+                    // the outer builder only has setProductList.
+                    val params = QueryProductDetailsParams.newBuilder()
+                        .setProductList(
+                            listOf(
+                                QueryProductDetailsParams.Product.newBuilder()
+                                    .setProductId(productId)
+                                    .setProductType(BillingClient.ProductType.SUBS)
+                                    .build(),
+                            ),
+                        )
+                        .build()
+                    val result = suspendCancellableCoroutine<Pair<BillingResult, List<ProductDetails>>> { continuation ->
+                        client.queryProductDetailsAsync(params) { billingResult, list ->
+                            if (continuation.isActive) continuation.resume(billingResult to list)
+                        }
+                    }
+                    if (result.first.responseCode != BillingClient.BillingResponseCode.OK) {
+                        return@withContext Outcome.Failure(result.first.toAppError("queryProducts($productId)"))
+                    }
+                    // Retain the raw Play objects: offer tokens for launchPurchaseFlow must come from
+                    // the same ProductDetails instance the store validated.
+                    rawDetails += result.second
+                    details += result.second.map { it.toStoreDetails() }
+                }
+                Outcome.Success(details)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                Outcome.Failure(
+                    AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Product query crashed: ${failure.message}"),
+                )
+            }
         }
 
-        // Classic per-id query (stable since Billing 5); flattened in id order.
-        val details = mutableListOf<StoreProductDetails>()
-        for (productId in productIds) {
-            // Billing 7 groups the product descriptor under QueryProductDetailsParams.Product;
-            // the outer builder only has setProductList.
-            val params = QueryProductDetailsParams.newBuilder()
-                .setProductList(
-                    listOf(
-                        QueryProductDetailsParams.Product.newBuilder()
-                            .setProductId(productId)
-                            .setProductType(BillingClient.ProductType.SUBS)
-                            .build(),
-                    ),
-                )
-                .build()
-            val result = suspendCancellableCoroutine<Pair<BillingResult, List<ProductDetails>>> { continuation ->
-                client.queryProductDetailsAsync(params) { billingResult, list ->
-                    if (continuation.isActive) continuation.resume(billingResult to list)
+    override suspend fun queryActivePurchases(): Outcome<List<StorePurchase>> = withContext(Dispatchers.IO) {
+        try {
+            when (val connection = connect()) {
+                is Outcome.Failure -> return@withContext connection
+                is Outcome.Success -> Unit
+            }
+            val result = suspendCancellableCoroutine<Pair<BillingResult, List<Purchase>>> { continuation ->
+                client.queryPurchasesAsync(
+                    QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
+                ) { billingResult, purchases ->
+                    if (continuation.isActive) continuation.resume(billingResult to purchases.orEmpty())
                 }
             }
-            if (result.first.responseCode != BillingClient.BillingResponseCode.OK) {
-                return Outcome.Failure(result.first.toAppError("queryProducts($productId)"))
+            if (result.first.responseCode == BillingClient.BillingResponseCode.OK) {
+                Outcome.Success(result.second.map { it.toStorePurchase(restored = true) })
+            } else {
+                Outcome.Failure(result.first.toAppError("queryPurchases"))
             }
-            // Retain the raw Play objects: offer tokens for launchPurchaseFlow must come from
-            // the same ProductDetails instance the store validated.
-            rawDetails += result.second
-            details += result.second.map { it.toStoreDetails() }
-        }
-        return Outcome.Success(details)
-    }
-
-    override suspend fun queryActivePurchases(): Outcome<List<StorePurchase>> {
-        when (val connection = connect()) {
-            is Outcome.Failure -> return connection
-            is Outcome.Success -> Unit
-        }
-        val result = suspendCancellableCoroutine<Pair<BillingResult, List<Purchase>>> { continuation ->
-            client.queryPurchasesAsync(
-                QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
-            ) { billingResult, purchases ->
-                if (continuation.isActive) continuation.resume(billingResult to purchases.orEmpty())
-            }
-        }
-        return if (result.first.responseCode == BillingClient.BillingResponseCode.OK) {
-            Outcome.Success(result.second.map { it.toStorePurchase(restored = true) })
-        } else {
-            Outcome.Failure(result.first.toAppError("queryPurchases"))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Outcome.Failure(
+                AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Purchase query crashed: ${failure.message}"),
+            )
         }
     }
 
@@ -171,71 +199,103 @@ class PlayBillingGateway @Inject constructor(
         productId: String,
         basePlanId: String?,
         obfuscatedAccountId: String,
-    ): Outcome<Unit> {
-        val activity = hostActivity
-            ?: return Outcome.Failure(AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "No activity attached for the purchase flow"))
+    ): Outcome<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val activity = hostActivity
+                ?: return@withContext Outcome.Failure(
+                    AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "No activity attached for the purchase flow"),
+                )
 
-        // Re-query for the exact ProductDetails + offer token: tokens are short-lived.
-        val details = when (val queried = queryProducts(listOf(productId))) {
-            is Outcome.Failure -> return queried.error.let { Outcome.Failure(it) }
-            is Outcome.Success -> queried.value.firstOrNull()
-                ?: return Outcome.Failure(AppError.NotFound("Product $productId not found in Play"))
-        }
+            // Re-query for the exact ProductDetails + offer token: tokens are short-lived.
+            val details = when (val queried = queryProducts(listOf(productId))) {
+                is Outcome.Failure -> return@withContext Outcome.Failure(queried.error)
+                is Outcome.Success -> queried.value.firstOrNull()
+                    ?: return@withContext Outcome.Failure(AppError.NotFound("Product $productId not found in Play"))
+            }
 
-        val offerToken = details.subscriptionOfferToken(basePlanId)
-            ?: return Outcome.Failure(AppError.NotFound("No subscription offer for $productId:${basePlanId ?: "<base>"}"))
+            val offerToken = details.subscriptionOfferToken(basePlanId)
+                ?: return@withContext Outcome.Failure(
+                    AppError.NotFound("No subscription offer for $productId:${basePlanId ?: "<base>"}"),
+                )
 
-        val flowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details.raw)
-                        .setOfferToken(offerToken)
-                        .build(),
-                ),
+            val flowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(
+                    listOf(
+                        BillingFlowParams.ProductDetailsParams.newBuilder()
+                            .setProductDetails(details.raw)
+                            .setOfferToken(offerToken)
+                            .build(),
+                    ),
+                )
+                .setObfuscatedAccountId(obfuscatedAccountId)
+                .build()
+
+            // launchBillingFlow must run on the main thread (Play UI contract); everything
+            // around it stays on IO.
+            val billingResult = kotlinx.coroutines.withContext(Dispatchers.Main) {
+                client.launchBillingFlow(activity, flowParams)
+            }
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                Outcome.Success(Unit)
+            } else {
+                Outcome.Failure(billingResult.toAppError("launchBillingFlow"))
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Outcome.Failure(
+                AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Purchase flow crashed: ${failure.message}"),
             )
-            .setObfuscatedAccountId(obfuscatedAccountId)
-            .build()
-
-        val billingResult = client.launchBillingFlow(activity, flowParams)
-        return if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-            Outcome.Success(Unit)
-        } else {
-            Outcome.Failure(billingResult.toAppError("launchBillingFlow"))
         }
     }
 
-    override suspend fun acknowledgePurchase(purchaseToken: String): Outcome<Unit> {
-        val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build()
-        return suspendCancellableCoroutine { continuation ->
-            client.acknowledgePurchase(params) { billingResult ->
-                if (continuation.isActive) {
-                    continuation.resume(
-                        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                            Outcome.Success(Unit)
-                        } else {
-                            Outcome.Failure(billingResult.toAppError("acknowledgePurchase"))
-                        },
-                    )
+    override suspend fun acknowledgePurchase(purchaseToken: String): Outcome<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build()
+            suspendCancellableCoroutine { continuation ->
+                client.acknowledgePurchase(params) { billingResult ->
+                    if (continuation.isActive) {
+                        continuation.resume(
+                            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                                Outcome.Success(Unit)
+                            } else {
+                                Outcome.Failure(billingResult.toAppError("acknowledgePurchase"))
+                            },
+                        )
+                    }
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Outcome.Failure(
+                AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Acknowledge crashed: ${failure.message}"),
+            )
         }
     }
 
-    override suspend fun consumePurchase(purchaseToken: String): Outcome<Unit> {
-        val params = ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build()
-        return suspendCancellableCoroutine { continuation ->
-            client.consumeAsync(params) { billingResult, _ ->
-                if (continuation.isActive) {
-                    continuation.resume(
-                        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                            Outcome.Success(Unit)
-                        } else {
-                            Outcome.Failure(billingResult.toAppError("consumePurchase"))
-                        },
-                    )
+    override suspend fun consumePurchase(purchaseToken: String): Outcome<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val params = ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build()
+            suspendCancellableCoroutine { continuation ->
+                client.consumeAsync(params) { billingResult, _ ->
+                    if (continuation.isActive) {
+                        continuation.resume(
+                            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                                Outcome.Success(Unit)
+                            } else {
+                                Outcome.Failure(billingResult.toAppError("consumePurchase"))
+                            },
+                        )
+                    }
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            Outcome.Failure(
+                AppError.Billing(ErrorKey.BILLING_UNAVAILABLE, "Consume crashed: ${failure.message}"),
+            )
         }
     }
 

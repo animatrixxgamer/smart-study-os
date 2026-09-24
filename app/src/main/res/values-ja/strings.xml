@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">詰め込みではなく</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">新しいチャット</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">スキップ</string>
+    <string name="onboard_carousel_next">次へ</string>
+    <string name="onboard_carousel_get_started">始める</string>
+    <string name="onboard_p1_title">いずれのページもスキャン</string>
+    <string name="onboard_p1_body">ノートを写真に撮るだけ。Retain は端末上でテキストを読み、出典付きのわかりやすい要約ノートに仕上げます。</string>
+    <string name="onboard_p2_title">好きな学び方で</string>
+    <string name="onboard_p2_body">単語カード、クイズ、完全な要約 — 科目に合う形式を選べます。すべて自分のマテリアルから、出典付きで生成。</string>
+    <string name="onboard_p3_title">ずっと覚えたまま</string>
+    <string name="onboard_p3_body">スマートな予定機能が忘れかけの瞬間でカードを再登場させます。詰め込みより、毎日数分の経験。</string>
+    <string name="onboard_p4_title">あなたの AI 勉強パートナー</string>
+    <string name="onboard_p4_body">ノートに何でも質問。チューターはあなたのページから答え、一般知識で答えるときははっきり伝えます。</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">アカウントを作る</string>
+    <string name="auth_gate_body">連続記録、カード、科目が学習する全てのデバイスで共有されます。</string>
+    <string name="auth_gate_or_email">またはメールで続ける</string>
+    <string name="auth_gate_email_label">メールアドレス</string>
+    <string name="auth_gate_password_label">パスワード</string>
+    <string name="auth_gate_sign_in_cta">ログイン</string>
+    <string name="auth_gate_sign_up_cta">登録する</string>
+    <string name="auth_gate_new_here">初めてですか？登録する</string>
+    <string name="auth_gate_have_account">アカウントをお持ちですか？ログイン</string>
+    <string name="auth_gate_forgot_password">パスワードをお忘れですか？</string>
+    <string name="auth_gate_reset_sent_title">メールを確認してください</string>
+    <string name="auth_gate_reset_sent_body">%1$s のアカウントが存在すれば、リセット用のリンクを送信しました。</string>
+    <string name="auth_error_email_in_use">このメールアドレスのアカウントはすでに存在します。ログインをお試しください。</string>
+    <string name="auth_error_wrong_password">メールアドレスまたはパスワードが正しくありません。もう一度お試しください。</string>
+    <string name="auth_error_weak_password">パスワードは 6 文字以上必要です。</string>
+    <string name="auth_error_network">オフラインのようです。接続を確認して再試行してください。</string>
+    <string name="auth_error_malformed_email">メールアドレスが不完全なようです。</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">未ログイン</string>
+    <string name="account_sheet_subtitle">ログインするまで、データはこのデバイスにしか保存されません。</string>
+    <string name="account_clear_chat">チャット履歴を削除</string>
+    <string name="account_clear_chat_body">このデバイスのチューターとの履歴を削除します。元には戻せません。</string>
+    <string name="account_sign_out_body">ログアウトし、ローカルのチャット履歴を削除します。</string>
+    <string name="account_simulate_premium">Premium をシミュレート（デバッグ）</string>
+    <string name="account_simulate_premium_body">ストア購入なしで Premium 画面をテスト。デバッグビルドのみ。</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium を利用できません — 後で再試行</string>
+    <string name="paywall_unavailable_body">ストアが今反応しません。学習データは安全です。ストアに接続できれば Premium が表示されます。</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">講義を録音</string>
+    <string name="voice_notes_title">ボイスノート</string>
+    <string name="voice_notes_intro">講義を録音するか、ノートを声に出して読んでください。音声は端末内で文字化され、生成ボタンを押すまで何も送信されません。</string>
+    <string name="voice_notes_allow_mic">マイクを許可</string>
+    <string name="voice_notes_mic_denied">マイクがオフです。講義を録音するには設定で許可してください。</string>
+    <string name="voice_notes_unsupported">この端末では端末内での音声認識ができません。スキャンタブでノートを貼り付けてください。</string>
+    <string name="voice_notes_recording">録音中…</string>
+    <string name="voice_notes_speak_now">聞いています…</string>
+    <string name="voice_notes_stop">録音を停止</string>
+    <string name="voice_notes_record_more">さらに録音</string>
+    <string name="voice_notes_transcript_label">文字化テキスト</string>
+    <string name="voice_notes_transcript_hint">読み上げたノートがここに表示されます。生成前に編集できます。</string>
+    <string name="voice_notes_generate">要約と単語カードを生成</string>
+    <string name="voice_notes_generating">録音をノートとカードに変換中…</string>
+    <string name="voice_notes_done_title">完成！</string>
+    <string name="voice_notes_done_body">%1$d 枚の単語カードを作成 · マテリアルとの一致率 %2$d%%</string>
+    <string name="voice_notes_no_match">何も聞こえませんでした。マイクを押して再試行。</string>
+    <string name="voice_notes_mic_error">マイクのエラー — これまでの文字化は保存されました。</string>
+    <string name="voice_notes_service_error">音声認識サービスが停止しました。マイクを押して続けてください。</string>
+    <string name="voice_notes_too_little">テキストが不足しています。もう少し録音してください。</string>
+    <string name="voice_notes_discard">文字化テキストを破棄</string>
 </resources>

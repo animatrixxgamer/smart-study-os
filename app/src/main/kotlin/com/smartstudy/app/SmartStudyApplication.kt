@@ -25,6 +25,45 @@ class SmartStudyApplication : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
+    override fun onCreate() {
+        super.onCreate()
+        initializeAppCheck()
+    }
+
+    /**
+     * App Check (Play Integrity) — the guard for the committed google-services config.
+     *
+     * The config file is public by design; without attestation anyone could lift it, call the
+     * Gemini API directly against this project, and burn the free-tier quota the real app
+     * depends on. With App Check: only requests from the genuine, Play-recognized app build
+     * are accepted; everything else is rejected at the Firebase AI Logic (Gemini) boundary.
+     *
+     * Setup this release:
+     *  1. Firebase console → App Check → register the Android app with **Play Integrity**.
+     *  2. Play Console → App integrity → link the Play listing (release attestation).
+     *  3. Firebase console → also register the **debug** provider with this app's debug
+     *     fingerprint so emulator/debug builds keep working (see docs/APP_CHECK.md).
+     *  4. Enforcement: start in monitor mode; flip "Enforce" for Firebase AI Logic once the
+     *     dashboard shows real traffic passing. `setTokenAutoRefreshEnabled(true)` keeps
+     *     attestations fresh so cold starts never block on a token fetch.
+     */
+    private fun initializeAppCheck() {
+        try {
+            // FirebaseApp may be absent in CI clones (no google-services.json): guard, don't crash.
+            if (com.google.firebase.FirebaseApp.getApps(this).isEmpty()) return
+            com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+                .getInstance()
+                .let { factory ->
+                    com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                        .installAppCheckProviderFactory(factory, /* isTokenAutoRefreshEnabled = */ true)
+                }
+        } catch (_: Throwable) {
+            // App Check is a protection, not a feature: a failure to install it must never
+            // block the app. Firebase AI Logic simply runs unattested (and is rejected if the
+            // project has enforcement on — the honest signal that setup is incomplete).
+        }
+    }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)

@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">No empieces la noche antes</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">Nuevo chat</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">Omitir</string>
+    <string name="onboard_carousel_next">Siguiente</string>
+    <string name="onboard_carousel_get_started">Empezar</string>
+    <string name="onboard_p1_title">Escanea cualquier página</string>
+    <string name="onboard_p1_body">Haz una foto de tus apuntes. Retain lee el texto en tu dispositivo y lo convierte en resúmenes claros y con fuentes.</string>
+    <string name="onboard_p2_title">Aprende a tu manera</string>
+    <string name="onboard_p2_body">Tarjetas, test o resúmenes completos: elige el formato que encaje con cada asignatura. Todo se genera con tu propio material y con citas.</string>
+    <string name="onboard_p3_title">Recuérdalo para siempre</string>
+    <string name="onboard_p3_body">La planificación inteligente trae cada tarjeta justo antes de que la olvides: unos minutos al día valen más que una noche de empollar.</string>
+    <string name="onboard_p4_title">Tu compañero de estudio con IA</string>
+    <string name="onboard_p4_body">Pregunta lo que quieras a tus apuntes. El tutor responde desde tus propias páginas — y lo dice claramente cuando usa conocimiento general.</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">Crea tu cuenta</string>
+    <string name="auth_gate_body">Tu racha, tus tarjetas y tus asignaturas te siguen a todos los dispositivos donde estudies.</string>
+    <string name="auth_gate_or_email">o continúa con correo electrónico</string>
+    <string name="auth_gate_email_label">Correo electrónico</string>
+    <string name="auth_gate_password_label">Contraseña</string>
+    <string name="auth_gate_sign_in_cta">Iniciar sesión</string>
+    <string name="auth_gate_sign_up_cta">Crear cuenta</string>
+    <string name="auth_gate_new_here">¿Nuevo por aquí? Crea una cuenta</string>
+    <string name="auth_gate_have_account">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="auth_gate_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="auth_gate_reset_sent_title">Revisa tu bandeja</string>
+    <string name="auth_gate_reset_sent_body">Si existe una cuenta para %1$s, el enlace para restablecer está en camino.</string>
+    <string name="auth_error_email_in_use">Ya hay una cuenta con ese correo. Prueba a iniciar sesión.</string>
+    <string name="auth_error_wrong_password">Ese correo o contraseña no es correcto. Inténtalo de nuevo.</string>
+    <string name="auth_error_weak_password">Las contraseñas necesitan al menos 6 caracteres.</string>
+    <string name="auth_error_network">Parece que estás sin conexión. Reconéctate e inténtalo de nuevo.</string>
+    <string name="auth_error_malformed_email">Ese correo no parece completo.</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">Sesión no iniciada</string>
+    <string name="account_sheet_subtitle">Tus datos se quedan en este dispositivo hasta que inicies sesión.</string>
+    <string name="account_clear_chat">Borrar el historial del chat</string>
+    <string name="account_clear_chat_body">Elimina la conversación del tutor en este dispositivo. No se puede deshacer.</string>
+    <string name="account_sign_out_body">Cierra sesión y borra el historial local del chat.</string>
+    <string name="account_simulate_premium">Simular Premium (depuración)</string>
+    <string name="account_simulate_premium_body">Prueba las pantallas premium sin compra en la tienda. Solo compilaciones de depuración.</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium no disponible — prueba más tarde</string>
+    <string name="paywall_unavailable_body">La tienda no responde ahora mismo. Tus datos de estudio están a salvo; premium aparecerá cuando la tienda se conecte.</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">Grabar una clase</string>
+    <string name="voice_notes_title">Notas de voz</string>
+    <string name="voice_notes_intro">Graba una clase o lee tus apuntes en voz alta. La voz se transcribe en tu dispositivo — nada sale del teléfono hasta que tocas Generar.</string>
+    <string name="voice_notes_allow_mic">Permitir micrófono</string>
+    <string name="voice_notes_mic_denied">El micrófono está desactivado. Actívalo en Ajustes para grabar clases.</string>
+    <string name="voice_notes_unsupported">Este dispositivo no puede transcribir voz en el propio dispositivo. Pega tus apuntes en Escanear.</string>
+    <string name="voice_notes_recording">Grabando…</string>
+    <string name="voice_notes_speak_now">Escuchando…</string>
+    <string name="voice_notes_stop">Detener grabación</string>
+    <string name="voice_notes_record_more">Seguir grabando</string>
+    <string name="voice_notes_transcript_label">Transcripción</string>
+    <string name="voice_notes_transcript_hint">Tus apuntes dictados aparecen aquí — puedes editarlos antes de generar.</string>
+    <string name="voice_notes_generate">Generar resumen y tarjetas</string>
+    <string name="voice_notes_generating">Convirtiendo tu grabación en apuntes y tarjetas…</string>
+    <string name="voice_notes_done_title">¡Generado!</string>
+    <string name="voice_notes_done_body">%1$d tarjetas creadas · %2$d%% coincide con tu material</string>
+    <string name="voice_notes_no_match">No se oyó nada — toca el micrófono y prueba otra vez.</string>
+    <string name="voice_notes_mic_error">Error de micrófono — la transcripción se conserva.</string>
+    <string name="voice_notes_service_error">El servicio de voz se detuvo — toca el micrófono para continuar.</string>
+    <string name="voice_notes_too_little">Todavía no hay texto suficiente. Graba un poco más.</string>
+    <string name="voice_notes_discard">Descartar transcripción</string>
 </resources>

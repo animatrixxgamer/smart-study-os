@@ -167,6 +167,12 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 # constraint — `strictly` is required. 23.1.0 is the last version proven green in this repo.
 # Re-check when the project's Kotlin is bumped past 2.3.
 firebase-auth = { module = "com.google.firebase:firebase-auth", version = { strictly = "23.1.0" } }
+# Kotlin coroutines Task.await() for Firebase futures (Play-services Tasks → suspend).
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
+# App Check with the Play Integrity provider. BOM-managed; the provider artifact ships with the
+# BOM. Play Integrity attestation requires a Play Console app record; debug builds fall back to
+# the debug provider (registered in the Firebase console) so CI never blocks on attestation.
+firebase-appcheck-playintegrity = { module = "com.google.firebase:firebase-appcheck-playintegrity" }
 firebase-ai = { module = "com.google.firebase:firebase-ai" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
 credentials-auth = { module = "androidx.credentials:credentials", version.ref = "credentials" }

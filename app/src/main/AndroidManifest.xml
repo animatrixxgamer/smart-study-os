@@ -5,6 +5,9 @@
    - CAMERA                       : requested at the moment the student taps "scan", never on
                                     first launch. Denying it must leave the whole app usable
                                     via PDF/photo picker and pasted text.
+   - RECORD_AUDIO                 : Voice Notes dictation only, requested when the student
+                                    first opens the Voice Notes screen. Platform
+                                    SpeechRecognizer runs on-device; audio is never uploaded.
    - POST_NOTIFICATIONS           : only for optional study reminders, requested right before
                                     the first reminder is scheduled.
    - No ACCESS_MEDIA_LOCATION, no READ_EXTERNAL_STORAGE on API 33+ (use the photo picker),
@@ -18,6 +21,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />

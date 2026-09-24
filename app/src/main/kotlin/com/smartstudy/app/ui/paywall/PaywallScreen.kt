@@ -130,6 +130,24 @@ fun PaywallScreen(
                 }
             }
 
+            PaywallUiState.Unavailable -> {
+                Text(
+                    text = stringResource(R.string.paywall_unavailable_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    text = stringResource(R.string.paywall_unavailable_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.error_retry))
+                }
+                TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.scan_back_to_dashboard))
+                }
+            }
+
             PaywallUiState.Buying -> StepIndicator(stringResource(R.string.paywall_opening_store))
             PaywallUiState.Restoring -> StepIndicator(stringResource(R.string.paywall_restoring))
             PaywallUiState.Verifying -> StepIndicator(stringResource(R.string.paywall_pending_title))

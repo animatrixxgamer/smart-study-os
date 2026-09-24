@@ -37,6 +37,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *     helper.runMigrationsAndValidate(TEST_DB, 2, true, MIGRATION_1_2)
  * }
  * ```
+ *
+ * v2 → v3 followed exactly this recipe for `tutor_messages`: a pure `CREATE TABLE` + indices
+ * addition, no data moves, existing rows untouched.
  */
 @Database(
     entities = [
@@ -67,8 +70,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PurchaseTokenEntity::class,
         ScanQuotaEntity::class,
         SyncQueueEntity::class,
+        TutorMessageEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -80,6 +84,7 @@ abstract class StudyDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun syncQueueDao(): SyncQueueDao
     abstract fun quizDao(): QuizDao
+    abstract fun tutorChatDao(): TutorChatDao
 
     companion object {
         const val NAME = "smartstudy.db"
@@ -100,7 +105,39 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        /**
+         * v2 → v3: Tutor chat history.
+         *
+         * A pure `CREATE TABLE` — nothing is read, moved or dropped, so it is safe at any
+         * database size and leaves every existing row byte-identical. The DDL must match
+         * [TutorMessageEntity] exactly (Room validates the migrated schema), including the
+         * absence of column DEFAULTs: Kotlin-level defaults live in the data class, not in the
+         * declared schema. Regenerate `core/database/schemas` via
+         * `./gradlew :core:database:assembleDebug` and commit it.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tutor_messages` (
+                        `id` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `text` TEXT NOT NULL,
+                        `citations_json` TEXT NOT NULL,
+                        `is_unsourced` INTEGER NOT NULL,
+                        `timestamp` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tutor_messages_timestamp` ON `tutor_messages` (`timestamp`)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_tutor_messages_role` ON `tutor_messages` (`role`)"
+                )
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }
 

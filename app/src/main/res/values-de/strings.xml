@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">Nicht büffeln</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">Neuer Chat</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">Überspringen</string>
+    <string name="onboard_carousel_next">Weiter</string>
+    <string name="onboard_carousel_get_started">Loslegen</string>
+    <string name="onboard_p1_title">Scanne jede Seite</string>
+    <string name="onboard_p1_body">Fotografiere deine Notizen. Retain liest den Text auf deinem Gerät und macht daraus saubere, belegte Zusammenfassungen.</string>
+    <string name="onboard_p2_title">Lerne auf deine Art</string>
+    <string name="onboard_p2_body">Karten, Quiz oder ganze Zusammenfassungen — wähle das Format, das zum Fach passt. Alles aus deinem eigenen Material, mit Quellen.</string>
+    <string name="onboard_p3_title">Für immer merken</string>
+    <string name="onboard_p3_body">Die intelligente Planung bringt jede Karte zurück, kurz bevor du sie vergessen würdest — ein paar Minuten täglich schlagen eine Nacht Büffeln.</string>
+    <string name="onboard_p4_title">Dein KI-Lernpartner</string>
+    <string name="onboard_p4_body">Frag deine Notizen alles. Der Tutor antwortet aus deinen eigenen Seiten — und sagt es deutlich, wenn er allgemeines Wissen nutzt.</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">Konto erstellen</string>
+    <string name="auth_gate_body">Dein Streak, deine Karten und Fächer folgen dir auf jedes Gerät, auf dem du lernst.</string>
+    <string name="auth_gate_or_email">oder mit E-Mail fortfahren</string>
+    <string name="auth_gate_email_label">E-Mail</string>
+    <string name="auth_gate_password_label">Passwort</string>
+    <string name="auth_gate_sign_in_cta">Anmelden</string>
+    <string name="auth_gate_sign_up_cta">Registrieren</string>
+    <string name="auth_gate_new_here">Neu hier? Registrieren</string>
+    <string name="auth_gate_have_account">Schon ein Konto? Anmelden</string>
+    <string name="auth_gate_forgot_password">Passwort vergessen?</string>
+    <string name="auth_gate_reset_sent_title">Schau in dein Postfach</string>
+    <string name="auth_gate_reset_sent_body">Falls ein Konto für %1$s existiert, ist ein Reset-Link unterwegs.</string>
+    <string name="auth_error_email_in_use">Für diese E-Mail gibt es schon ein Konto. Versuch stattdessen die Anmeldung.</string>
+    <string name="auth_error_wrong_password">E-Mail oder Passwort stimmt nicht. Versuch es nochmal.</string>
+    <string name="auth_error_weak_password">Passwörter brauchen mindestens 6 Zeichen.</string>
+    <string name="auth_error_network">Du scheinst offline zu sein. Stelle die Verbindung wieder her und versuche es erneut.</string>
+    <string name="auth_error_malformed_email">Diese E-Mail sieht unvollständig aus.</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">Nicht angemeldet</string>
+    <string name="account_sheet_subtitle">Deine Daten bleiben auf diesem Gerät, bis du dich anmeldest.</string>
+    <string name="account_clear_chat">Chatverlauf löschen</string>
+    <string name="account_clear_chat_body">Löscht die Tutor-Unterhaltung auf diesem Gerät. Nicht widerrufbar.</string>
+    <string name="account_sign_out_body">Meldet dich ab und löscht den lokalen Chatverlauf.</string>
+    <string name="account_simulate_premium">Premium simulieren (Debug)</string>
+    <string name="account_simulate_premium_body">Premium-Ansichten ohne Store-Kauf testen. Nur Debug-Builds.</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium nicht verfügbar — später nochmal versuchen</string>
+    <string name="paywall_unavailable_body">Der Store antwortet gerade nicht. Deine Lerndaten sind sicher; Premium erscheint, sobald der Store erreichbar ist.</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">Vorlesung aufnehmen</string>
+    <string name="voice_notes_title">Sprachnotizen</string>
+    <string name="voice_notes_intro">Nimm eine Vorlesung auf oder lies deine Notizen laut vor. Die Sprache wird auf deinem Gerät übersetzt — nichts verlässt dein Telefon, bis du auf Erstellen tippst.</string>
+    <string name="voice_notes_allow_mic">Mikrofon erlauben</string>
+    <string name="voice_notes_mic_denied">Das Mikrofon ist aus. Aktiviere es in den Einstellungen, um Vorlesungen aufzunehmen.</string>
+    <string name="voice_notes_unsupported">Dieses Gerät kann Sprache nicht auf dem Gerät übersetzen. Füge deine Notizen stattdessen im Scan-Tab ein.</string>
+    <string name="voice_notes_recording">Aufnahme läuft…</string>
+    <string name="voice_notes_speak_now">Höre zu…</string>
+    <string name="voice_notes_stop">Aufnahme beenden</string>
+    <string name="voice_notes_record_more">Weiter aufnehmen</string>
+    <string name="voice_notes_transcript_label">Transkript</string>
+    <string name="voice_notes_transcript_hint">Deine diktierten Notizen erscheinen hier — du kannst sie vor dem Erstellen bearbeiten.</string>
+    <string name="voice_notes_generate">Zusammenfassung &amp; Karten erstellen</string>
+    <string name="voice_notes_generating">Deine Aufnahme wird zu Notizen und Karten…</string>
+    <string name="voice_notes_done_title">Fertig erstellt!</string>
+    <string name="voice_notes_done_body">%1$d Karten erstellt · %2$d%% mit deinem Material abgeglichen</string>
+    <string name="voice_notes_no_match">Nichts gehört — tipp aufs Mikrofon und versuch es erneut.</string>
+    <string name="voice_notes_mic_error">Mikrofonfehler — das Transkript bleibt erhalten.</string>
+    <string name="voice_notes_service_error">Sprachdienst gestoppt — tipp aufs Mikrofon, um fortzufahren.</string>
+    <string name="voice_notes_too_little">Das ist noch zu wenig Text. Nimm erst etwas mehr auf.</string>
+    <string name="voice_notes_discard">Transkript verwerfen</string>
 </resources>

@@ -94,4 +94,79 @@
     <string name="about_developer_name">Animatrixx Gamer</string>
     <string name="about_contact_email">animatrixxgamer@gmail.com</string>
     <string name="about_country">Nigeria</string>
+
+    <!-- Animated splash -->
+    <string name="splash_app_name">Retain</string>
+    <string name="splash_tagline">Pas de bachotage</string>
+
+    <!-- Tutor chat -->
+    <string name="chat_new_chat">Nouvelle conversation</string>
+
+    <!-- Onboarding carousel -->
+    <string name="onboard_carousel_skip">Passer</string>
+    <string name="onboard_carousel_next">Suivant</string>
+    <string name="onboard_carousel_get_started">Commencer</string>
+    <string name="onboard_p1_title">Scannez n’importe quelle page</string>
+    <string name="onboard_p1_body">Photographiez vos notes. Retain lit le texte sur votre appareil et en fait des fiches de révision claires et sourcées.</string>
+    <string name="onboard_p2_title">Apprenez à votre façon</string>
+    <string name="onboard_p2_body">Cartes, quiz ou résumés complets — choisissez le format qui convient à chaque matière. Tout est généré à partir de votre propre support, avec les sources.</string>
+    <string name="onboard_p3_title">Souvenez-vous pour toujours</string>
+    <string name="onboard_p3_body">La planification intelligente ramène chaque carte juste avant que vous ne l’oubliez : quelques minutes par jour valent mieux qu’une nuit de bachotage.</string>
+    <string name="onboard_p4_title">Votre partenaire d’étude IA</string>
+    <string name="onboard_p4_body">Posez toutes vos questions à vos notes. Le tuteur répond à partir de vos propres pages — et le dit clairement quand il s’appuie sur des connaissances générales.</string>
+
+    <!-- Auth gate -->
+    <string name="auth_gate_title">Créez votre compte</string>
+    <string name="auth_gate_body">Votre série, vos cartes et vos matières vous suivent sur tous les appareils où vous étudiez.</string>
+    <string name="auth_gate_or_email">ou continuer avec un e-mail</string>
+    <string name="auth_gate_email_label">E-mail</string>
+    <string name="auth_gate_password_label">Mot de passe</string>
+    <string name="auth_gate_sign_in_cta">Se connecter</string>
+    <string name="auth_gate_sign_up_cta">Créer un compte</string>
+    <string name="auth_gate_new_here">Nouveau ici ? Créer un compte</string>
+    <string name="auth_gate_have_account">Déjà un compte ? Se connecter</string>
+    <string name="auth_gate_forgot_password">Mot de passe oublié ?</string>
+    <string name="auth_gate_reset_sent_title">Vérifiez votre boîte mail</string>
+    <string name="auth_gate_reset_sent_body">Si un compte existe pour %1$s, le lien de réinitialisation est en route.</string>
+    <string name="auth_error_email_in_use">Un compte existe déjà avec cet e-mail. Essayez de vous connecter.</string>
+    <string name="auth_error_wrong_password">Cet e-mail ou ce mot de passe est incorrect. Réessayez.</string>
+    <string name="auth_error_weak_password">Les mots de passe doivent contenir au moins 6 caractères.</string>
+    <string name="auth_error_network">Vous semblez hors ligne. Reconnectez-vous et réessayez.</string>
+    <string name="auth_error_malformed_email">Cet e-mail semble incomplet.</string>
+
+    <!-- Account sheet -->
+    <string name="account_signed_out_title">Non connecté</string>
+    <string name="account_sheet_subtitle">Vos données restent sur cet appareil tant que vous n’êtes pas connecté.</string>
+    <string name="account_clear_chat">Effacer l’historique du chat</string>
+    <string name="account_clear_chat_body">Supprime la conversation du tuteur sur cet appareil. Irréversible.</string>
+    <string name="account_sign_out_body">Vous déconnecte et efface l’historique local du chat.</string>
+    <string name="account_simulate_premium">Simuler Premium (débogage)</string>
+    <string name="account_simulate_premium_body">Tester les écrans premium sans achat sur la boutique. Builds de débogage uniquement.</string>
+
+    <!-- Paywall unavailable -->
+    <string name="paywall_unavailable_title">Premium indisponible — réessayez plus tard</string>
+    <string name="paywall_unavailable_body">La boutique ne répond pas pour le moment. Vos données d’étude sont en sécurité ; premium reviendra dès que la boutique sera joignable.</string>
+
+    <!-- Voice Notes → Flashcards -->
+    <string name="voice_notes_cta">Enregistrer un cours</string>
+    <string name="voice_notes_title">Notes vocales</string>
+    <string name="voice_notes_intro">Enregistrez un cours ou lisez vos notes à voix haute. La voix est transcrite sur votre appareil — rien ne quitte le téléphone avant d’avoir touché Générer.</string>
+    <string name="voice_notes_allow_mic">Autoriser le micro</string>
+    <string name="voice_notes_mic_denied">Le micro est désactivé. Activez-le dans les réglages pour enregistrer des cours.</string>
+    <string name="voice_notes_unsupported">Cet appareil ne peut pas transcrire la voix localement. Collez vos notes dans l’onglet Scanner.</string>
+    <string name="voice_notes_recording">Enregistrement…</string>
+    <string name="voice_notes_speak_now">Écoute…</string>
+    <string name="voice_notes_stop">Arrêter l’enregistrement</string>
+    <string name="voice_notes_record_more">Continuer l’enregistrement</string>
+    <string name="voice_notes_transcript_label">Transcription</string>
+    <string name="voice_notes_transcript_hint">Vos notes dictées apparaissent ici — vous pouvez les corriger avant de générer.</string>
+    <string name="voice_notes_generate">Générer le résumé et les cartes</string>
+    <string name="voice_notes_generating">Votre enregistrement devient notes et cartes…</string>
+    <string name="voice_notes_done_title">Généré !</string>
+    <string name="voice_notes_done_body">%1$d cartes créées · %2$d%% correspondent à votre support</string>
+    <string name="voice_notes_no_match">Rien entendu — touchez le micro et réessayez.</string>
+    <string name="voice_notes_mic_error">Erreur de micro — la transcription est conservée.</string>
+    <string name="voice_notes_service_error">Le service vocal s’est arrêté — touchez le micro pour continuer.</string>
+    <string name="voice_notes_too_little">Pas encore assez de texte. Enregistrez un peu plus.</string>
+    <string name="voice_notes_discard">Supprimer la transcription</string>
 </resources>

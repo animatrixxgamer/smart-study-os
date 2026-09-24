@@ -25,13 +25,27 @@ class OnboardingStore @Inject constructor(
 ) {
     private val firstScanDone = booleanPreferencesKey("first_generation_done")
 
+    /** Carousel seen (finished or skipped) — onboarding never shows again after this. */
+    private val seenOnboarding = booleanPreferencesKey("onboarding_carousel_done")
+
     val hasCompletedFirstScan: Flow<Boolean> = context.onboardingDataStore.data.map { prefs ->
         prefs[firstScanDone] ?: false
+    }
+
+    /** True once the student finished or skipped the carousel; splash reads this. */
+    val hasSeenOnboarding: Flow<Boolean> = context.onboardingDataStore.data.map { prefs ->
+        prefs[seenOnboarding] ?: false
     }
 
     suspend fun markFirstScanComplete() {
         context.onboardingDataStore.edit { prefs ->
             prefs[firstScanDone] = true
+        }
+    }
+
+    suspend fun markOnboardingSeen() {
+        context.onboardingDataStore.edit { prefs ->
+            prefs[seenOnboarding] = true
         }
     }
 }
