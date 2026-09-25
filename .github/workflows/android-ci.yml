@@ -98,6 +98,65 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      # The AAB (Android App Bundle) is what Play Console accepts — and only a signed one.
+      # Signing material comes from repo secrets when present; otherwise this generates a
+      # self-signed keystore so the artifact is still installable/uploadeable while testing.
+      # SELF-GENERATED KEYS ARE FOR DEV ONLY: once you create ANDROID_SIGNING_KEY_B64 in repo
+      # secrets, every later upload must use THAT key — Play binds an app to the first
+      # certificate, and switching later means a new applicationId or an app reset.
+      - name: Prepare release signing key
+        id: signing
+        env:
+          ANDROID_SIGNING_KEY_B64: ${{ secrets.ANDROID_SIGNING_KEY_B64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_SIGNING_KEY_B64" ]; then
+            : "${ANDROID_KEYSTORE_PASSWORD:?Set ANDROID_KEYSTORE_PASSWORD (and ANDROID_KEY_ALIAS) whenever ANDROID_SIGNING_KEY_B64 is provided}"
+            echo "$ANDROID_SIGNING_KEY_B64" | base64 -d > release.keystore
+            {
+              echo "key_alias=${ANDROID_KEY_ALIAS:-smartstudy}"
+              echo "keystore_password=$ANDROID_KEYSTORE_PASSWORD"
+              echo "key_password=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+              echo "self_generated=false"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::ANDROID_SIGNING_KEY_B64 unset — generating a throwaway self-signed keystore so the AAB is still signed. Uploads from different runs will NOT be accepted by Play against each other."
+            keytool -genkeypair -v \
+              -keystore release.keystore -storetype PKCS12 \
+              -alias smartstudy -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass smartstudy-dev-key -keypass smartstudy-dev-key \
+              -dname "CN=Smart Study OS, OU=Dev, O=SmartStudy, C=US"
+            {
+              echo "key_alias=smartstudy"
+              echo "keystore_password=smartstudy-dev-key"
+              echo "key_password=smartstudy-dev-key"
+              echo "self_generated=true"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble signed release AAB
+        env:
+          KEY_ALIAS: ${{ steps.signing.outputs.key_alias }}
+          KEYSTORE_PASSWORD: ${{ steps.signing.outputs.keystore_password }}
+          KEY_PASSWORD: ${{ steps.signing.outputs.key_password }}
+        run: |
+          cat > keystore.properties <<EOF
+          storeFile=${{ github.workspace }}/release.keystore
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+          ./gradlew :app:bundleRelease
+
+      - name: Upload signed AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smartstudy-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@v4

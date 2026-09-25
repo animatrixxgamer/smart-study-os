@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">पासवर्ड में कम से कम 6 अक्षर चाहिए।</string>
     <string name="auth_error_network">आप ऑफ़लाइन लग रहे हैं। कनेक्शन वापस लाकर फिर से कोशिश करें।</string>
     <string name="auth_error_malformed_email">यह ईमेल अधूरा लग रहा है।</string>
+    <string name="auth_error_provider_disabled">इस तरीके से साइन-इन अभी ऐप में सक्रिय नहीं है। हम इस पर काम कर रहे हैं — तब तक कोई दूसरा तरीका आज़माएँ।</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">साइन इन नहीं</string>

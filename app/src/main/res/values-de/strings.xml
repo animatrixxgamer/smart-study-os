@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">Passwörter brauchen mindestens 6 Zeichen.</string>
     <string name="auth_error_network">Du scheinst offline zu sein. Stelle die Verbindung wieder her und versuche es erneut.</string>
     <string name="auth_error_malformed_email">Diese E-Mail sieht unvollständig aus.</string>
+    <string name="auth_error_provider_disabled">Die Anmeldung mit dieser Methode ist für die App noch nicht aktiviert. Wir arbeiten daran — versuche vorerst einen anderen Weg.</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Nicht angemeldet</string>

@@ -37,6 +37,26 @@ val secrets = Properties().apply {
 fun secret(name: String, fallback: String): String =
     (secrets.getProperty(name) ?: System.getenv(name) ?: fallback)
 
+/**
+ * Release signing comes from `keystore.properties` (gitignored; never commit it):
+ *
+ * ```properties
+ * storeFile=/absolute/path/to/release.keystore
+ * storePassword=...
+ * keyAlias=...
+ * keyPassword=...
+ * ```
+ *
+ * CI materialises the keystore itself: it decodes the `ANDROID_SIGNING_KEY_B64` repo secret
+ * (a base64 `.keystore` file) and writes this properties file before `:app:bundleRelease`.
+ * Without the file, release builds silently fall back to the debug key so `bundleRelease`
+ * still completes for CI verification — but that artifact is NOT uploadable to Play.
+ */
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.smartstudy.app"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -70,6 +90,17 @@ android {
         buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"${secret("ADMOB_REWARDED_UNIT_ID", "ca-app-pub-3940256099942544/5224354917")}\"")
     }
 
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -81,6 +112,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "ALLOW_DIRECT_AI_CALLS", "false")
+            if (keystoreProperties.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
 
             // Guard rail: warn when a release build still points at Google's TEST ad units —
             // test ads earn nothing and a shipped test unit id looks broken to users. Reads the

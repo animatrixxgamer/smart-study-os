@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">Las contraseñas necesitan al menos 6 caracteres.</string>
     <string name="auth_error_network">Parece que estás sin conexión. Reconéctate e inténtalo de nuevo.</string>
     <string name="auth_error_malformed_email">Ese correo no parece completo.</string>
+    <string name="auth_error_provider_disabled">El inicio de sesión con este método aún no está habilitado en la app. Estamos en ello — prueba otra forma por ahora.</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Sesión no iniciada</string>

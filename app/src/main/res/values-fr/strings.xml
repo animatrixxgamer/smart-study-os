@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">Les mots de passe doivent contenir au moins 6 caractères.</string>
     <string name="auth_error_network">Vous semblez hors ligne. Reconnectez-vous et réessayez.</string>
     <string name="auth_error_malformed_email">Cet e-mail semble incomplet.</string>
+    <string name="auth_error_provider_disabled">La connexion avec cette méthode n’est pas encore activée dans l’app. Nous y travaillons — essayez un autre moyen pour l’instant.</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Non connecté</string>

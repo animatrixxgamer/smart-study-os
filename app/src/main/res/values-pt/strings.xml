@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">As senhas precisam de pelo menos 6 caracteres.</string>
     <string name="auth_error_network">Você parece offline. Reconecte-se e tente novamente.</string>
     <string name="auth_error_malformed_email">Esse e-mail parece incompleto.</string>
+    <string name="auth_error_provider_disabled">O login com este método ainda não está ativado no app. Estamos trabalhando nisso — tente outro caminho por enquanto.</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Sessão não iniciada</string>

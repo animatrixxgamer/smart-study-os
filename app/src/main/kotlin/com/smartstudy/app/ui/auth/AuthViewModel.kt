@@ -112,6 +112,11 @@ class AuthViewModel @Inject constructor(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                // Sign-in "just fails" far more often because of console setup than code:
+                // Email/Password not enabled under Authentication → Sign-in method surfaces as
+                // FirebaseAuthException with OPERATION_NOT_ALLOWED / admin-restricted operation,
+                // and a missing SHA fingerprint as API access errors. Log enough to diagnose.
+                android.util.Log.w(TAG, "Email auth failed: ${failure.javaClass.simpleName}: ${failure.message}")
                 _state.value = _state.value.copy(
                     busy = false,
                     transientEvent = AuthEvent.Error(failure.toErrorKey()),
@@ -141,6 +146,19 @@ class AuthViewModel @Inject constructor(
         is FirebaseAuthInvalidCredentialsException -> AuthErrorKey.WRONG_PASSWORD
         is FirebaseAuthWeakPasswordException -> AuthErrorKey.WEAK_PASSWORD
         is FirebaseAuthInvalidUserException -> AuthErrorKey.WRONG_PASSWORD
-        else -> if (message?.contains("network", ignoreCase = true) == true) AuthErrorKey.NETWORK else null
+        else -> when {
+            message?.contains("network", ignoreCase = true) == true -> AuthErrorKey.NETWORK
+            // Email/Password provider disabled in the console surfaces as
+            // "The given sign-in provider is disabled for this Firebase project" (or the
+            // OPERATION_NOT_ALLOWED code): the fix is in the console, not on the device.
+            message?.contains("operation-not-allowed", ignoreCase = true) == true ||
+                message?.contains("admin-restricted", ignoreCase = true) == true ||
+                message?.contains("disabled", ignoreCase = true) == true -> AuthErrorKey.PROVIDER_DISABLED
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val TAG = "AuthViewModel"
     }
 }

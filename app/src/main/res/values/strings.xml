@@ -238,6 +238,7 @@
     <string name="auth_error_weak_password">Passwords need at least 6 characters.</string>
     <string name="auth_error_network">You seem offline. Reconnect and try again.</string>
     <string name="auth_error_malformed_email">That email doesn\'t look complete.</string>
+    <string name="auth_error_provider_disabled">Sign-in with this method isn\'t enabled for the app yet. We\'re on it — try another way for now.</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Not signed in</string>

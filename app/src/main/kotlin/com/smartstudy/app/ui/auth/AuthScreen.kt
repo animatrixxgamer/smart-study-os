@@ -253,13 +253,14 @@ fun AuthScreen(
     }
 }
 
-/** Maps Firebase error keys to the four friendly, localized messages (+generic fallback). */
+/** Maps Firebase error keys to the friendly, localized messages (+generic fallback). */
 private fun errorMessageRes(key: AuthErrorKey?): Int = when (key) {
     AuthErrorKey.EMAIL_IN_USE -> R.string.auth_error_email_in_use
     AuthErrorKey.WRONG_PASSWORD -> R.string.auth_error_wrong_password
     AuthErrorKey.WEAK_PASSWORD -> R.string.auth_error_weak_password
     AuthErrorKey.NETWORK -> R.string.auth_error_network
     AuthErrorKey.MALFORMED_EMAIL -> R.string.auth_error_malformed_email
+    AuthErrorKey.PROVIDER_DISABLED -> R.string.auth_error_provider_disabled
     null -> R.string.auth_error
 }
 

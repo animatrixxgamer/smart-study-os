@@ -133,6 +133,7 @@
     <string name="auth_error_weak_password">パスワードは 6 文字以上必要です。</string>
     <string name="auth_error_network">オフラインのようです。接続を確認して再試行してください。</string>
     <string name="auth_error_malformed_email">メールアドレスが不完全なようです。</string>
+    <string name="auth_error_provider_disabled">この方法でのサインインはまだアプリで有効になっていません。対応中です — 今は別の方法をお試しください。</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">未ログイン</string>

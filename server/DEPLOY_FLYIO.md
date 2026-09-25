@@ -1,4 +1,4 @@
-# Server deploy: env-var checklist + Fly.io guide
+# Server deploy: env-var checklist + Fly.io / Cloud Run guide
 
 Goal: `release` builds of the APK talk to **this** Ktor server (`API_BASE_URL` in
 `secrets.properties` / the `API_BASE_URL` repo secret) instead of the placeholder. Nothing
@@ -67,6 +67,46 @@ curl https://smartstudy-api.fly.dev/health
 
 **Machine sizing:** the `shared-cpu-1x @ 512mb` preset is enough for the reward/quota
 endpoints; the AI-proxy endpoints are I/O-bound (they mostly wait on the provider).
+
+### 3b. Free option: Google Cloud Run (scale-to-zero)
+
+Fly has no free tier anymore — the smallest always-on machine is roughly **$2–3/month**.
+For a study app with bursty, student-hours traffic the *free* home is **Cloud Run**, which
+scales to zero: no traffic → no running container → no bill. Current free allowance is
+**2 million requests/month** plus 180k vCPU-seconds — far above what a hobby app needs
+(**Verify current limits** at cloud.google.com/run/pricing; free tiers change).
+
+Two trade-offs vs Fly (both acceptable until Postgres lands):
+- The **in-memory `ScanUsageStore` resets on scale-to-zero** and is per-instance. Run with
+  `--max-instances=1` so quota stays coherent, and accept that a cold start forgets the
+  day's counters.
+- Cold starts after idle are a few seconds on the first request. Fine for a study tool.
+
+```bash
+# one-time: install gcloud, create/select a project, enable billing on the project
+# (billing required to deploy, but the free tier keeps the actual bill at $0)
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com
+
+# deploy from the repo root — Cloud Build picks up server/Dockerfile automatically
+gcloud run deploy smartstudy-api \
+  --source . \
+  --dockerfile server/Dockerfile \
+  --region europe-west1 \
+  --allow-unauthenticated \
+  --min-instances=0 --max-instances=1 \
+  --set-env-vars "AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n'),GOOGLE_ANDROID_CLIENT_ID=1234-abc.apps.googleusercontent.com,BASE_FREE_DAILY_SCANS=10"
+
+# verify
+curl https://smartstudy-api-<hash>-ew.a.run.app/health
+
+# later deploys: rerun the same command (new image, same URL) — AUTH_SECRET stays only if
+# you re-pass it; store it properly instead:
+gcloud run services update smartstudy-api --region europe-west1 \
+  --update-secrets=AUTH_SECRET=auth-secret:latest   # Secret Manager, survives redeploys
+```
+
+Keep the same env-var checklist as Fly (section 1) and point `API_BASE_URL` at the
+`*.run.app` URL afterwards.
 
 **Health checks:** Fly's default HTTP check hits `/` — either add a `[[http_service.checks]]`
 for `/health` in `fly.toml` or accept the default 200. `/health` is unauthenticated on
