@@ -26,7 +26,7 @@ data class AuthUiState(
     val busy: Boolean = false,
     val signedIn: Boolean = false,
     val resetEmailSent: Boolean = false,
-    val transientEvent: AuthEvent?= null,
+    val transientEvent: AuthEvent? = null,
 )
 
 /**
@@ -62,7 +62,8 @@ class AuthViewModel @Inject constructor(
         _state.value = _state.value.copy(busy = true, transientEvent = null)
         manager.signIn { event ->
             when (event) {
-                is AuthEvent.Success -> onAuthSuccess()
+                // suspend: needs a coroutine — the Play callback is a plain listener lambda.
+                is AuthEvent.Success -> viewModelScope.launch { onAuthSuccess() }
                 is AuthEvent.Cancelled -> _state.value = _state.value.copy(busy = false)
                 is AuthEvent.Unavailable, is AuthEvent.Error -> _state.value =
                     _state.value.copy(busy = false, transientEvent = AuthEvent.Error(null))

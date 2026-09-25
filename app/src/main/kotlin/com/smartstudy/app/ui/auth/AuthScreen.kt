@@ -105,7 +105,7 @@ fun AuthScreen(
     // student can actually read it — no one-frame flash.
     val eventMessage = when (val event = state.transientEvent) {
         is AuthEvent.Error -> errorMessageRes(event.key)
-        null -> null
+        else -> null
     }
 
     Column(

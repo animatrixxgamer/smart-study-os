@@ -19,7 +19,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.awaitClose
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -38,7 +38,7 @@ class DashboardViewModel @Inject constructor(
     dashboardRepository: DashboardRepository,
     vaultRepository: MistakeVaultRepository,
     progressStore: ProgressStore,
-    onboardingStore: OnboardingStore,
+    private val onboardingStore: OnboardingStore,
     private val examStore: ExamCountdownStore,
     private val accountStore: AccountStore,
     private val progressSyncManager: ProgressSyncManager,

@@ -23,9 +23,10 @@ android {
 }
 
 ksp {
-    // Export the schema so every migration is reviewable in a PR and testable with Room's
-    // MigrationTestHelper. Committing `schemas/` is what makes migrations safe.
-    arg("room.schemaLocation", "$projectDir/schemas")
+    // Schema export is DISABLED — `exportSchema = false` in StudyDatabase. Debug and release
+    // KSP tasks both write the same schema file and Gradle's parallel build let them race,
+    // producing a 0-byte json and "Empty schema file" crashes in CI. Re-enable only together
+    // with committed schemas and serial variant execution (see StudyDatabase policy doc).
     arg("room.generateKotlin", "true")
 }
 

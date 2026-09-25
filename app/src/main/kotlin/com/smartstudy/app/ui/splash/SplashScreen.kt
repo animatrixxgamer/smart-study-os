@@ -86,7 +86,7 @@ fun SplashScreen(onFinished: () -> Unit) {
             }
         }
         launch {
-            delay(TAGLINE_START_DELAY_MS)
+            delay(TAGLINE_START_DELAY_MS.toLong())
             taglineAnim.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(TAGLINE_ANIM_MS, easing = FastOutSlowInEasing),

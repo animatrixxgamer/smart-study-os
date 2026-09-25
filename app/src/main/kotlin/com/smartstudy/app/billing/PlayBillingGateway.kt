@@ -91,7 +91,7 @@ class PlayBillingGateway @Inject constructor(
     private suspend fun connect(): Outcome<Unit> = withContext(Dispatchers.IO) {
         try {
             if (client.isReady) return@withContext Outcome.Success(Unit)
-            suspendCancellableCoroutine { continuation ->
+            suspendCancellableCoroutine<Outcome<Unit>> { continuation ->
                 client.startConnection(object : BillingClientStateListener {
                     override fun onBillingSetupFinished(billingResult: BillingResult) {
                         if (continuation.isActive) {
@@ -252,7 +252,7 @@ class PlayBillingGateway @Inject constructor(
     override suspend fun acknowledgePurchase(purchaseToken: String): Outcome<Unit> = withContext(Dispatchers.IO) {
         try {
             val params = AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build()
-            suspendCancellableCoroutine { continuation ->
+            suspendCancellableCoroutine<Outcome<Unit>> { continuation ->
                 client.acknowledgePurchase(params) { billingResult ->
                     if (continuation.isActive) {
                         continuation.resume(
@@ -277,7 +277,7 @@ class PlayBillingGateway @Inject constructor(
     override suspend fun consumePurchase(purchaseToken: String): Outcome<Unit> = withContext(Dispatchers.IO) {
         try {
             val params = ConsumeParams.newBuilder().setPurchaseToken(purchaseToken).build()
-            suspendCancellableCoroutine { continuation ->
+            suspendCancellableCoroutine<Outcome<Unit>> { continuation ->
                 client.consumeAsync(params) { billingResult, _ ->
                     if (continuation.isActive) {
                         continuation.resume(

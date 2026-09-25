@@ -31,6 +31,8 @@ class TutorChatStore @Inject constructor(
         encodeDefaults = true
     }
 
+    private val quotesSerializer = ListSerializer(StoredQuote.serializer())
+
     /** Last [limit] turns in chronological order. */
     fun observeRecent(limit: Int = MAX_LOADED): kotlinx.coroutines.flow.Flow<List<TutorMessageEntity>> =
         dao.observeRecent(limit)
