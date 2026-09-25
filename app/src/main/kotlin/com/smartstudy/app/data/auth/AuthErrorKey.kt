@@ -22,4 +22,7 @@ enum class AuthErrorKey {
 
     /** Email is not a valid address. */
     MALFORMED_EMAIL,
+
+    /** The sign-in method itself is off in the Firebase console (e.g. Email/Password not enabled). */
+    PROVIDER_DISABLED,
 }
