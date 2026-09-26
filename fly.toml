@@ -1,0 +1,42 @@
+# Fly.io app definition for the Retain API.
+#
+# Lives at the REPO ROOT (not server/) on purpose: Fly's build context is this file's
+# directory, and server/Dockerfile copies gradle/, core/ and the version catalog — a
+# server/-scoped context would not contain them. Deploy from the repo root: `fly deploy`.
+# Secrets are never stored here — set them with `fly secrets set` (see server/DEPLOY_FLYIO.md).
+
+app = "retain-api"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "server/Dockerfile"
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Scale to zero when idle (free allowance); the first request after idle pays a
+  # few seconds of cold start. Set min_machines_running = 1 to avoid that.
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    # First boot: JVM warmup + outbound JWKS fetch before /health answers.
+    grace_period = "30s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256

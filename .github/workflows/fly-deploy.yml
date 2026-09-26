@@ -1,0 +1,50 @@
+# Deploys the Ktor server to Fly.io on every push to main.
+#
+# Intentionally a no-op until you opt in: if FLY_API_TOKEN is not a repository
+# secret, the job exits successfully without deploying, so the pipeline stays
+# green and nothing bills or deploys by accident. To turn deploys on:
+#   1. flyctl auth token          (or: fly.io dashboard → Account → Tokens)
+#   2. GitHub repo → Settings → Secrets and variables → Actions → New secret:
+#        FLY_API_TOKEN = <the token>
+#   3. push to main (or re-run this workflow)
+#
+# The app is defined in fly.toml (repo root) and built from server/Dockerfile.
+# Secrets the server needs at runtime (GEMINI_API_KEY, AUTH_SECRET, ...) are set
+# once by hand with `fly secrets set` — see server/DEPLOY_FLYIO.md.
+#
+# Note: FLY_API_TOKEN is mapped at JOB level so the per-step `if` conditions can
+# read it — a step-level env is not visible to that same step's `if`.
+
+name: fly-deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: fly-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy server to Fly.io
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: Skip (no FLY_API_TOKEN configured)
+        if: ${{ env.FLY_API_TOKEN == '' }}
+        run: echo "FLY_API_TOKEN not set — skipping Fly.io deploy (expected until you opt in)."
+
+      - name: Checkout
+        if: ${{ env.FLY_API_TOKEN != '' }}
+        uses: actions/checkout@v4
+
+      - name: Set up flyctl
+        if: ${{ env.FLY_API_TOKEN != '' }}
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Deploy
+        if: ${{ env.FLY_API_TOKEN != '' }}
+        run: flyctl deploy --config fly.toml --dockerfile server/Dockerfile --remote-only

@@ -116,10 +116,22 @@ fun Application.module(
     val ledger = BonusScanLedger(store = store, clock = clock, config = adConfig)
     val usage = ScanUsageService(store = store, ledger = ledger, clock = clock, config = adConfig)
 
-    // Auth + cross-device progress sync. AUTH_SECRET must be set in production; a fresh random
-    // value per boot keeps dev running (tokens invalidate on restart, which is honest for dev).
-    val authSecret = System.getenv("AUTH_SECRET")?.let { java.util.Base64.getDecoder().decode(it) }
-        ?: javax.crypto.KeyGenerator.getInstance("HmacSHA256").apply { init(256) }.generateKey().encoded
+    // Auth + cross-device progress sync. AUTH_SECRET (alias: JWT_SECRET) must be FIXED in
+    // production — rotating it signs every issued session out. A fresh random value per boot
+    // keeps dev running (tokens invalidate on restart, which is honest for dev) with a warning.
+    val authSecret = (System.getenv("AUTH_SECRET") ?: System.getenv("JWT_SECRET"))
+        ?.let { java.util.Base64.getDecoder().decode(it) }
+        ?: javax.crypto.KeyGenerator.getInstance("HmacSHA256")
+            .apply { init(256) }
+            .generateKey()
+            .encoded
+            .also {
+                log.warn(
+                    "AUTH_SECRET (or JWT_SECRET) is not set: using a random per-boot secret — " +
+                        "issued tokens will not survive a restart. Set it in production: " +
+                        "openssl rand -base64 48",
+                )
+            }
     val authService = com.smartstudy.server.auth.AuthService(
         httpClient = http,
         clock = clock,

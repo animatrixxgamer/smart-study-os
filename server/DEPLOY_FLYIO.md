@@ -13,7 +13,7 @@ The server reads **env vars only** — no config files are ever committed.
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `PORT` | no | `8080` | Fly sets its own value; never hardcode. |
-| `AUTH_SECRET` | **yes (prod)** | random per boot | Base64 of ≥32 random bytes. Per-boot random keeps dev honest (tokens invalidate on restart) but **must be fixed in production** or every deploy logs everyone out. Generate: `openssl rand -base64 48`. |
+| `AUTH_SECRET` | **yes (prod)** | random per boot | Base64 of ≥32 random bytes. Per-boot random keeps dev honest (tokens invalidate on restart) but **must be fixed in production** or every deploy logs everyone out. Generate: `openssl rand -base64 48`. `JWT_SECRET` is accepted as an alias of the same value; when neither is set the server logs a warning and uses a per-boot random key. |
 | `GOOGLE_ANDROID_CLIENT_ID` | **yes (prod)** | unset | Firebase → Authentication → Sign-in method → Google → *Web SDK configuration* → Web client ID. Unset means `POST /v1/auth/google` answers 503. |
 | `GEMINI_API_KEY` | **yes (AI)** | unset | Google AI Studio key. Powers `/v1/generate/*` and `/v1/tutor/ask`; WITHOUT IT those endpoints answer 502 (the app shows its error UI). Free tier: ~15 req/min, 1500 req/day — the proxy's rate limiter (next row) keeps one account from eating it all. |
 | `AI_RATE_PER_MINUTE` | no | `12` | AI requests per account per minute. Default sits below the Gemini free tier (~15 req/min per key) so the provider's quota never becomes the first limit a user hits. |
@@ -44,32 +44,42 @@ curl http://localhost:8080/health   # → {"status":"ok"}
 Fly is one of the cheapest fits for this container (the README already lists it first).
 Every command runs from the repo root.
 
+`fly.toml` at the repo root now defines the app (`retain-api`), region (`cdg`), VM size
+(shared-cpu-1x, 256MB) and the `/health` check — you don't pass those flags by hand.
+It lives at the root because Fly's build context is the toml's directory and
+`server/Dockerfile` copies `core/` + `gradle/` from there.
+
 ```bash
 # one-time: install flyctl and sign in
 brew install flyctl && fly auth login        # or: curl -L https://fly.io/install.sh | sh
 
-# create the app + volume-less Postgres later if needed
-fly launch --no-deploy --name smartstudy-api --region lhr \
-  --dockerfile server/Dockerfile             # flyctl detects nothing, so point it at the file
+# register the app defined in fly.toml (no deploy yet — secrets first)
+fly launch --no-deploy
 
-# secrets (never in fly.toml, never committed)
+# secrets (never in fly.toml, never committed) — RUN THESE YOURSELF:
 fly secrets set \
   AUTH_SECRET="$(openssl rand -base64 48)" \
-  GOOGLE_ANDROID_CLIENT_ID="1234-abc.apps.googleusercontent.com" \
-  ADMOB_REWARDED_UNIT_IDS="ca-app-pub-XXXX/YYYY" \
-  BASE_FREE_DAILY_SCANS=10
+  GEMINI_API_KEY="AIza…" \
+  GOOGLE_ANDROID_CLIENT_ID="450618664350-ud2mem9p9p2kr37fj9olmlcs5mauho05.apps.googleusercontent.com"
 
-# every deploy after that is just:
-fly deploy --dockerfile server/Dockerfile
+# optional, with safe defaults in code:
+# fly secrets set AI_RATE_PER_MINUTE=12 AI_MODEL=gemini-2.0-flash \
+#   ADMOB_REWARDED_UNIT_IDS="ca-app-pub-XXXX/YYYY" BASE_FREE_DAILY_SCANS=10
+# (GOOGLE_ANDROID_CLIENT_ID above is the WEB client id from your google-services.json —
+#  it's the `aud` the app's Google id_tokens carry, which is what the server verifies.)
+
+# every deploy (local or CI) is just:
+fly deploy
 
 # verify
 fly status
 fly logs
-curl https://smartstudy-api.fly.dev/health
+curl https://retain-api.fly.dev/health
 ```
 
-**Machine sizing:** the `shared-cpu-1x @ 512mb` preset is enough for the reward/quota
-endpoints; the AI-proxy endpoints are I/O-bound (they mostly wait on the provider).
+**Machine sizing:** `shared-cpu-1x @ 256mb` (set in `fly.toml`) is enough for the
+reward/quota endpoints; the AI-proxy endpoints are I/O-bound (they mostly wait on the
+provider). Bump to 512mb only if you see OOM restarts in `fly logs`.
 
 ### 3b. Free option: Google Cloud Run (scale-to-zero)
 
@@ -115,9 +125,38 @@ Keep the same env-var checklist as Fly (section 1) and point `API_BASE_URL` at t
 `DELETE /v1/me` (account deletion — purges progress, quota and bonus-credit rows, then
 invalidates the account's tokens; Play requires the app to offer this in-app).
 
-**Health checks:** Fly's default HTTP check hits `/` — either add a `[[http_service.checks]]`
-for `/health` in `fly.toml` or accept the default 200. `/health` is unauthenticated on
-purpose: it must answer for the platform's check without a token.
+**Health checks:** `fly.toml` already defines the HTTP check on `/health` every 30s
+(30s grace period for JVM warmup). `/health` is unauthenticated on purpose: it must
+answer for the platform's check without a token.
+
+### 3a. CI auto-deploys (opt-in)
+
+`.github/workflows/fly-deploy.yml` deploys on every push to `main` — but ONLY when the
+`FLY_API_TOKEN` repository secret exists. Without it the workflow logs a skip line and
+passes (green), so nothing deploys or bills by accident. To turn it on:
+
+1. Create a token: `flyctl auth token` locally (or fly.io dashboard → Account →
+   Access tokens). Use a **deploy-scoped** token if your org supports them.
+2. GitHub repo → `Settings → Secrets and variables → Actions → New repository secret`
+   → name: `FLY_API_TOKEN`, value: the token.
+3. Push to `main` (or Actions → fly-deploy → Run workflow). First CI build takes
+   ~10 min (Gradle inside Docker); later ones ride the layer cache.
+
+One-time before the first CI deploy (local machine, token not needed for this):
+`fly launch --no-deploy` so the app exists and `fly secrets set …` has somewhere to land.
+
+### 3c. Troubleshooting
+
+| Symptom | Cause → fix |
+|---|---|
+| `fly launch` asks about Postgres/redis | Answer no — the server is stateless by design (in-memory quota store, one machine). |
+| Build fails in CI with “core/ not found” | You moved `fly.toml` into `server/` — Fly's build context became `server/` and the Dockerfile can't see `core/`. Keep the toml at the repo root. |
+| `/health` fails, logs show `Port ... is already in use` | The Dockerfile binds `$PORT`; Fly overrides it. Don't hardcode 8080 in `fly.toml`'s `[env]` if you change `internal_port`. |
+| App boots then restarts in a loop | `AUTH_SECRET` set to a non-Base64 value → Base64 decode throws at startup. Re-set it with `openssl rand -base64 48`. |
+| AI endpoints answer 502 `ai_provider_unavailable` | `GEMINI_API_KEY` missing/invalid — `fly secrets set GEMINI_API_KEY=…`, then `fly deploy` (secrets alone don't need a redeploy, a restart does: `fly machine restart` or a no-op deploy). |
+| 401 on every app request after a deploy | `AUTH_SECRET` wasn't set (per-boot random) or changed between deploys — set it once and leave it. |
+| `429 ai_rate_limited` in normal use | Per-account limiter (12/min default). Raise via `AI_RATE_PER_MINUTE` — but stay under the provider free tier. |
+| Deploy succeeds but domain 502s for ~30s | Cold start / health grace period. If it bothers you, `fly.toml`: `min_machines_running = 1` (costs a little idle money). |
 
 **Scale-out caveat (read before adding a second machine):** with the default in-memory
 `ScanUsageStore`, each replica keeps its own counters. Run ONE machine until the Postgres
@@ -125,7 +164,7 @@ store lands, or use `fly scale count 1 --max-per-region 1` to make that explicit
 
 ## 4. Point the app at it
 
-1. Local/release builds: put `API_BASE_URL=https://smartstudy-api.fly.dev/v1/` in
+1. Local/release builds: put `API_BASE_URL=https://retain-api.fly.dev/v1/` in
    `secrets.properties` (gitignored) — see `secrets.properties.example`.
 2. CI: add `API_BASE_URL` as a GitHub repo secret (`Settings → Secrets and variables →
    Actions`); the workflow already writes it into `secrets.properties` at build time.
