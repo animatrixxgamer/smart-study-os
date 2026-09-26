@@ -2,6 +2,7 @@ package com.smartstudy.server.ai
 
 import com.smartstudy.core.api.ContextChunkDto
 import com.smartstudy.core.common.SystemTimeProvider
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,7 +75,7 @@ class AiProxyTest {
     // ---- rate limiter ---------------------------------------------------------------------
 
     @Test
-    fun `limiter blocks after the per-minute allowance`() {
+    fun `limiter blocks after the per-minute allowance`() = runTest {
         val limiter = RateLimiter(maxRequestsPerMinute = 3, clock = SystemTimeProvider)
         assertTrue(limiter.tryAcquire("user-a"))
         assertTrue(limiter.tryAcquire("user-a"))
@@ -85,7 +86,7 @@ class AiProxyTest {
     }
 
     @Test
-    fun `blank identity never passes`() {
+    fun `blank identity never passes`() = runTest {
         val limiter = RateLimiter(maxRequestsPerMinute = 3, clock = SystemTimeProvider)
         assertFalse(limiter.tryAcquire(""))
     }
