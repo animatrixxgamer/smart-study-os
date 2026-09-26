@@ -67,7 +67,7 @@ fun Route.aiProxyRoutes(
     authService: AuthService,
 ) {
     /**
-     * Shared preflight: authenticate (same bearer-token scheme as `/v1/sync/*`), rate-limit
+     * Shared preflight: authenticate (same bearer-token scheme as the sync routes), rate-limit
      * per account, call the provider, respond honestly on failure.
      */
     suspend fun ApplicationCall.completeOrError(
