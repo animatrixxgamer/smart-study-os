@@ -1,7 +1,7 @@
 package com.smartstudy.app.ui.animation
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EnterTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -70,8 +70,8 @@ import kotlinx.coroutines.launch
  *   press begins.
  */
 fun Modifier.bounceClick(
-    onClick: () -> Unit = {},
     enableHaptic: Boolean = true,
+    onClick: () -> Unit = {},
 ): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -115,8 +115,8 @@ fun Modifier.bounceClick(
  */
 fun Modifier.pressable(
     scale: Float = 0.98f,
-    onClick: () -> Unit = {},
     enableHaptic: Boolean = true,
+    onClick: () -> Unit = {},
 ): Modifier = composed {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
