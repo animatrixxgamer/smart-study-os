@@ -60,6 +60,8 @@ class TutorViewModel @Inject constructor(
         val failed: Boolean = false,
         /** Stable taxonomy key the screen maps to a localized explanation. */
         val errorKey: com.smartstudy.core.common.ErrorKey? = null,
+        /** True only for the live session's latest tutor answer — drives the word-by-word reveal. */
+        val isNew: Boolean = false,
     ) {
         val canRetry: Boolean get() = failed && (errorKey == null || RETRYABLE_KEYS.contains(errorKey))
     }
@@ -155,8 +157,10 @@ class TutorViewModel @Inject constructor(
                         text = answerText,
                         unsourced = tutorResponse.answeredWithoutSources,
                         sourceQuotes = quotes,
+                        isNew = true,
                     )
-                    _messages.value = _messages.value + tutorMessage
+                    // Only the newest answer types itself in; earlier ones render statically.
+                    _messages.value = _messages.value.map { it.copy(isNew = false) } + tutorMessage
                     chatStore.saveTutorTurn(
                         id = tutorMessage.id,
                         text = answerText,

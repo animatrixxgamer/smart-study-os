@@ -68,6 +68,7 @@ import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.model.FlashcardId
+import com.smartstudy.app.ui.animation.bounceClick
 import com.smartstudy.core.model.Rating
 import com.smartstudy.core.model.SchedulingConfig
 import com.smartstudy.core.model.SchedulingState
@@ -695,9 +696,9 @@ private fun RatingButtons(labels: Map<Rating, String>, onRate: (Rating) -> Unit)
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .bounceClick { onRate(rating) }
                     .clip(RoundedCornerShape(16.dp))
                     .background(background)
-                    .clickable { onRate(rating) }
                     .testTag("rate_${rating.name.lowercase()}")
                     .semantics { contentDescription = "$label, ${labels[rating] ?: ""}" }
                     .padding(vertical = 12.dp),

@@ -8,7 +8,7 @@
    - format strings use positional args (%1$s) so translators can reorder them.
 -->
 <resources>
-    <string name="app_name">Retain: AI Study Companion</string>
+    <string name="app_name">Retain</string>
 
     <!-- Animated splash -->
     <string name="splash_app_name">Retain</string>

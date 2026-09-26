@@ -79,6 +79,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+
+import com.smartstudy.app.ui.navigation.navigateAsTabSwitch
+import com.smartstudy.app.ui.navigation.navigateWithSlide
+import com.smartstudy.app.ui.navigation.slideEnterTransition
+import com.smartstudy.app.ui.navigation.slideExitTransition
+import com.smartstudy.app.ui.navigation.slidePopEnterTransition
+import com.smartstudy.app.ui.navigation.slidePopExitTransition
 import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
 import com.smartstudy.app.ui.paywall.PaywallRoute
@@ -225,7 +232,8 @@ fun AppRoot() {
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
-                                navController.navigate(destination.route) {
+                                // Tab switches fade; screen pushes slide (see Transitions.kt).
+                                navController.navigateAsTabSwitch(destination.route) {
                                     // Standard bottom-nav behaviour: single instance per tab,
                                     // state kept, back always returns to the start destination.
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -256,6 +264,10 @@ fun AppRoot() {
             navController = navController,
             startDestination = Destination.SPLASH.route,
             modifier = Modifier.padding(padding),
+            enterTransition = slideEnterTransition,
+            exitTransition = slideExitTransition,
+            popEnterTransition = slidePopEnterTransition,
+            popExitTransition = slidePopExitTransition,
         ) {
             composable(Destination.SPLASH.route) {
                 // Animation done → flag `navigating`; navigation itself waits for the DataStore
@@ -308,11 +320,11 @@ fun AppRoot() {
             composable(Destination.DASHBOARD.route) {
                 DashboardRoute(
                     viewModel = dashboardViewModel,
-                    onScan = { navController.navigate(Destination.SCAN.route) },
-                    onUpgrade = { navController.navigate(Destination.PAYWALL.route) },
-                    onOpenVault = { navController.navigate(Destination.VAULT.route) },
-                    onOpenAbout = { navController.navigate(Destination.ABOUT.route) },
-                    onOpenVoiceNotes = { navController.navigate(Destination.VOICE_NOTES.route) },
+                    onScan = { navController.navigateWithSlide(Destination.SCAN.route) },
+                    onUpgrade = { navController.navigateWithSlide(Destination.PAYWALL.route) },
+                    onOpenVault = { navController.navigateWithSlide(Destination.VAULT.route) },
+                    onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
+                    onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
                 )
             }
             composable(Destination.VAULT.route) {
