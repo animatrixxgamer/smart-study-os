@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">3つのポイントで要約して</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">ノートの 1 ページをフラッシュカードに</string>
-    <string name="onboard_body">写真を撮るだけ。Retain が読み取り、あなたの言葉で要約を作り、忘れる前に復習をスケジュールします。</string>
     <string name="onboard_cta">最初のページをスキャン</string>
     <string name="onboard_skip">まず見てみる</string>
     <string name="onboard_first_done_title">最初のフラッシュカードができました ✨</string>

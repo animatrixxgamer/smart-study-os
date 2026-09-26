@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">Resuma em três tópicos</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">Transforme uma página de anotações em cartões</string>
-    <string name="onboard_body">Tire uma foto. O Retain lê, escreve um resumo com suas próprias palavras e agenda revisões para você não esquecer.</string>
     <string name="onboard_cta">Digitalize sua primeira página</string>
     <string name="onboard_skip">Quero explorar antes</string>
     <string name="onboard_first_done_title">Seus primeiros cartões estão prontos ✨</string>

@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">Résume en trois points</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">Transforme une page de notes en cartes</string>
-    <string name="onboard_body">Prends une photo. Retain la lit, rédige un résumé ancré dans tes propres mots et planifie les révisions pour que ça reste.</string>
     <string name="onboard_cta">Scanne ta première page</string>
     <string name="onboard_skip">Je préfère explorer</string>
     <string name="onboard_first_done_title">Tes premières cartes sont prêtes ✨</string>

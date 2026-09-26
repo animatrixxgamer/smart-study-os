@@ -125,8 +125,10 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- The Play Billing Library requires the client to be reachable from Play. -->
-        <service
+        <!-- The Play Billing Library requires the client to be reachable from Play.
+             ProxyBillingActivity is an *activity* (the older <service> declaration was
+             wrong and newer lint rejects it as [Instantiatable]). -->
+        <activity
             android:name="com.android.billingclient.api.ProxyBillingActivity"
             android:exported="false"
             tools:node="merge" />

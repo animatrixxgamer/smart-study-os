@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">Fasse das in drei Stichpunkten zusammen</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">Verwandle eine Seite Notizen in Karten</string>
-    <string name="onboard_body">Mach ein Foto. Retain liest es, schreibt eine Zusammenfassung in deinen eigenen Worten und plant die Wiederholungen, damit es hängen bleibt.</string>
     <string name="onboard_cta">Erste Seite scannen</string>
     <string name="onboard_skip">Ich schaue mich erst um</string>
     <string name="onboard_first_done_title">Deine ersten Karten sind fertig ✨</string>

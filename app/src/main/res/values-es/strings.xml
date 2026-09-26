@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">Resúmelo en tres puntos</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">Convierte una página de apuntes en tarjetas</string>
-    <string name="onboard_body">Toma una foto. Retain la lee, escribe un resumen con tus propias palabras y programa repasos para que no se te olvide.</string>
     <string name="onboard_cta">Escanea tu primera página</string>
     <string name="onboard_skip">Prefiero explorar</string>
     <string name="onboard_first_done_title">Tus primeras tarjetas están listas ✨</string>

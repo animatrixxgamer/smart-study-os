@@ -38,8 +38,6 @@
     <string name="chat_suggested_3">इसे तीन बिंदुओं में सारांशित करें</string>
 
     <!-- Learn-first onboarding -->
-    <string name="onboard_title">नोट्स के एक पेज को फ्लैशकार्ड में बदलें</string>
-    <string name="onboard_body">फोटो खींचें। Retain उसे पढ़ता है, आपके ही शब्दों में सारांश लिखता है, और रिव्यू शेड्यूल करता है ताकि याद रहे।</string>
     <string name="onboard_cta">पहला पेज स्कैन करें</string>
     <string name="onboard_skip">पहले देखूंगा</string>
     <string name="onboard_first_done_title">आपके पहले फ्लैशकार्ड तैयार हैं ✨</string>
