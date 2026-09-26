@@ -337,34 +337,36 @@ class GeminiGateway(
         add(buildJsonObject { put("text", text) })
     }
 
-    private fun parse(body: String): GeminiCompletion? = try {
-        val root = json.parseToJsonElement(body).jsonObject
-        val candidates = root["candidates"]?.jsonArray ?: return null
-        val content = candidates.firstOrNull()?.jsonObject?.get("content") as? JsonObject ?: return null
-        // Thinking models interleave thought parts (no "text" field) with answer parts:
-        // concatenate ALL text-bearing parts instead of reading only the first.
-        val text = content["parts"]?.jsonArray
-            ?.mapNotNull { it as? JsonObject }
-            ?.mapNotNull { (it["text"] as? JsonPrimitive)?.content }
-            ?.joinToString("")
-            ?.trim()
-            .orEmpty()
-        if (text.isEmpty()) {
-            log.warn(
-                "gemini_empty_text finishReason={}",
-                candidates.firstOrNull()?.jsonObject?.get("finishReason") ?: "unknown",
+    private fun parse(body: String): GeminiCompletion? {
+        return try {
+            val root = json.parseToJsonElement(body).jsonObject
+            val candidates = root["candidates"]?.jsonArray ?: return null
+            val content = candidates.firstOrNull()?.jsonObject?.get("content") as? JsonObject ?: return null
+            // Thinking models interleave thought parts (no "text" field) with answer parts:
+            // concatenate ALL text-bearing parts instead of reading only the first.
+            val text = content["parts"]?.jsonArray
+                ?.mapNotNull { it as? JsonObject }
+                ?.mapNotNull { (it["text"] as? JsonPrimitive)?.content }
+                ?.joinToString("")
+                ?.trim()
+                .orEmpty()
+            if (text.isEmpty()) {
+                log.warn(
+                    "gemini_empty_text finishReason={}",
+                    candidates.firstOrNull()?.jsonObject?.get("finishReason") ?: "unknown",
+                )
+                return null
+            }
+            val usage = root["usageMetadata"] as? JsonObject
+            GeminiCompletion(
+                text = text,
+                model = model,
+                inputTokens = usage?.get("promptTokenCount")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
+                outputTokens = usage?.get("candidatesTokenCount")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
             )
-            return null
+        } catch (_: Exception) {
+            null
         }
-        val usage = root["usageMetadata"] as? JsonObject
-        GeminiCompletion(
-            text = text,
-            model = model,
-            inputTokens = usage?.get("promptTokenCount")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
-            outputTokens = usage?.get("candidatesTokenCount")?.jsonPrimitive?.content?.toIntOrNull() ?: 0,
-        )
-    } catch (_: Exception) {
-        null
     }
 }
 
