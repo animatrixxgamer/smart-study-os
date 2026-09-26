@@ -141,7 +141,7 @@ fun Application.module(
         model = System.getenv("AI_MODEL") ?: "gemini-2.0-flash",
     )
     val aiLimiter = com.smartstudy.server.ai.RateLimiter(
-        maxRequestsPerMinute = System.getenv("AI_RATE_PER_MINUTE")?.toIntOrNull() ?: 20,
+        maxRequestsPerMinute = System.getenv("AI_RATE_PER_MINUTE")?.toIntOrNull() ?: 12,
         clock = clock,
     )
 

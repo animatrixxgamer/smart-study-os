@@ -246,7 +246,9 @@ internal fun resolveQuotes(quotes: List<String>, chunks: List<ContextChunkDto>):
 
 /** Per-minute limiter keyed by the authenticated user id (never by raw tokens). */
 class RateLimiter(
-    private val maxRequestsPerMinute: Int = 20,
+    // Default sits below the Gemini free tier (~15 req/min per key) so the provider's
+    // quota never becomes the first thing a user hits.
+    private val maxRequestsPerMinute: Int = 12,
     private val clock: TimeProvider,
 ) {
     private data class Window(val minuteStart: Long, var count: Int)
