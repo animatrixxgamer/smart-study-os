@@ -301,12 +301,16 @@ class GeminiGateway(
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
         val payload = buildJsonObject {
             put("contents", buildJsonContents(prompt))
-            put("systemInstruction", buildJsonContents(systemInstruction))                put("generationConfig", buildJsonObject {
+            put("systemInstruction", buildJsonContents(systemInstruction))
+            put(
+                "generationConfig",
+                buildJsonObject {
                     put("temperature", temperature)
                     // Thinking-capable models spend this budget on reasoning before the
                     // answer — 2048 truncated their JSON mid-object.
                     put("maxOutputTokens", 8192)
-                })
+                },
+            )
         }
         val response = try {
             httpClient.post(url) {
