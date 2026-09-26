@@ -429,7 +429,8 @@ class ScanViewModel @Inject constructor(
         /** Below this a cleanup prompt has nothing to work with — show raw OCR text as-is. */
         const val MIN_ORGANIZE_CHARS = 200
 
-        const val SOLVER_PROMPT = """You are a step-by-step study solver. The student scanned a
+        // trimMargin() is a call, so this cannot be `const`.
+        private val SOLVER_PROMPT = """You are a step-by-step study solver. The student scanned a
             |page containing a question or problem. Solve it: state the final answer clearly,
             |then show the working step by step with brief explanations for each step. If the
             |page contains several questions, solve each one. If the problem is incomplete or
