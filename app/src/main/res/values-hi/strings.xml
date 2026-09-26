@@ -125,6 +125,7 @@
     <string name="auth_gate_sign_up_cta">साइन अप</string>
     <string name="auth_gate_new_here">नए हैं? साइन अप करें</string>
     <string name="auth_gate_have_account">खाता है? साइन इन करें</string>
+    <string name="auth_consent_prefix">साइन अप करके आप इनसे सहमत होते हैं:</string>
     <string name="auth_gate_forgot_password">पासवर्ड भूल गए?</string>
     <string name="auth_gate_reset_sent_title">अपना इनबॉक्स देखें</string>
     <string name="auth_gate_reset_sent_body">अगर %1$s के लिए खाता मौजूद है, तो रीसेट लिंक रास्ते में है।</string>

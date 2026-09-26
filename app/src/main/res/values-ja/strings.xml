@@ -125,6 +125,7 @@
     <string name="auth_gate_sign_up_cta">登録する</string>
     <string name="auth_gate_new_here">初めてですか？登録する</string>
     <string name="auth_gate_have_account">アカウントをお持ちですか？ログイン</string>
+    <string name="auth_consent_prefix">サインアップすると、以下に同意したものとみなされます</string>
     <string name="auth_gate_forgot_password">パスワードをお忘れですか？</string>
     <string name="auth_gate_reset_sent_title">メールを確認してください</string>
     <string name="auth_gate_reset_sent_body">%1$s のアカウントが存在すれば、リセット用のリンクを送信しました。</string>

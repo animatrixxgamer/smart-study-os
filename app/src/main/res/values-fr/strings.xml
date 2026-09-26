@@ -125,6 +125,7 @@
     <string name="auth_gate_sign_up_cta">Créer un compte</string>
     <string name="auth_gate_new_here">Nouveau ici ? Créer un compte</string>
     <string name="auth_gate_have_account">Déjà un compte ? Se connecter</string>
+    <string name="auth_consent_prefix">En vous inscrivant, vous acceptez nos</string>
     <string name="auth_gate_forgot_password">Mot de passe oublié ?</string>
     <string name="auth_gate_reset_sent_title">Vérifiez votre boîte mail</string>
     <string name="auth_gate_reset_sent_body">Si un compte existe pour %1$s, le lien de réinitialisation est en route.</string>

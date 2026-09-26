@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.data.auth.AuthErrorKey
 import com.smartstudy.app.data.auth.AuthEvent
+import com.smartstudy.app.ui.legal.InlineLegalLinks
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SmartStudyTheme
 
@@ -232,6 +233,16 @@ fun AuthScreen(
                 fontWeight = FontWeight.Medium,
             )
         }
+
+        // Consent line (applies to Google sign-in too, not just email sign-up).
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.auth_consent_prefix),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        InlineLegalLinks()
 
         if (state.busy && eventMessage == null) {
             Spacer(Modifier.height(8.dp))

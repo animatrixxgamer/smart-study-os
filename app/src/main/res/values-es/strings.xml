@@ -125,6 +125,7 @@
     <string name="auth_gate_sign_up_cta">Crear cuenta</string>
     <string name="auth_gate_new_here">¿Nuevo por aquí? Crea una cuenta</string>
     <string name="auth_gate_have_account">¿Ya tienes cuenta? Inicia sesión</string>
+    <string name="auth_consent_prefix">Al registrarte aceptas:</string>
     <string name="auth_gate_forgot_password">¿Olvidaste tu contraseña?</string>
     <string name="auth_gate_reset_sent_title">Revisa tu bandeja</string>
     <string name="auth_gate_reset_sent_body">Si existe una cuenta para %1$s, el enlace para restablecer está en camino.</string>

@@ -41,10 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.smartstudy.app.BuildConfig
 import com.smartstudy.app.R
-
-/** Privacy policy / terms of service — hosted on the developer's GitHub Pages. */
-private const val PRIVACY_URL = "https://animatrixxgamer.github.io/retain-privacy/"
-private const val TERMS_URL = "https://animatrixxgamer.github.io/retain-privacy/terms.html"
+import com.smartstudy.app.ui.legal.PRIVACY_URL
+import com.smartstudy.app.ui.legal.TERMS_URL
 
 /**
  * About screen: identity, version, developer contact and the legal links Play reviewers
