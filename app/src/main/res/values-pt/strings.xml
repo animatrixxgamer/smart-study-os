@@ -124,6 +124,11 @@
     <string name="auth_gate_new_here">Novo por aqui? Criar conta</string>
     <string name="auth_gate_have_account">Já tem uma conta? Entrar</string>
     <string name="auth_consent_prefix">Ao se cadastrar, você concorda com:</string>
+    <string name="scan_organizing">A IA está limpando o texto…</string>
+    <string name="scan_solve">Resolver com IA</string>
+    <string name="scan_export_pdf">Exportar como PDF</string>
+    <string name="scan_solution_title">Solução</string>
+    <string name="scan_ai_organized_note">Limpo com IA — confira e corrija o que estiver errado.</string>
     <string name="auth_gate_forgot_password">Esqueceu a senha?</string>
     <string name="auth_gate_reset_sent_title">Verifique seu e-mail</string>
     <string name="auth_gate_reset_sent_body">Se existir uma conta para %1$s, o link de redefinição está a caminho.</string>

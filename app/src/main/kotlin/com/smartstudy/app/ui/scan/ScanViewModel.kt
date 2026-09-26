@@ -4,11 +4,13 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.Chunker
 import com.smartstudy.core.ai.ExtractedDocument
 import com.smartstudy.core.ai.ExtractedPage
 import com.smartstudy.core.ai.FlashcardGenerationPipeline
 import com.smartstudy.core.ai.NotesGenerationPipeline
+import com.smartstudy.core.ai.TutorRequest
 import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.StudyDay
 import com.smartstudy.core.common.TimeProvider
@@ -32,7 +34,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -56,6 +62,8 @@ class ScanViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val notesPipeline: NotesGenerationPipeline,
     private val flashcardsPipeline: FlashcardGenerationPipeline,
+    private val aiClient: AiClient,
+    private val pdfWriter: ScannedPagesPdfWriter,
     private val server: ServerPurchaseVerifier,
     private val timeProvider: TimeProvider,
     private val onboardingStore: com.smartstudy.app.data.onboarding.OnboardingStore,
@@ -74,8 +82,13 @@ class ScanViewModel @Inject constructor(
     private val _state = MutableStateFlow<ScanUiState>(ScanUiState.Input("", quotaBanner = null))
     val state: StateFlow<ScanUiState> = _state.asStateFlow()
 
+    /** One-shot PDF-ready events; the screen opens the share sheet when one arrives. */
+    private val _pdfReady = MutableSharedFlow<File>(extraBufferCapacity = 1)
+    val pdfReady: SharedFlow<File> = _pdfReady
+
     private var quotaState: ScanQuotaState? = null
     private var lastSubmittedText: String? = null
+    private var lastAction: Action = Action.GENERATE
     private var busy = false
 
     init {
@@ -107,25 +120,95 @@ class ScanViewModel @Inject constructor(
         if (current is ScanUiState.Input) _state.value = current.copy(text = text)
     }
 
-    /** Runs on-device OCR; the text lands in the same input box as pasted text. */
+    /**
+     * Runs on-device OCR, then **AI-organizes** the raw scan: restores reading order,
+     * repairs OCR-garbled words and misspellings (language-aware), and formats headings and
+     * lists so the text is readable before any generation. The edit stays in the input box —
+     * the student sees and can correct everything the AI touched.
+     */
     fun startOcr(uri: Uri) {
         if (busy) return
         _state.value = ScanUiState.OcrRunning
         viewModelScope.launch {
             try {
-                val text = ocr.recognize(appContext, uri)
-                if (text.isBlank()) {
+                val raw = ocr.recognize(appContext, uri)
+                if (raw.isBlank()) {
                     _state.value = ScanUiState.Input("", quotaBanner = quotaBannerText())
-                } else {
-                    _state.value = ScanUiState.Input(text, quotaBanner = quotaBannerText())
+                    return@launch
                 }
+                if (raw.length < MIN_ORGANIZE_CHARS) {
+                    // Too little text for a meaningful AI pass — show it as-is.
+                    _state.value = ScanUiState.Input(raw, quotaBanner = quotaBannerText())
+                    return@launch
+                }
+                _state.value = ScanUiState.Organizing
+                val organized = organizeWithAi(raw)
+                _state.value = ScanUiState.Input(organized, quotaBanner = quotaBannerText(), organizedByAi = true)
             } catch (failure: Throwable) {
                 _state.value = ScanUiState.Failed(retryable = true, ocrFailed = true)
             }
         }
     }
 
-    fun generate() {
+    /**
+     * AI cleanup pass over raw scan text: reading order, OCR-garble and misspelling repair,
+     * headings/lists. Runs through the tutor endpoint with a tightly-scoped prompt; on any
+     * failure the **raw text is returned unchanged** — organizing must never lose a scan.
+     */
+    private suspend fun organizeWithAi(raw: String): String {
+        val prompt = """You are cleaning up raw text from a photographed page of study notes.
+            |Fix OCR artifacts and obvious misspellings using the note's language, restore the
+            |reading order, and format with clear headings and bullet lists.
+            |Keep every fact EXACTLY as written: correct spelling and layout only, never add,
+            |remove or reinterpret content. Answer with the cleaned text only, no commentary.
+            |
+            |Raw scan text:
+            |$raw""".trimMargin()
+        return when (val outcome = aiClient.answerTutorQuestion(
+            TutorRequest(
+                userId = userId,
+                subjectId = subjectId,
+                context = emptyList(),
+                question = prompt,
+                languageTag = Locale.getDefault().toLanguageTag(),
+                clientRequestId = RequestIds.new("organize").value,
+            ),
+        )) {
+            is com.smartstudy.core.common.Outcome.Success ->
+                outcome.value.answer.claims.firstOrNull()?.text?.trim().takeUnless { it.isNullOrEmpty() } ?: raw
+            else -> raw
+        }
+    }
+
+    /** Notes + flashcards from the current text (the classic scan flow). */
+    fun generate() = start(Action.GENERATE)
+
+    /**
+     * AI solver: sends the photo's text as a question and returns a worked, step-by-step
+     * solution — Google-Lens-style — alongside the existing tutor. Consumes the same scan
+     * quota as generation so neither path can bypass the free-tier limit.
+     */
+    fun solve() = start(Action.SOLVE)
+
+    /** Renders the current (AI-organized) text as a shareable PDF. Local + free. */
+    fun exportPdf() {
+        val input = _state.value as? ScanUiState.Input ?: return
+        val text = input.text.trim()
+        if (text.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            when (val outcome = pdfWriter.write(defaultTitle(text), text)) {
+                is com.smartstudy.core.common.Outcome.Success -> _pdfReady.tryEmit(outcome.value)
+                else -> Unit // share stays silent on failure; the text itself is never lost
+            }
+        }
+    }
+
+    /** Bridge for the screen: opens the share sheet on a finished PDF. */
+    fun sharePdf(file: File) {
+        pdfWriter.share(file, appContext.getString(com.smartstudy.app.R.string.scan_export_pdf))
+    }
+
+    private fun start(action: Action) {
         val input = (_state.value as? ScanUiState.Input)?.text?.trim().orEmpty()
         if (busy) return
         if (input.length < MIN_TEXT_CHARS) {
@@ -133,6 +216,7 @@ class ScanViewModel @Inject constructor(
             return
         }
         lastSubmittedText = input
+        lastAction = action
         busy = true
         _state.value = ScanUiState.Generating
 
@@ -223,6 +307,40 @@ class ScanViewModel @Inject constructor(
 
         // 4 — grounded generation (validation happens inside the pipelines)
         val languageTag = Locale.getDefault().toLanguageTag()
+
+        if (lastAction == Action.SOLVE) {
+            // Solver mode: one AI call for a worked solution; quota was already consumed in
+            // steps 1–2, so the solver can never be a free-tier bypass.
+            val outcome = aiClient.answerTutorQuestion(
+                TutorRequest(
+                    userId = userId,
+                    subjectId = subjectId,
+                    context = emptyList(),
+                    question = "$SOLVER_PROMPT\n\n$text",
+                    languageTag = languageTag,
+                    clientRequestId = RequestIds.new("solve").value,
+                ),
+            )
+            val solution = (outcome as? com.smartstudy.core.common.Outcome.Success)
+                ?.value?.answer?.claims?.firstOrNull()?.text?.trim()
+            if (solution.isNullOrEmpty()) {
+                finishFailure(rolledBack = !consumedRemotely)
+                _state.value = ScanUiState.Failed(retryable = true, ocrFailed = false)
+                return
+            }
+            busy = false
+            renderBanner()
+            onboardingStore.markFirstScanComplete()
+            _state.value = ScanUiState.Result(
+                note = null,
+                cards = emptyList(),
+                coveragePercent = 0,
+                needsReview = false,
+                solutionText = solution,
+            )
+            return
+        }
+
         val noteOutcome = notesPipeline.generate(
             NotesGenerationPipeline.Request(
                 userId = userId,
@@ -271,6 +389,7 @@ class ScanViewModel @Inject constructor(
             coveragePercent = ((note?.content?.coverage ?: 0.0) * 100).toInt(),
             needsReview = note?.content?.requiresHumanReview == true ||
                 cards.any { card -> card.front.requiresHumanReview || card.back.requiresHumanReview },
+            solutionText = null,
         )
     }
 
@@ -306,14 +425,34 @@ class ScanViewModel @Inject constructor(
     private companion object {
         const val MIN_TEXT_CHARS = 80
         const val REQUESTED_CARDS = 8
+
+        /** Below this a cleanup prompt has nothing to work with — show raw OCR text as-is. */
+        const val MIN_ORGANIZE_CHARS = 200
+
+        const val SOLVER_PROMPT = """You are a step-by-step study solver. The student scanned a
+            |page containing a question or problem. Solve it: state the final answer clearly,
+            |then show the working step by step with brief explanations for each step. If the
+            |page contains several questions, solve each one. If the problem is incomplete or
+            |unreadable, say exactly what is missing instead of guessing.""".trimMargin()
     }
 }
 
-/** One screen, every state deliberate: input, OCR, generating, result, quota, failure. */
+/** Which AI action the current/last pipeline run performs (drives retry). */
+private enum class Action { GENERATE, SOLVE }
+
+/** One screen, every state deliberate: input, OCR, AI-organizing, generating, result, quota, failure. */
 sealed interface ScanUiState {
-    data class Input(val text: String, val quotaBanner: String?) : ScanUiState
+    data class Input(
+        val text: String,
+        val quotaBanner: String?,
+        /** True when the text just came back from the AI cleanup pass — the screen says so. */
+        val organizedByAi: Boolean = false,
+    ) : ScanUiState
 
     data object OcrRunning : ScanUiState
+
+    /** AI is cleaning up the OCR output (reading order, spelling, formatting). */
+    data object Organizing : ScanUiState
 
     data object Generating : ScanUiState
 
@@ -322,6 +461,8 @@ sealed interface ScanUiState {
         val cards: List<Flashcard>,
         val coveragePercent: Int,
         val needsReview: Boolean,
+        /** Set in solver mode: the worked, step-by-step answer. */
+        val solutionText: String? = null,
     ) : ScanUiState
 
     data class QuotaBlocked(val resetsAtEpochMillis: Long) : ScanUiState

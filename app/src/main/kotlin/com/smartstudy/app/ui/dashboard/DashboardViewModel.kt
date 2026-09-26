@@ -235,10 +235,20 @@ class DashboardViewModel @Inject constructor(
      * the first auth state lands. Kept here (not a separate gate ViewModel) so the dashboard
      * already holds the cold-start state when it becomes the start destination.
      */
-    val signedIn: StateFlow<Boolean?> = firebaseAuthMirror()
+    val signedIn: StateFlow<Boolean?> = signedInMirror()
 
-    private fun firebaseAuthMirror(): StateFlow<Boolean?> {
-        val flow = try {
+    /**
+     * Auth-gate signal, deliberately **profile-driven** (DataStore survives rotation AND
+     * process death), with the Firebase session as the secondary signal.
+     *
+     * The naive approach — mirroring `FirebaseAuth.currentUser` alone — logs the student out
+     * on every configuration change: while the activity recreates, Firebase's in-memory
+     * session momentarily reports null and the gate fired. Here a persisted profile keeps the
+     * student signed in through restore windows; only an explicit sign-out or account
+     * deletion (both clear [AccountStore]) actually returns them to the Auth screen.
+     */
+    private fun signedInMirror(): StateFlow<Boolean?> {
+        val firebaseMirror = try {
             val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
             kotlinx.coroutines.flow.callbackFlow {
                 val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -252,8 +262,9 @@ class DashboardViewModel @Inject constructor(
             // the app on Auth in CI builds (sign-in surfaces as unavailable, as before).
             kotlinx.coroutines.flow.flowOf(true)
         }
-        return flow
-            .map<Boolean, Boolean?> { it }
+        return kotlinx.coroutines.flow.combine(accountStore.profile, firebaseMirror) { profile, firebaseIn ->
+            profile != null || firebaseIn
+        }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,

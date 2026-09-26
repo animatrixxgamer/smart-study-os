@@ -141,6 +141,12 @@
     <string name="scan_text_hint">…or paste your notes here</string>
     <string name="scan_text_label">Notes text</string>
     <string name="scan_generate">Generate summary &amp; flashcards</string>
+
+    <string name="scan_organizing">Cleaning up the text with AI…</string>
+    <string name="scan_solve">Solve with AI</string>
+    <string name="scan_export_pdf">Export as PDF</string>
+    <string name="scan_solution_title">Solution</string>
+    <string name="scan_ai_organized_note">Cleaned up with AI — check it, then edit anything it got wrong.</string>
     <string name="scan_ocr_running">Reading your photo…</string>
     <string name="scan_generating">Creating your summary and flashcards…</string>
     <string name="scan_needs_review">Some parts need a quick check against your source</string>

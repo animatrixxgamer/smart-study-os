@@ -22,14 +22,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,12 +78,19 @@ fun ScanRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // A finished PDF opens the system share sheet (FileProvider-backed, read-only grant).
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.pdfReady.collect { file -> viewModel.sharePdf(file) }
+    }
+
     ScanScreen(
         state = state,
         onBack = onBack,
         onTextChange = viewModel::updateText,
         onPickImage = { uri -> viewModel.startOcr(uri) },
         onGenerate = viewModel::generate,
+        onSolve = viewModel::solve,
+        onExportPdf = viewModel::exportPdf,
         onRetry = viewModel::retry,
         onDismissResult = viewModel::dismissResult,
     )
@@ -93,6 +103,8 @@ fun ScanScreen(
     onTextChange: (String) -> Unit,
     onPickImage: (Uri) -> Unit,
     onGenerate: () -> Unit,
+    onSolve: () -> Unit,
+    onExportPdf: () -> Unit,
     onRetry: () -> Unit,
     onDismissResult: () -> Unit,
 ) {
@@ -121,17 +133,22 @@ fun ScanScreen(
             is ScanUiState.Input -> InputStep(
                 text = state.text,
                 quotaBanner = state.quotaBanner,
+                organizedByAi = state.organizedByAi,
                 onTextChange = onTextChange,
                 onPickImage = onPickImage,
                 onGenerate = onGenerate,
+                onSolve = onSolve,
+                onExportPdf = onExportPdf,
             )
 
             ScanUiState.OcrRunning -> StepIndicator(stringResource(R.string.scan_ocr_running))
+            ScanUiState.Organizing -> StepIndicator(stringResource(R.string.scan_organizing))
             ScanUiState.Generating -> StepIndicator(stringResource(R.string.scan_generating))
 
             is ScanUiState.Result -> ResultStep(
                 state = state,
                 onDone = onDismissResult,
+                onExportPdf = onExportPdf,
             )
 
             is ScanUiState.QuotaBlocked -> QuotaBlockedStep(onBack = onBack)
@@ -149,9 +166,12 @@ fun ScanScreen(
 private fun InputStep(
     text: String,
     quotaBanner: String?,
+    organizedByAi: Boolean,
     onTextChange: (String) -> Unit,
     onPickImage: (Uri) -> Unit,
     onGenerate: () -> Unit,
+    onSolve: () -> Unit,
+    onExportPdf: () -> Unit,
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPickImage(uri)
@@ -195,6 +215,14 @@ private fun InputStep(
             shape = RoundedCornerShape(16.dp),
         )
 
+        if (organizedByAi && text.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.scan_ai_organized_note),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         GradientButton(
             text = stringResource(R.string.scan_generate),
             icon = Icons.Outlined.DocumentScanner,
@@ -202,6 +230,42 @@ private fun InputStep(
             enabled = text.trim().length >= MIN_VISIBLE_CHARS,
             modifier = Modifier.enterAnimation(4),
         )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onSolve,
+                enabled = text.trim().length >= MIN_VISIBLE_CHARS,
+                modifier = Modifier
+                    .weight(1f)
+                    .enterAnimation(5),
+            ) {
+                Icon(
+                    Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.scan_solve))
+            }
+            OutlinedButton(
+                onClick = onExportPdf,
+                enabled = text.isNotBlank(),
+                modifier = Modifier
+                    .weight(1f)
+                    .enterAnimation(5),
+            ) {
+                Icon(
+                    Icons.Outlined.PictureAsPdf,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.scan_export_pdf))
+            }
+        }
     }
 }
 
@@ -250,7 +314,7 @@ private fun StepIndicator(label: String) {
 }
 
 @Composable
-private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit) {
+private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit, onExportPdf: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -280,6 +344,25 @@ private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit) {
             modifier = Modifier.enterAnimation(1),
         )
 
+        state.solutionText?.let { solution ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .enterAnimation(1),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.scan_solution_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(text = solution, style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+
         if (state.needsReview) {
             Text(
                 text = stringResource(R.string.scan_needs_review),
@@ -300,6 +383,21 @@ private fun ResultStep(state: ScanUiState.Result, onDone: () -> Unit) {
                     .semantics { heading() },
             )
             state.cards.forEachIndexed { index, card -> FlashcardPreview(card, index) }
+        }
+
+        OutlinedButton(
+            onClick = onExportPdf,
+            modifier = Modifier
+                .fillMaxWidth()
+                .enterAnimation(3),
+        ) {
+            Icon(
+                Icons.Outlined.PictureAsPdf,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.scan_export_pdf))
         }
 
         GradientButton(

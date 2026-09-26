@@ -11,6 +11,9 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+# Exception: the shared debug keystore IS committed (it is not a secret) so every
+# build — local and CI — gets the same SHA-1 for Firebase/Google sign-in setup.
+!keystore/debug.keystore
 
 # Secrets: never commit. See docs/ENVIRONMENT.md
 secrets.properties

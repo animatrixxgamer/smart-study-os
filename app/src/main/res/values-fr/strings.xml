@@ -124,6 +124,11 @@
     <string name="auth_gate_new_here">Nouveau ici ? Créer un compte</string>
     <string name="auth_gate_have_account">Déjà un compte ? Se connecter</string>
     <string name="auth_consent_prefix">En vous inscrivant, vous acceptez nos</string>
+    <string name="scan_organizing">Nettoyage du texte par l'IA…</string>
+    <string name="scan_solve">Résoudre avec l'IA</string>
+    <string name="scan_export_pdf">Exporter en PDF</string>
+    <string name="scan_solution_title">Solution</string>
+    <string name="scan_ai_organized_note">Nettoyé par l'IA — vérifiez et corrigez ce qui est faux.</string>
     <string name="auth_gate_forgot_password">Mot de passe oublié ?</string>
     <string name="auth_gate_reset_sent_title">Vérifiez votre boîte mail</string>
     <string name="auth_gate_reset_sent_body">Si un compte existe pour %1$s, le lien de réinitialisation est en route.</string>
