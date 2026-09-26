@@ -189,6 +189,28 @@ fun AppRoot() {
     val flagsReady = onboardedSeen != null && signedIn != null
     val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
 
+    // Android 13+ gates notifications behind POST_NOTIFICATIONS at runtime. Ask exactly once,
+    // and only once the user is actually in the app (signed in) — that's when "study
+    // reminders" means something. Declining is fine; nothing else in the app depends on it.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var askedNotifications by remember { mutableStateOf(false) }
+    val notificationLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { /* result ignored — notifications are optional */ }
+    LaunchedEffect(signedIn) {
+        if (signedIn == true && !askedNotifications) {
+            askedNotifications = true
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.POST_NOTIFICATIONS,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
     // Auth guard: a signed-out user can never sit on a main-app route. Fires whenever the
     // Firebase session disappears (sign-out, revoked token, cleared data).
     LaunchedEffect(flagsReady, signedIn) {
