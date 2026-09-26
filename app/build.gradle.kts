@@ -1,3 +1,5 @@
+import java.security.KeyStore
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -179,11 +181,11 @@ tasks.register("printDebugSha1") {
     doLast {
         val keystoreFile = rootProject.file("keystore/debug.keystore")
         require(keystoreFile.exists()) { "Missing keystore/debug.keystore — see scripts/make-debug-keystore.py" }
-        val keyStore = java.security.KeyStore.getInstance("PKCS12")
+        val keyStore = KeyStore.getInstance("PKCS12")
         keystoreFile.inputStream().use { keyStore.load(it, "android".toCharArray()) }
         val cert = keyStore.getCertificate("androiddebugkey")
         requireNotNull(cert) { "Alias 'androiddebugkey' not found in keystore/debug.keystore" }
-        val sha1 = java.security.MessageDigest.getInstance("SHA-1")
+        val sha1 = MessageDigest.getInstance("SHA-1")
             .digest(cert.encoded)
             .joinToString(":") { "%02X".format(it) }
         println("DEBUG_SHA1=$sha1")
