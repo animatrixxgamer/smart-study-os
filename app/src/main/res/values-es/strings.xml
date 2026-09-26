@@ -142,6 +142,8 @@
     <string name="account_clear_chat">Borrar el historial del chat</string>
     <string name="account_clear_chat_body">Elimina la conversación del tutor en este dispositivo. No se puede deshacer.</string>
     <string name="account_sign_out_body">Cierra sesión y borra el historial local del chat.</string>
+    <string name="account_delete_title">Eliminar cuenta</string>
+    <string name="account_delete_body">Elimina tu cuenta y todos los datos sincronizados con nuestros servidores, además de todo lo guardado en este dispositivo. No se puede deshacer.</string>
     <string name="account_simulate_premium">Simular Premium (depuración)</string>
     <string name="account_simulate_premium_body">Prueba las pantallas premium sin compra en la tienda. Solo compilaciones de depuración.</string>
 

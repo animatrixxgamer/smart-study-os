@@ -84,3 +84,7 @@ reset. Total: ~10 minutes. Every step names the pass condition — stop and file
 - Both orientations of every screen above (no cut-off CTA on landscape).
 - All strings visible in at least one non-English locale (device language = e.g. German):
   splash tagline, carousel, auth errors, voice notes.
+- **Account deletion** (Account sheet → Delete account): confirm dialog → local data gone
+  (chat, vault, exam countdown, onboarding resets), Firebase signed out, Auth gate shown;
+  server purge verified via a follow-up `DELETE /v1/me` answering `already_deleted`.
+- Auth screen consent line renders in every locale without truncating the legal links row.

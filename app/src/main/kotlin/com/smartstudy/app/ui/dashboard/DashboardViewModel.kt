@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     dashboardRepository: DashboardRepository,
-    vaultRepository: MistakeVaultRepository,
+    private val vaultRepository: MistakeVaultRepository,
     progressStore: ProgressStore,
     private val onboardingStore: OnboardingStore,
     private val examStore: ExamCountdownStore,
@@ -45,6 +45,8 @@ class DashboardViewModel @Inject constructor(
     private val entitlementRepository: EntitlementRepository,
     private val tutorChatStore: com.smartstudy.app.data.tutor.TutorChatStore,
     private val premiumSimulator: com.smartstudy.app.data.repo.PremiumSimulator,
+    private val authTokenStore: com.smartstudy.app.di.AuthTokenStore,
+    private val api: com.smartstudy.core.network.SmartStudyApi,
 ) : ViewModel() {
 
     val snapshot: StateFlow<DashboardSnapshot> = dashboardRepository.observeDashboard()
@@ -122,6 +124,51 @@ class DashboardViewModel @Inject constructor(
     /** Wipes the local chat thread (device-local data, irrecoverable by design). */
     fun clearChatHistory() {
         viewModelScope.launch { tutorChatStore.clearHistory() }
+    }
+
+    /**
+     * Deletes the account end-to-end (Play data-safety requirement for apps with sign-in):
+     *
+     *  1. Server side — `DELETE v1/me` removes the progress snapshot, scan-quota ledger and
+     *     bonus-credit rows for this user. (Session tokens are not individually revoked —
+     *     the HMAC scheme has no per-user state — but they expire within an hour.)
+     *  2. Local side — every device-local store is wiped **regardless of whether the server
+     *     call succeeded** (local-first: this device must forget the student even when
+     *     offline; the server purge is retried by the user re-requesting deletion if it ever
+     *     failed). Firebase's session is signed out last so the AppRoot listener navigates to
+     *     the Auth gate once everything is already gone.
+     *
+     * [onDeleted] fires exactly once after the local wipe completes, for UI feedback.
+     */
+    fun deleteAccount(onDeleted: () -> Unit = {}) {
+        viewModelScope.launch {
+            val profile = accountStore.profile.firstOrNull()
+            val serverOutcome = runCatching {
+                api.deleteAccount(
+                    com.smartstudy.core.api.DeleteAccountRequest(confirmPhrase = "DELETE"),
+                )
+            }.isSuccess
+
+            tutorChatStore.clearHistory()
+            runCatching { vaultRepository.clearAll() }
+            runCatching { examStore.clear() }
+            runCatching { onboardingStore.reset() }
+            runCatching { premiumSimulator.setEnabled(false) }
+            runCatching { entitlementRepository.wipeLocalEntitlements() }
+            authTokenStore.clear()
+            accountStore.clear()
+
+            try {
+                com.google.firebase.auth.FirebaseAuth.getInstance().signOut()
+            } catch (_: Throwable) {
+                // No Firebase config in this build: local state is already gone.
+            }
+            android.util.Log.i(
+                "AccountDeletion",
+                "account deleted locally (uid=${profile?.uid ?: "?"}, server=$serverOutcome)",
+            )
+            onDeleted()
+        }
     }
 
     /** Debug builds only: flips the simulated premium snapshot. */

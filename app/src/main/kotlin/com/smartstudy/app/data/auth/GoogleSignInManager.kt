@@ -34,6 +34,13 @@ import java.util.concurrent.Executors
 class GoogleSignInManager(
     private val activity: ComponentActivity,
     private val accountStore: AccountStore,
+    /**
+     * True only when the Firebase config has the Google provider enabled. When false we set
+     * `setAutoSelectEnabled(false)` so Credential Manager always shows the account picker —
+     * with no Google provider in Firebase, an auto-selected account would otherwise fail at
+     * the Firebase exchange *after* the student already picked an account (double friction).
+     */
+    private val withGoogleSignIn: Boolean = true,
 ) {
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -58,7 +65,11 @@ class GoogleSignInManager(
         }
 
         val request = GetCredentialRequest.Builder()
-            .addCredentialOption(GetSignInWithGoogleOption.Builder(clientId).build())
+            .addCredentialOption(
+                GetSignInWithGoogleOption.Builder(clientId)
+                    .setAutoSelectEnabled(withGoogleSignIn)
+                    .build(),
+            )
             .build()
 
         credentialManager.getCredentialAsync(

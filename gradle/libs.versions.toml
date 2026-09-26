@@ -4,12 +4,12 @@
 
 [versions]
 # --- Build tooling ---
-agp = "8.7.3"                     # Verify: https://developer.android.com/build/releases/gradle-plugin
+agp = "8.9.2"                    # 8.9.x is the first AGP line supporting compileSdk 36 (Play requirement)                     # Verify: https://developer.android.com/build/releases/gradle-plugin
 kotlin = "2.1.0"                  # Verify: must match ksp version prefix
 ksp = "2.1.0-1.0.29"              # Verify: https://github.com/google/ksp/releases
 hilt = "2.56.2"                    # Verify. 2.52 cannot read Kotlin 2.1 metadata (hiltJavaCompile fails with "unsupported metadata version")
-compileSdk = "35"
-targetSdk = "35"
+compileSdk = "36"                 # Play: new apps/updates must target API 36 from Aug 31, 2026
+targetSdk = "36"
 minSdk = "26"                     # Assumption DEFAULT_MIN_ANDROID_API
 javaTarget = "17"
 

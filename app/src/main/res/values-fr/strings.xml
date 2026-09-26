@@ -142,6 +142,8 @@
     <string name="account_clear_chat">Effacer l’historique du chat</string>
     <string name="account_clear_chat_body">Supprime la conversation du tuteur sur cet appareil. Irréversible.</string>
     <string name="account_sign_out_body">Vous déconnecte et efface l’historique local du chat.</string>
+    <string name="account_delete_title">Supprimer le compte</string>
+    <string name="account_delete_body">Supprime votre compte et toutes les données synchronisées sur nos serveurs, ainsi que tout ce qui est stocké sur cet appareil. Action irréversible.</string>
     <string name="account_simulate_premium">Simuler Premium (débogage)</string>
     <string name="account_simulate_premium_body">Tester les écrans premium sans achat sur la boutique. Builds de débogage uniquement.</string>
 

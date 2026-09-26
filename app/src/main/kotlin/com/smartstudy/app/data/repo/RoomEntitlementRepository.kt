@@ -145,6 +145,15 @@ class RoomEntitlementRepository @Inject constructor(
         )
     }
 
+    override suspend fun wipeLocalEntitlements(): Outcome<Unit> = try {
+        accountDao.wipeAccountTables()
+        Outcome.Success(Unit)
+    } catch (failure: Throwable) {
+        Outcome.Failure(
+            com.smartstudy.core.common.AppError.Storage("Entitlement wipe failed: ${failure.message}", failure),
+        )
+    }
+
     private suspend fun resolveNow(): ResolvedEntitlement =
         EntitlementResolver.resolve(localCache(), timeProvider.now())
 

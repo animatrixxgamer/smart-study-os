@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -31,6 +32,7 @@ data class AccountSheetActions(
     val onSignOut: () -> Unit = {},
     val onClearChatHistory: () -> Unit = {},
     val onSimulatePremiumChanged: (Boolean) -> Unit = {},
+    val onDeleteAccount: () -> Unit = {},
 )
 
 /**
@@ -92,6 +94,20 @@ fun AccountSheet(
                 onClick = {
                     onDismiss()
                     actions.onSignOut()
+                },
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+            // Play policy: an app with account creation must offer in-app account deletion.
+            SheetAction(
+                icon = Icons.Outlined.DeleteForever,
+                title = stringResource(R.string.account_delete_title),
+                subtitle = stringResource(R.string.account_delete_body),
+                destructive = true,
+                onClick = {
+                    onDismiss()
+                    actions.onDeleteAccount()
                 },
             )
 

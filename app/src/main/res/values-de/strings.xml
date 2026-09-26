@@ -142,6 +142,8 @@
     <string name="account_clear_chat">Chatverlauf löschen</string>
     <string name="account_clear_chat_body">Löscht die Tutor-Unterhaltung auf diesem Gerät. Nicht widerrufbar.</string>
     <string name="account_sign_out_body">Meldet dich ab und löscht den lokalen Chatverlauf.</string>
+    <string name="account_delete_title">Konto löschen</string>
+    <string name="account_delete_body">Löscht dein Konto und alle auf unseren Servern synchronisierten Daten sowie alles auf diesem Gerät Gespeicherte. Das kann nicht rückgängig gemacht werden.</string>
     <string name="account_simulate_premium">Premium simulieren (Debug)</string>
     <string name="account_simulate_premium_body">Premium-Ansichten ohne Store-Kauf testen. Nur Debug-Builds.</string>
 

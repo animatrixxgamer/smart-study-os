@@ -367,13 +367,28 @@ fun DashboardRoute(
             onSignOut = viewModel::signOut,
             onClearChatHistory = viewModel::clearChatHistory,
             onSimulatePremiumChanged = viewModel::setSimulatePremium,
+            onDeleteAccount = viewModel::deleteAccount,
         ),
     )
     // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
     // getCredentialAsync needs an Activity, while everything data-ish lives in ViewModels.
     val activity = androidx.compose.ui.platform.LocalContext.current as? MainActivity
     val signInManager = remember(activity) {
-        activity?.let { com.smartstudy.app.data.auth.GoogleSignInManager(it, it.accountStore) }
+        activity?.let {
+            // Guard like SmartStudyApplication does: CI clones have no google-services.json,
+            // and FirebaseAuth.getInstance() throws IllegalStateException without FirebaseApp.
+            val googleProviderOn = com.google.firebase.FirebaseApp.getApps(it).isNotEmpty() &&
+                runCatching {
+                    com.google.firebase.auth.FirebaseAuth.getInstance()
+                        .providers.orEmpty()
+                        .any { p -> p.providerId == com.google.firebase.auth.GoogleAuthProvider.PROVIDER_ID }
+                }.getOrDefault(false)
+            com.smartstudy.app.data.auth.GoogleSignInManager(
+                activity = it,
+                accountStore = it.accountStore,
+                withGoogleSignIn = googleProviderOn,
+            )
+        }
     }
     // The ad slot is injected rather than rendered inside `DashboardScreen` so that screen stays
     // pure and previewable, and the placement decision is made once, in one place. Until consent

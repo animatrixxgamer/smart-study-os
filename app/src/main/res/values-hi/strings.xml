@@ -142,6 +142,8 @@
     <string name="account_clear_chat">चैट हिस्ट्री मिटाएं</string>
     <string name="account_clear_chat_body">इस डिवाइस की ट्यूटर बातचीत हमेशा के लिए हट जाएगी।</string>
     <string name="account_sign_out_body">साइन आउट करता है और लोकल चैट हिस्ट्री मिटाता है।</string>
+    <string name="account_delete_title">खाता हटाएं</string>
+    <string name="account_delete_body">आपका खाता और हमारे सर्वर पर सिंक किया गया सारा डेटा, और इस डिवाइस पर सहेला सारा डेटा हट जाएगा। इसे वापस नहीं किया जा सकता।</string>
     <string name="account_simulate_premium">प्रीमियम सिमुलेट करें (डिबग)</string>
     <string name="account_simulate_premium_body">स्टोर ख़रीदारी के बिना प्रीमियम स्क्रीन टेस्ट करें। केवल डिबग बिल्डों में।</string>
 

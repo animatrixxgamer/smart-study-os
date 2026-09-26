@@ -48,4 +48,12 @@ class OnboardingStore @Inject constructor(
             prefs[seenOnboarding] = true
         }
     }
+
+    /** Clears every flag; used by account deletion so a new account starts as brand-new. */
+    suspend fun reset() {
+        context.onboardingDataStore.edit { prefs ->
+            prefs.remove(firstScanDone)
+            prefs.remove(seenOnboarding)
+        }
+    }
 }

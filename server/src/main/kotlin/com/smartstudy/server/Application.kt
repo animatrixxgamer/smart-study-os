@@ -145,7 +145,12 @@ fun Application.module(
             fallbackZone = ZoneId.of("UTC"),
         )
 
-        authRoutes(authService, progressStore)
+        authRoutes(
+            authService = authService,
+            progressStore = progressStore,
+            clock = clock,
+            usageStore = store,
+        )
     }
 }
 

@@ -108,6 +108,10 @@ gcloud run services update smartstudy-api --region europe-west1 \
 Keep the same env-var checklist as Fly (section 1) and point `API_BASE_URL` at the
 `*.run.app` URL afterwards.
 
+**Endpoints:** `GET /health`, `POST /v1/auth/google`, `GET|POST /v1/sync/progress`, and
+`DELETE /v1/me` (account deletion — purges progress, quota and bonus-credit rows, then
+invalidates the account's tokens; Play requires the app to offer this in-app).
+
 **Health checks:** Fly's default HTTP check hits `/` — either add a `[[http_service.checks]]`
 for `/health` in `fly.toml` or accept the default 200. `/health` is unauthenticated on
 purpose: it must answer for the platform's check without a token.

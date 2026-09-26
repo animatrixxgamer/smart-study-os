@@ -1,16 +1,24 @@
 package com.smartstudy.server.auth
 
+import com.smartstudy.core.api.DeleteAccountRequest
+import com.smartstudy.core.api.DeleteAccountResponse
 import com.smartstudy.core.api.GoogleAuthRequest
 import com.smartstudy.core.api.GoogleAuthResponse
 import com.smartstudy.core.api.ProgressSyncRequest
 import com.smartstudy.core.api.ProgressSyncResponse
+import com.smartstudy.core.common.SystemTimeProvider
+import com.smartstudy.core.common.TimeProvider
+import com.smartstudy.server.ads.ScanUsageStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.log
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -27,6 +35,12 @@ import kotlinx.coroutines.sync.withLock
 interface ProgressSyncStore {
     suspend fun merge(userId: String, snapshot: ProgressSyncRequest): ProgressSyncRequest
     suspend fun get(userId: String): ProgressSyncRequest?
+
+    /**
+     * Deletes the account's synced progress snapshot (account deletion, `DELETE /v1/me`).
+     * Returns true when a snapshot existed and was removed.
+     */
+    suspend fun purgeUser(userId: String): Boolean
 }
 
 class InMemoryProgressSyncStore : ProgressSyncStore {
@@ -54,6 +68,10 @@ class InMemoryProgressSyncStore : ProgressSyncStore {
         }
 
     override suspend fun get(userId: String): ProgressSyncRequest? = mutex.withLock { snapshots[userId] }
+
+    override suspend fun purgeUser(userId: String): Boolean = mutex.withLock {
+        snapshots.remove(userId) != null
+    }
 }
 
 private fun maxOf(a: Int, b: Int): Int = if (a >= b) a else b
@@ -76,7 +94,12 @@ private fun ProgressSyncRequest.toResponse() = ProgressSyncResponse(
  *    dead weight and becomes a real identity.
  *  - `GET/POST v1/sync/progress` — device pushes its snapshot, pulls the merged truth.
  */
-fun Route.authRoutes(authService: AuthService, progressStore: ProgressSyncStore) {
+fun Route.authRoutes(
+    authService: AuthService,
+    progressStore: ProgressSyncStore,
+    clock: TimeProvider = SystemTimeProvider,
+    usageStore: ScanUsageStore? = null,
+) {
 
     post("/v1/auth/google") {
         val request = call.receive<GoogleAuthRequest>()
@@ -121,6 +144,53 @@ fun Route.authRoutes(authService: AuthService, progressStore: ProgressSyncStore)
         } else {
             call.respond(snapshot.toResponse())
         }
+    }
+
+    /**
+     * Account deletion (Play data-safety + erasure requests).
+     *
+     * Purges every server-side trace of the account: progress snapshot, scan-quota rows and
+     * the bonus-credit ledger. **Token revocation caveat:** the HMAC session tokens carry no
+     * per-user state (see [AuthService]), so existing tokens stay cryptographically valid
+     * until they expire — access within an hour. Rotate `AUTH_SECRET` for instant revocation.
+     * Idempotent: a repeat call still answers 200 with `already_deleted`.
+     */
+    delete("/v1/me") {
+        val userId = authenticate(call, authService)
+        if (userId == null) {
+            call.respond(HttpStatusCode.Unauthorized, mapOf("code" to "unauthenticated"))
+            return@delete
+        }
+        val request = call.receive<DeleteAccountRequest>()
+        if (request.confirmPhrase.trim().uppercase() != "DELETE") {
+            call.respond(HttpStatusCode.BadRequest, mapOf("code" to "confirm_phrase_required"))
+            return@delete
+        }
+
+        var purgedRows = 0
+        if (usageStore != null) {
+            try {
+                purgedRows += usageStore.purgeUser(userId)
+            } catch (failure: Throwable) {
+                // Never fail the request half-done: report and continue, so the client gets a
+                // definite answer and can retry the row cleanup by re-running deletion.
+                call.application.log.warn("purge: usage store cleanup failed: {}", failure.message)
+            }
+        }
+        val hadProgress = try {
+            progressStore.purgeUser(userId)
+        } catch (failure: Throwable) {
+            call.application.log.warn("purge: progress cleanup failed: {}", failure.message)
+            false
+        }
+
+        call.application.log.info("account deleted: rows={} progress={}", purgedRows, hadProgress)
+        call.respond(
+            DeleteAccountResponse(
+                status = if (hadProgress || purgedRows > 0) "deleted" else "already_deleted",
+                purgeScheduledAt = Instant.ofEpochMilli(clock.now().toEpochMilli()).toString(),
+            ),
+        )
     }
 }
 

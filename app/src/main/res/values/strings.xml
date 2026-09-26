@@ -247,6 +247,8 @@
     <string name="account_clear_chat">Clear chat history</string>
     <string name="account_clear_chat_body">Deletes this device\'s tutor conversation. It cannot be undone.</string>
     <string name="account_sign_out_body">Signs you out and clears local chat history.</string>
+    <string name="account_delete_title">Delete account</string>
+    <string name="account_delete_body">Deletes your account and all data synced to our servers, plus everything stored on this device. This cannot be undone.</string>
     <string name="account_simulate_premium">Simulate Premium (debug)</string>
     <string name="account_simulate_premium_body">Test premium screens without a store purchase. Debug builds only.</string>
 

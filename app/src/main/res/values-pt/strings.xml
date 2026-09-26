@@ -142,6 +142,8 @@
     <string name="account_clear_chat">Limpar histórico do chat</string>
     <string name="account_clear_chat_body">Apaga a conversa do tutor neste dispositivo. Não pode ser desfeito.</string>
     <string name="account_sign_out_body">Encerra a sessão e apaga o histórico local do chat.</string>
+    <string name="account_delete_title">Excluir conta</string>
+    <string name="account_delete_body">Exclui sua conta e todos os dados sincronizados com nossos servidores, além de tudo que está neste dispositivo. Não pode ser desfeito.</string>
     <string name="account_simulate_premium">Simular Premium (depuração)</string>
     <string name="account_simulate_premium_body">Teste as telas premium sem compra na loja. Apenas builds de depuração.</string>
 

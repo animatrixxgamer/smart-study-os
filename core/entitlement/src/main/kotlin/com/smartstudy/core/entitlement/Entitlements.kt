@@ -300,6 +300,14 @@ interface EntitlementRepository {
     suspend fun markTokenPending(token: String, pending: Boolean): Outcome<Unit>
 
     suspend fun localCache(): LocalEntitlementCache
+
+    /**
+     * Deletes every locally cached entitlement: the snapshot, its revision stamp and any
+     * purchase-token bookkeeping. Used by account deletion so a wiped device starts on the
+     * free tier instead of resurrecting cached premium state; the server remains the
+     * authority and a fresh `refresh()` repopulates the cache for a surviving account.
+     */
+    suspend fun wipeLocalEntitlements(): Outcome<Unit>
 }
 
 /**

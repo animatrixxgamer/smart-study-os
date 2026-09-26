@@ -93,6 +93,13 @@ interface ScanUsageStore {
     suspend fun insertCredit(credit: BonusCredit): Boolean
     suspend fun ownerOf(transactionId: String): String?
     suspend fun accountExists(userId: String): Boolean
+
+    /**
+     * Deletes every row belonging to the account: quota consumption, bonus balances, ad
+     * history and credit ledger entries (account deletion, `DELETE /v1/me`). Returns how
+     * many rows were removed, purely for logging/telemetry.
+     */
+    suspend fun purgeUser(userId: String): Int
 }
 
 data class BonusCredit(
@@ -280,6 +287,17 @@ class InMemoryScanUsageStore : ScanUsageStore {
 
     fun registerAccount(userId: String) {
         accounts.add(userId)
+    }
+
+    override suspend fun purgeUser(userId: String): Int = mutex.withLock {
+        fun rows() = consumed.size + bonuses.size + adsShown.size + credits.size
+        val before = rows()
+        consumed.keys.removeAll { it.first == userId }
+        bonuses.keys.removeAll { it.first == userId }
+        adsShown.keys.removeAll { it.first == userId }
+        credits.values.removeAll { it.userId == userId }
+        accounts.remove(userId)
+        before - rows()
     }
 
     override suspend fun consumed(userId: String, studyDayKey: String): Int =

@@ -142,6 +142,8 @@
     <string name="account_clear_chat">チャット履歴を削除</string>
     <string name="account_clear_chat_body">このデバイスのチューターとの履歴を削除します。元には戻せません。</string>
     <string name="account_sign_out_body">ログアウトし、ローカルのチャット履歴を削除します。</string>
+    <string name="account_delete_title">アカウントを削除</string>
+    <string name="account_delete_body">アカウントとサーバーに同期されたすべてのデータ、およびこの端末に保存されたすべてのデータを削除します。この操作は元に戻せません。</string>
     <string name="account_simulate_premium">Premium をシミュレート（デバッグ）</string>
     <string name="account_simulate_premium_body">ストア購入なしで Premium 画面をテスト。デバッグビルドのみ。</string>
 
