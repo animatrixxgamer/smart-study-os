@@ -14,6 +14,7 @@ import com.smartstudy.server.ads.ServerTelemetry
 import com.smartstudy.server.ads.Session
 import com.smartstudy.server.ads.UserZoneLookup
 import com.smartstudy.server.ads.adRoutes
+import com.smartstudy.server.ai.aiProxyRoutes
 import com.smartstudy.server.auth.authRoutes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
@@ -128,6 +129,22 @@ fun Application.module(
     val progressStore: com.smartstudy.server.auth.ProgressSyncStore =
         com.smartstudy.server.auth.InMemoryProgressSyncStore()
 
+    // The AI proxy: our Gemini key lives ONLY here. Without it the AI endpoints answer 502
+    // honestly (the app falls back to its error UI) — the server itself still boots.
+    val geminiApiKey = System.getenv("GEMINI_API_KEY")
+    if (geminiApiKey.isNullOrBlank()) {
+        log.warn("GEMINI_API_KEY is not set: /v1/generate/* and /v1/tutor/ask will answer 502")
+    }
+    val geminiGateway = com.smartstudy.server.ai.GeminiGateway(
+        httpClient = http,
+        apiKey = geminiApiKey.orEmpty(),
+        model = System.getenv("AI_MODEL") ?: "gemini-2.0-flash",
+    )
+    val aiLimiter = com.smartstudy.server.ai.RateLimiter(
+        maxRequestsPerMinute = System.getenv("AI_RATE_PER_MINUTE")?.toIntOrNull() ?: 20,
+        clock = clock,
+    )
+
     routing {
         get("/health") { call.respond(mapOf("status" to "ok")) }
 
@@ -150,6 +167,13 @@ fun Application.module(
             progressStore = progressStore,
             clock = clock,
             usageStore = store,
+        )
+
+        aiProxyRoutes(
+            gateway = geminiGateway,
+            limiter = aiLimiter,
+            clock = clock,
+            authService = authService,
         )
     }
 }

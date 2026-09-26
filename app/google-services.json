@@ -12,7 +12,20 @@
           "package_name": "com.smartstudy.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "450618664350-u1a40f4rfird4s25t88t8g3pbragg521.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.smartstudy.app",
+            "certificate_hash": "7401217908ab0d0f0afacafe88596fac715204b6"
+          }
+        },
+        {
+          "client_id": "450618664350-ud2mem9p9p2kr37fj9olmlcs5mauho05.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBYXc711slVJBnA1V-2_xDp4_pzR3lOS6I"
@@ -20,29 +33,15 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:450618664350:android:debug00000000000000",
-        "android_client_info": {
-          "package_name": "com.smartstudy.app.debug"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyBYXc711slVJBnA1V-2_xDp4_pzR3lOS6I"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "450618664350-ud2mem9p9p2kr37fj9olmlcs5mauho05.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
   ],
-  "configuration_version": "1"
+  "configuration_version": 1
 }

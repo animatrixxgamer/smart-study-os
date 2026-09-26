@@ -15,6 +15,9 @@ The server reads **env vars only** — no config files are ever committed.
 | `PORT` | no | `8080` | Fly sets its own value; never hardcode. |
 | `AUTH_SECRET` | **yes (prod)** | random per boot | Base64 of ≥32 random bytes. Per-boot random keeps dev honest (tokens invalidate on restart) but **must be fixed in production** or every deploy logs everyone out. Generate: `openssl rand -base64 48`. |
 | `GOOGLE_ANDROID_CLIENT_ID` | **yes (prod)** | unset | Firebase → Authentication → Sign-in method → Google → *Web SDK configuration* → Web client ID. Unset means `POST /v1/auth/google` answers 503. |
+| `GEMINI_API_KEY` | **yes (AI)** | unset | Google AI Studio key. Powers `/v1/generate/*` and `/v1/tutor/ask`; WITHOUT IT those endpoints answer 502 (the app shows its error UI). Free tier: ~15 req/min, 1500 req/day — the proxy's rate limiter (next row) keeps one account from eating it all. |
+| `AI_RATE_PER_MINUTE` | no | `20` | AI requests per account per minute. Keep at/below the provider free tier so real users never see 429s from your own limiter. |
+| `AI_MODEL` | no | `gemini-2.0-flash` | Model id for the proxy. `flash` is the right cost/quality point for notes/cards; upgrade deliberately. |
 | `ADMOB_SSV_KEYS_URL` | no | Google's verifier-keys endpoint | Only change if AdMob publishes a new key URL — **Verify** against current AdMob SSV docs. |
 | `ADMOB_REWARDED_UNIT_IDS` | **yes (prod)** | unset | Comma-separated reward unit ids accepted for SSV callbacks. Unset = no rewards verified. |
 | `BASE_FREE_DAILY_SCANS` | no | `10` | Must match `QuotaDefaults.FREE_DAILY_SCANS`. |

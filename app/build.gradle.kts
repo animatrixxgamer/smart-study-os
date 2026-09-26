@@ -115,7 +115,9 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            // No applicationIdSuffix: the Firebase project registers `com.smartstudy.app`
+            // with the committed debug keystore's SHA-1, so debug and release share one
+            // identity and Google sign-in works in both.
             isMinifyEnabled = false
             buildConfigField("boolean", "ALLOW_DIRECT_AI_CALLS", "true")
         }

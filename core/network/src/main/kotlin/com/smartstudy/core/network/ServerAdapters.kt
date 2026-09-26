@@ -38,8 +38,10 @@ import java.time.ZoneId
  * from batch to streaming changes only the server plus this mapping — no domain, UI or
  * persistence code moves.
  *
- * Only chunk **ids** go over the wire (the server already holds the extracted text), which
- * keeps payloads small and means document text never rides on the client's own requests.
+ * Only the **grounding chunks selected for this request** ride the wire, with their text:
+ * the AI proxy is stateless (it stores nothing — the privacy policy promises this), so each
+ * generation call must carry exactly the context the model needs. Payloads stay bounded by
+ * the chunker's budget.
  */
 class ServerAiClient(
     private val api: SmartStudyApi,
@@ -54,7 +56,9 @@ class ServerAiClient(
                     subjectId = request.subjectId.value,
                     sourceTitle = request.sourceTitle,
                     languageTag = request.languageTag,
-                    contextChunkIds = request.context.map { it.id.value },
+                    contextChunks = request.context.map {
+                        ContextChunkDto(id = it.id.value, text = it.text)
+                    },
                     strictGrounding = request.strictGrounding,
                 ),
             )
@@ -77,7 +81,9 @@ class ServerAiClient(
                 deckName = request.deckName,
                 requestedCardCount = request.requestedCardCount,
                 languageTag = request.languageTag,
-                contextChunkIds = request.context.map { it.id.value },
+                contextChunks = request.context.map {
+                    ContextChunkDto(id = it.id.value, text = it.text)
+                },
                 strictGrounding = request.strictGrounding,
             ),
         )
@@ -98,7 +104,9 @@ class ServerAiClient(
                     questionCount = request.requestedQuestionCount,
                     difficulty = request.difficulty.name,
                     languageTag = request.languageTag,
-                    contextChunkIds = request.context.map { it.id.value },
+                    contextChunks = request.context.map {
+                        ContextChunkDto(id = it.id.value, text = it.text)
+                    },
                     strictGrounding = request.strictGrounding,
                 ),
             )
@@ -112,9 +120,8 @@ class ServerAiClient(
         }
 
     /**
-     * Retrieval for the tutor happens **server-side** — the client only sends the question and
-     * recent history. That keeps the student's full library off the wire and stops the client
-     * from steering which sources are cited.
+     * Tutor: the question, recent history and any chunks the student scanned this session go
+     * to the stateless proxy; nothing about the conversation is persisted server-side.
      */
     override suspend fun answerTutorQuestion(request: TutorRequest): Outcome<TutorResponse> =
         safeApiCall {
@@ -125,6 +132,9 @@ class ServerAiClient(
                     question = request.question,
                     history = request.history.toDto(),
                     languageTag = request.languageTag,
+                    contextChunks = request.context.map {
+                        ContextChunkDto(id = it.id.value, text = it.text)
+                    },
                 ),
             )
         }.map { dto ->

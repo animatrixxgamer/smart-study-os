@@ -165,6 +165,13 @@ data class ProvenanceDto(
     @SerialName("output_tokens") val outputTokens: Int = 0,
 )
 
+/** One source chunk, sent with its text: the AI proxy is stateless (nothing is stored). */
+@Serializable
+data class ContextChunkDto(
+    val id: String,
+    val text: String,
+)
+
 @Serializable
 data class GenerateNotesRequest(
     @SerialName("client_request_id") val clientRequestId: String,
@@ -172,7 +179,7 @@ data class GenerateNotesRequest(
     @SerialName("subject_id") val subjectId: String,
     @SerialName("source_title") val sourceTitle: String,
     @SerialName("language_tag") val languageTag: String,
-    @SerialName("context_chunk_ids") val contextChunkIds: List<String>,
+    @SerialName("context_chunks") val contextChunks: List<ContextChunkDto>,
     @SerialName("strict_grounding") val strictGrounding: Boolean = false,
 )
 
@@ -191,7 +198,7 @@ data class GenerateFlashcardsRequest(
     @SerialName("deck_name") val deckName: String,
     @SerialName("requested_card_count") val requestedCardCount: Int,
     @SerialName("language_tag") val languageTag: String,
-    @SerialName("context_chunk_ids") val contextChunkIds: List<String>,
+    @SerialName("context_chunks") val contextChunks: List<ContextChunkDto>,
     @SerialName("strict_grounding") val strictGrounding: Boolean = false,
 )
 
@@ -214,7 +221,7 @@ data class GenerateQuizRequest(
     @SerialName("question_count") val questionCount: Int,
     val difficulty: String = "MIXED",
     @SerialName("language_tag") val languageTag: String,
-    @SerialName("context_chunk_ids") val contextChunkIds: List<String>,
+    @SerialName("context_chunks") val contextChunks: List<ContextChunkDto>,
     @SerialName("strict_grounding") val strictGrounding: Boolean = false,
 )
 
@@ -243,6 +250,8 @@ data class TutorRequestDto(
     val question: String,
     val history: List<TutorTurnDto> = emptyList(),
     @SerialName("language_tag") val languageTag: String,
+    /** Grounding chunks scanned/typed in this session; the proxy stores nothing. */
+    @SerialName("context_chunks") val contextChunks: List<ContextChunkDto> = emptyList(),
 )
 
 @Serializable
