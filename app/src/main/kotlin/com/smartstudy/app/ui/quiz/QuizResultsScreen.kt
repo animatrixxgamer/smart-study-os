@@ -2,7 +2,10 @@ package com.smartstudy.app.ui.quiz
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import com.smartstudy.app.ui.animation.floatIn
+import com.smartstudy.app.ui.animation.successCheck
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -71,6 +74,35 @@ fun QuizResultsScreen(
     onSendToVault: () -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        QuizResultsContent(
+            state = state,
+            vaultCreatedCards = vaultCreatedCards,
+            onRetake = onRetake,
+            onReviewMissed = onReviewMissed,
+            onSendToVault = onSendToVault,
+            onRetry = onRetry,
+        )
+        // A perfect score bursts confetti over the results (keyed on the score so a
+        // retake that lands on 100 again replays it).
+        val celebrateSeed = (state as? QuizResultsState.Content)
+            ?.takeIf { it.scorePercent == 100 && it.totalQuestions > 0 }
+            ?.let { it.scorePercent + it.totalQuestions }
+        if (celebrateSeed != null) {
+            com.smartstudy.app.ui.animation.confettiBurst(seed = celebrateSeed)
+        }
+    }
+}
+
+@Composable
+private fun QuizResultsContent(
+    state: QuizResultsState,
+    vaultCreatedCards: Int?,
+    onRetake: () -> Unit,
+    onReviewMissed: () -> Unit,
+    onSendToVault: () -> Unit,
+    onRetry: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -102,7 +134,11 @@ fun QuizResultsScreen(
                 Text(
                     text = stringResource(R.string.quiz_results_score, state.scorePercent),
                     style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.floatIn(index = 0),
                 )
+                if (state.scorePercent == 100 && state.totalQuestions > 0) {
+                    successCheck(visible = true, size = 40.dp)
+                }
                 Text(
                     text = stringResource(R.string.review_progress, state.totalQuestions - state.missedQuestionIds.size, state.totalQuestions),
                     style = MaterialTheme.typography.bodyMedium,

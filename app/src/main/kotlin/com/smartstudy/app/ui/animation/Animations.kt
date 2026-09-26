@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
  *   press begins.
  */
 fun Modifier.bounceClick(
+    enabled: Boolean = true,
     enableHaptic: Boolean = true,
     onClick: () -> Unit = {},
 ): Modifier = composed {
@@ -78,7 +79,7 @@ fun Modifier.bounceClick(
     val haptic = LocalHapticFeedback.current
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed && enabled) 0.96f else 1f,
         // Medium bounce + low stiffness gives the "springs back with a slight
         // overshoot" feel on release.
         animationSpec = spring(
@@ -89,14 +90,14 @@ fun Modifier.bounceClick(
     )
 
     LaunchedEffect(isPressed) {
-        if (isPressed && enableHaptic) {
+        if (isPressed && enabled && enableHaptic) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
     this
         .scale(scale)
-        .clickableNoIndication(interactionSource, onClick)
+        .clickableNoIndication(interactionSource, enabled, onClick)
 }
 
 // ---------------------------------------------------------------------------
@@ -115,6 +116,7 @@ fun Modifier.bounceClick(
  */
 fun Modifier.pressable(
     scale: Float = 0.98f,
+    enabled: Boolean = true,
     enableHaptic: Boolean = true,
     onClick: () -> Unit = {},
 ): Modifier = composed {
@@ -123,7 +125,7 @@ fun Modifier.pressable(
     val haptic = LocalHapticFeedback.current
 
     val animatedScale by animateFloatAsState(
-        targetValue = if (isPressed) scale else 1f,
+        targetValue = if (isPressed && enabled) scale else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -132,14 +134,14 @@ fun Modifier.pressable(
     )
 
     LaunchedEffect(isPressed) {
-        if (isPressed && enableHaptic) {
+        if (isPressed && enabled && enableHaptic) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
 
     this
         .scale(animatedScale)
-        .clickableNoIndication(interactionSource, onClick)
+        .clickableNoIndication(interactionSource, enabled, onClick)
 }
 
 // ---------------------------------------------------------------------------
@@ -308,12 +310,14 @@ fun xpFloatUp(amount: Int, onFinished: () -> Unit) {
  */
 private fun Modifier.clickableNoIndication(
     interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
     this.then(
         Modifier.clickable(
             interactionSource = interactionSource,
             indication = null,
+            enabled = enabled,
             onClick = onClick,
         ),
     )

@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
+import com.smartstudy.app.ui.animation.pressable
+import com.smartstudy.app.ui.animation.floatIn
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.enterAnimation
@@ -224,6 +226,7 @@ private fun EmptyChat(
                 onClick = { onSuggestion(suggestion) },
                 label = { Text(suggestion) },
                 modifier = Modifier
+                    .floatIn(index = index)
                     .padding(vertical = 4.dp)
                     .enterAnimation(3 + index),
             )
@@ -397,6 +400,7 @@ private fun ChatInputRow(
             modifier = Modifier
                 .padding(bottom = 4.dp)
                 .size(52.dp)
+                .pressable(enabled = value.isNotBlank() && enabled) { onSend() }
                 .clip(RoundedCornerShape(18.dp))
                 .let { m ->
                     if (value.isNotBlank() && enabled) {
@@ -405,7 +409,6 @@ private fun ChatInputRow(
                         m.background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     }
                 }
-                .clickable(enabled = value.isNotBlank() && enabled, onClick = onSend)
                 .testTag("chat_send"),
             contentAlignment = Alignment.Center,
         ) {

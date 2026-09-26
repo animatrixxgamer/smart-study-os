@@ -27,7 +27,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.data.auth.AuthErrorKey
 import com.smartstudy.app.data.auth.AuthEvent
+import com.smartstudy.app.ui.animation.shakeOnError
 import com.smartstudy.app.ui.legal.InlineLegalLinks
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SmartStudyTheme
@@ -107,6 +110,12 @@ fun AuthScreen(
     val eventMessage = when (val event = state.transientEvent) {
         is AuthEvent.Error -> errorMessageRes(event.key)
         else -> null
+    }
+    // Version-counter shake trigger: an error has a distinct instance each time, so every
+    // failure replays the horizontal shake even if the message text repeats.
+    var shakeVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.transientEvent) {
+        if (state.transientEvent is AuthEvent.Error) shakeVersion++
     }
 
     Column(
@@ -197,6 +206,7 @@ fun AuthScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .shakeOnError(trigger = shakeVersion % 2 == 0)
                     .testTag("auth_error"),
             )
         }

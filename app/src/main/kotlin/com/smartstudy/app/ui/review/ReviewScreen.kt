@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.smartstudy.app.ui.animation.confettiBurst
+import com.smartstudy.app.ui.animation.xpFloatUp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,10 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -210,6 +213,14 @@ class ReviewViewModel @Inject constructor(
     /** Non-null exactly once per level crossing; the screen celebrates and acknowledges. */
     val levelUp: StateFlow<com.smartstudy.core.progress.ProgressEngine.State?> = _levelUp.asStateFlow()
 
+    /** XP granted by the most recent successful rating; 0 once the float-up has played. */
+    private val _lastXpGain = MutableStateFlow(0)
+    val lastXpGain: StateFlow<Int> = _lastXpGain.asStateFlow()
+
+    fun acknowledgeXpFloat() {
+        _lastXpGain.value = 0
+    }
+
     fun acknowledgeLevelUp() {
         _levelUp.value = null
     }
@@ -253,6 +264,7 @@ class ReviewViewModel @Inject constructor(
                 is Outcome.Success -> {
                     val (before, after) = progressStore.addXp(xpFor(rating))
                     if (after.level > before.level) _levelUp.value = after
+                    _lastXpGain.value = xpFor(rating)
                     load(advanced = advanced)
                 }
                 is Outcome.Failure -> _state.value = ReviewUiState.Failed(
@@ -292,13 +304,39 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.load() }
 
-    ReviewScreen(
-        state = state,
-        onReveal = viewModel::revealAnswer,
-        onRate = { rating -> viewModel.rate(rating) },
-        onReviewAhead = { viewModel.load() },
-        onShare = viewModel::shareCard,
-    )
+    // Micro-reward: a "+N XP" label floats up after each successful grade. Version-keyed so
+    // back-to-back ratings each play their own float, even with the same XP value.
+    var xpFloatVersion by remember { mutableIntStateOf(0) }
+    val xpAmount by viewModel.lastXpGain.collectAsStateWithLifecycle()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        ReviewScreen(
+            state = state,
+            onReveal = viewModel::revealAnswer,
+            onRate = { rating ->
+                xpFloatVersion++
+                viewModel.rate(rating)
+            },
+            onReviewAhead = { viewModel.load() },
+            onShare = viewModel::shareCard,
+        )
+
+        if (xpFloatVersion > 0 && xpAmount > 0) {
+            Box(modifier = Modifier.align(Alignment.Center)) {
+                xpFloatUp(amount = xpAmount) { viewModel.acknowledgeXpFloat() }
+            }
+        }
+
+        val levelUpState by viewModel.levelUp.collectAsStateWithLifecycle()
+        levelUpState?.let { achieved ->
+            // Keyed on the level, so each level-up replays the burst.
+            confettiBurst(seed = achieved.level)
+            com.smartstudy.app.ui.theme.LevelUpOverlay(
+                newLevel = achieved.level,
+                onDismiss = viewModel::acknowledgeLevelUp,
+            )
+        }
+    }
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val shareIntent by viewModel.shareIntent.collectAsStateWithLifecycle()
@@ -311,13 +349,6 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
         }
     }
 
-    val levelUpState by viewModel.levelUp.collectAsStateWithLifecycle()
-    levelUpState?.let { achieved ->
-        com.smartstudy.app.ui.theme.LevelUpOverlay(
-            newLevel = achieved.level,
-            onDismiss = viewModel::acknowledgeLevelUp,
-        )
-    }
 }
 
 @Composable
