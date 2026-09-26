@@ -228,6 +228,8 @@ fun Route.aiProxyRoutes(
 
 private const val MAX_CONTEXT_CHARS = 60_000
 
+private val log = org.slf4j.LoggerFactory.getLogger("AiProxy")
+
 /**
  * Attributes each model-claimed quote to the chunk that actually contains it (whitespace/
  * case tolerant). The client's grounding validator re-verifies the quote against that chunk
@@ -299,11 +301,12 @@ class GeminiGateway(
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
         val payload = buildJsonObject {
             put("contents", buildJsonContents(prompt))
-            put("systemInstruction", buildJsonContents(systemInstruction))
-            put("generationConfig", buildJsonObject {
-                put("temperature", temperature)
-                put("maxOutputTokens", 2048)
-            })
+            put("systemInstruction", buildJsonContents(systemInstruction))                put("generationConfig", buildJsonObject {
+                    put("temperature", temperature)
+                    // Thinking-capable models spend this budget on reasoning before the
+                    // answer — 2048 truncated their JSON mid-object.
+                    put("maxOutputTokens", 8192)
+                })
         }
         val response = try {
             httpClient.post(url) {
@@ -313,7 +316,12 @@ class GeminiGateway(
         } catch (_: Exception) {
             return@withPermit null
         }
-        if (!response.status.isSuccess()) return@withPermit null
+        if (!response.status.isSuccess()) {
+            // Surface the provider's own error — without this a bad key or a retired model
+            // looks like a generic "provider unavailable" and is undebuggable from logs.
+            log.warn("gemini_error status={} body={}", response.status.value, response.bodyAsText().take(500))
+            return@withPermit null
+        }
         parse(response.bodyAsText())
     }
 
@@ -329,8 +337,21 @@ class GeminiGateway(
         val root = json.parseToJsonElement(body).jsonObject
         val candidates = root["candidates"]?.jsonArray ?: return null
         val content = candidates.firstOrNull()?.jsonObject?.get("content") as? JsonObject ?: return null
-        val text = (content["parts"]?.jsonArray?.firstOrNull()?.jsonObject?.get("text") as? JsonPrimitive)?.content
-            ?: return null
+        // Thinking models interleave thought parts (no "text" field) with answer parts:
+        // concatenate ALL text-bearing parts instead of reading only the first.
+        val text = content["parts"]?.jsonArray
+            ?.mapNotNull { it as? JsonObject }
+            ?.mapNotNull { (it["text"] as? JsonPrimitive)?.content }
+            ?.joinToString("")
+            ?.trim()
+            .orEmpty()
+        if (text.isEmpty()) {
+            log.warn(
+                "gemini_empty_text finishReason={}",
+                candidates.firstOrNull()?.jsonObject?.get("finishReason") ?: "unknown",
+            )
+            return null
+        }
         val usage = root["usageMetadata"] as? JsonObject
         GeminiCompletion(
             text = text,

@@ -34,10 +34,10 @@ WORKDIR /app
 RUN useradd --system --uid 10001 retain
 USER retain
 
-COPY --from=build /home/gradle/project/server/build/install/server/ ./
+COPY --from=build /home/gradle/project/server/build/install/smartstudy-server/ ./
 
 # Fly.io routes TLS→HTTP on this port; PORT is overridden by the platform at runtime.
 ENV PORT=8080
 EXPOSE 8080
 
-CMD ["bin/server"]
+CMD ["bin/smartstudy-server"]
