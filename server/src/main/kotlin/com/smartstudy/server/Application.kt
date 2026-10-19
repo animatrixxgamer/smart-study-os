@@ -156,6 +156,7 @@ fun Application.module(
         maxRequestsPerMinute = System.getenv("AI_RATE_PER_MINUTE")?.toIntOrNull() ?: 12,
         clock = clock,
     )
+    val announcements = com.smartstudy.server.announcements.AnnouncementService(clock = clock)
 
     routing {
         get("/health") { call.respond(mapOf("status" to "ok")) }
@@ -187,6 +188,12 @@ fun Application.module(
             clock = clock,
             authService = authService,
         )
+
+        // Server-controlled dashboard messages: content lives in the ANNOUNCEMENTS env var,
+        // so ops can change what users see without an app update or a code deploy.
+        get("/v1/announcements") {
+            call.respond(announcements.current())
+        }
     }
 }
 

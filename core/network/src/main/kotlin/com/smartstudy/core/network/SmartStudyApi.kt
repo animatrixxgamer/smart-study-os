@@ -63,6 +63,10 @@ interface SmartStudyApi {
     @GET("v1/config")
     suspend fun remoteConfig(): RemoteConfigDto
 
+    /** Server-controlled dashboard messages (news, tips, incident notes). Unauthenticated. */
+    @GET("v1/announcements")
+    suspend fun announcements(): List<AnnouncementDto>
+
     // ---- materials + extraction --------------------------------------------------------
 
     @POST("v1/materials")

@@ -321,6 +321,15 @@ data class VerifyPurchaseResponse(
     @SerialName("failure") val failure: String? = null,
 )
 
+/** One server-controlled dashboard message (GET /v1/announcements, unauthenticated). */
+@Serializable
+data class AnnouncementDto(
+    val id: String,
+    val message: String,
+    val url: String? = null,
+    @SerialName("expires_at_epoch_millis") val expiresAtEpochMillis: Long = 0,
+)
+
 @Serializable
 data class RemoteConfigDto(
     @SerialName("free_daily_scan_limit") val freeDailyScanLimit: Int,
