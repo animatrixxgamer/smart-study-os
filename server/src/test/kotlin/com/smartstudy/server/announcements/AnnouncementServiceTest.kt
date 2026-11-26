@@ -2,9 +2,9 @@ package com.smartstudy.server.announcements
 
 import com.smartstudy.core.common.TimeProvider
 import java.time.Instant
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class AnnouncementServiceTest {
 
