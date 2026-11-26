@@ -78,7 +78,7 @@ fun SubjectListScreen(
                 Text(stringResource(R.string.subjects_empty_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.subjects_empty_body), style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = onScanClick, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.nav_scan))
+                    Text(stringResource(R.string.dashboard_solver_cta))
                 }
             }
 

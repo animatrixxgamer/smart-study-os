@@ -13,8 +13,11 @@ import com.smartstudy.core.ai.FlashcardGenerationRequest
 import com.smartstudy.core.ai.FlashcardGenerationResponse
 import com.smartstudy.core.ai.NoteGenerationRequest
 import com.smartstudy.core.ai.NoteGenerationResponse
+import com.smartstudy.core.ai.ProblemSolver
 import com.smartstudy.core.ai.QuizGenerationRequest
 import com.smartstudy.core.ai.QuizGenerationResponse
+import com.smartstudy.core.ai.SolveRequest
+import com.smartstudy.core.ai.SolveResponse
 import com.smartstudy.core.ai.TutorRequest
 import com.smartstudy.core.ai.TutorResponse
 import com.smartstudy.core.common.Outcome
@@ -141,6 +144,30 @@ class ServerAiClient(
             TutorResponse(
                 answer = listOf(dto.answer).toGeneration(AiTask.TUTOR_ANSWER, dto.provenance, dto.serverRequestId),
                 answeredWithoutSources = dto.answeredWithoutSources,
+                serverRequestId = dto.serverRequestId,
+            )
+        }
+
+    /**
+     * Solver: a photographed or typed problem goes straight to the multimodal proxy. The page is
+     * sent as an image, not as recognised text, so diagrams and layout survive.
+     */
+    override suspend fun solveProblem(request: SolveRequest): Outcome<SolveResponse> =
+        safeApiCall {
+            api.solveProblem(
+                SolveProblemRequestDto(
+                    clientRequestId = request.clientRequestId,
+                    subjectId = request.subjectId.value,
+                    question = request.question?.takeIf { it.isNotBlank() },
+                    image = request.image?.let { SolveImageDto(mimeType = it.mimeType, base64 = it.base64) },
+                    languageTag = request.languageTag,
+                ),
+            )
+        }.map { dto ->
+            SolveResponse(
+                problems = ProblemSolver.parse(dto.text),
+                generation = listOf(GeneratedClaimDto(text = dto.text))
+                    .toGeneration(AiTask.PROBLEM_SOLVE, dto.provenance, dto.serverRequestId),
                 serverRequestId = dto.serverRequestId,
             )
         }

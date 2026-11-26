@@ -24,16 +24,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -90,7 +90,7 @@ import com.smartstudy.app.data.repo.DashboardSnapshot
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
 import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
-import com.smartstudy.app.ui.scan.ScanRoute
+import com.smartstudy.app.ui.solver.SolverRoute
 import com.smartstudy.app.ui.theme.BrandColors
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.LevelRing
@@ -142,7 +142,9 @@ enum class Destination(val route: String) {
     AUTH("auth"),
 
     DASHBOARD("dashboard"),
-    SCAN("scan"),
+
+    /** Photo/typed problem solver. Replaced the old OCR scan tab. */
+    SOLVER("solver"),
     REVIEW("review"),
     TUTOR("tutor"),
 
@@ -160,7 +162,7 @@ enum class Destination(val route: String) {
 }
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
-private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SCAN, Destination.REVIEW, Destination.TUTOR)
+private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SOLVER, Destination.REVIEW, Destination.TUTOR)
 
 private data class TabVisual(val filled: ImageVector, val outlined: ImageVector, val labelRes: Int)
 
@@ -236,7 +238,7 @@ fun AppRoot() {
                         val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                         val visual = when (destination) {
                             Destination.DASHBOARD -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
-                            Destination.SCAN -> TabVisual(Icons.Filled.DocumentScanner, Icons.Outlined.DocumentScanner, R.string.nav_scan)
+                            Destination.SOLVER -> TabVisual(Icons.Filled.Calculate, Icons.Outlined.Calculate, R.string.nav_solver)
                             Destination.REVIEW -> TabVisual(Icons.Filled.Style, Icons.Outlined.Style, R.string.nav_review)
                             Destination.TUTOR -> TabVisual(Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, R.string.nav_tutor)
                             else -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
@@ -342,7 +344,7 @@ fun AppRoot() {
             composable(Destination.DASHBOARD.route) {
                 DashboardRoute(
                     viewModel = dashboardViewModel,
-                    onScan = { navController.navigateWithSlide(Destination.SCAN.route) },
+                    onSolve = { navController.navigateWithSlide(Destination.SOLVER.route) },
                     onUpgrade = { navController.navigateWithSlide(Destination.PAYWALL.route) },
                     onOpenVault = { navController.navigateWithSlide(Destination.VAULT.route) },
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
@@ -356,7 +358,7 @@ fun AppRoot() {
                 com.smartstudy.app.ui.about.AboutRoute(onBack = { navController.popBackStack() })
             }
             composable(Destination.REVIEW.route) { ReviewRoute() }
-            composable(Destination.SCAN.route) { ScanRoute(onBack = { navController.popBackStack() }) }
+            composable(Destination.SOLVER.route) { SolverRoute() }
             composable(Destination.TUTOR.route) { com.smartstudy.app.ui.tutor.TutorRoute() }
             composable(Destination.VOICE_NOTES.route) {
                 com.smartstudy.app.ui.voicenotes.VoiceNotesRoute(onBack = { navController.popBackStack() })
@@ -382,7 +384,7 @@ fun AppRoot() {
 @Composable
 fun DashboardRoute(
     viewModel: DashboardViewModel,
-    onScan: () -> Unit,
+    onSolve: () -> Unit,
     onUpgrade: () -> Unit,
     onOpenVault: () -> Unit,
     onOpenAbout: () -> Unit = {},
@@ -435,7 +437,7 @@ fun DashboardRoute(
         exam = exam,
         onSetExam = viewModel::setExam,
         onUpgradeClick = onUpgrade,
-        onScanClick = onScan,
+        onSolveClick = onSolve,
         onOpenVault = onOpenVault,
         onOpenAbout = onOpenAbout,
         onOpenVoiceNotes = onOpenVoiceNotes,
@@ -472,7 +474,7 @@ fun DashboardScreen(
     exam: com.smartstudy.app.data.exam.ExamTarget? = null,
     onSetExam: (String, java.time.LocalDate) -> Unit = { _, _ -> },
     onUpgradeClick: () -> Unit,
-    onScanClick: () -> Unit,
+    onSolveClick: () -> Unit,
     onOpenVault: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
@@ -566,9 +568,9 @@ fun DashboardScreen(
                     modifier = Modifier.enterAnimation(2),
                 )
                 GradientButton(
-                    text = stringResource(R.string.dashboard_scan_cta),
-                    icon = Icons.Outlined.DocumentScanner,
-                    onClick = onScanClick,
+                    text = stringResource(R.string.dashboard_solver_cta),
+                    icon = Icons.Outlined.Calculate,
+                    onClick = onSolveClick,
                     modifier = Modifier.enterAnimation(3),
                 )
             }
@@ -698,9 +700,9 @@ fun DashboardScreen(
                 }
 
                 GradientButton(
-                    text = stringResource(R.string.dashboard_scan_cta),
-                    icon = Icons.Outlined.DocumentScanner,
-                    onClick = onScanClick,
+                    text = stringResource(R.string.dashboard_solver_cta),
+                    icon = Icons.Outlined.Calculate,
+                    onClick = onSolveClick,
                     modifier = Modifier.enterAnimation(7),
                 )
 
@@ -754,7 +756,7 @@ fun DashboardScreen(
 @Preview(name = "Dashboard empty", showBackground = true)
 @Composable
 private fun DashboardEmptyPreview() {
-    SmartStudyTheme { DashboardScreen(DashboardState.Empty, onUpgradeClick = {}, onScanClick = {}) }
+    SmartStudyTheme { DashboardScreen(DashboardState.Empty, onUpgradeClick = {}, onSolveClick = {}) }
 }
 
 @Preview(name = "Dashboard content", showBackground = true)
@@ -773,7 +775,7 @@ private fun DashboardContentPreview() {
                 xpForNextLevel = 130,
             ),
             onUpgradeClick = {},
-            onScanClick = {},
+            onSolveClick = {},
         )
     }
 }

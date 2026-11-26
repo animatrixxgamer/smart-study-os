@@ -30,12 +30,15 @@ reset. Total: ~10 minutes. Every step names the pass condition — stop and file
 6. Pull the account sheet (avatar icon, top bar) → "Sign out" — **Pass:** returns to Auth;
    relaunch lands on Auth, never the dashboard.
 
-## 3. Scan a page (3:00–4:30)
-1. Tap the Scan tab → pick a photo of a textbook page (good light).
-2. **Pass:** "Reading your photo…" → text appears on-device (nothing sent yet); tap
-   Generate → summary + flashcards with citations; the "% matched" badge is shown.
-3. **Pass:** a generated answer with a quote card shows the source under "From your
-   material"; an answer with no matching source shows the "general knowledge" banner.
+## 3. Solve a problem (3:00–4:30)
+1. Tap the Solver tab → pick a photo of a page with two questions on it (good light).
+2. **Pass:** "Reading the whole page…" → one card per question, each with an Answer block and
+   numbered Working. No OCR/\"detected text\" step appears anywhere.
+3. Type a word problem instead. **Pass:** the same result layout for the typed question.
+4. From a result, tap "Make flashcards from this" — **Pass:** cards appear; Review picks them up
+   after the quota/XP flow behaves as in section 5.
+5. **Pass:** quota-blocked state explains the reset and offers no retry loop; a failed request
+   offers Retry and "Got it" without losing the typed question.
 
 ## 4. Tutor questions with citations (4:30–6:00)
 1. Ask a question about the scanned page. **Pass:** answer arrives with source quotes, or
@@ -79,7 +82,7 @@ reset. Total: ~10 minutes. Every step names the pass condition — stop and file
    surfaces (unlimited scans, no ads) activate; toggle off returns to free.
 
 ## Quick regression sweep (if time remains)
-- Bottom tabs: Dashboard / Scan / Review / Tutor all navigate; no bottom bar on
+- Bottom tabs: Dashboard / Solver / Review / Tutor all navigate; no bottom bar on
   splash/carousel/auth screens.
 - Both orientations of every screen above (no cut-off CTA on landscape).
 - All strings visible in at least one non-English locale (device language = e.g. German):

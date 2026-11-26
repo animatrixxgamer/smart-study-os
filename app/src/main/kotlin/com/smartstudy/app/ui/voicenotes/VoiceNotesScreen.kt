@@ -58,7 +58,7 @@ import com.smartstudy.app.ui.theme.enterAnimation
  * Voice Notes → Flashcards.
  *
  * One flow, three beats: record (live transcript grows), review/edit the dictated text, then
- * generate through the same grounded pipelines Scan uses. Privacy note mirrors the scan
+ * generate through the same grounded pipelines as every other capture path. Privacy note mirrors the solver's
  * screen: speech is transcribed on-device, nothing leaves the phone until Generate.
  */
 @Composable
@@ -268,7 +268,7 @@ fun VoiceNotesScreen(
                     }
                 }
                 Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.scan_done))
+                    Text(stringResource(R.string.voice_notes_done))
                 }
             }
 

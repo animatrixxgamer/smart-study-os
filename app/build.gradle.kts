@@ -223,7 +223,6 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.security.crypto)
     implementation(libs.billing.ktx)
-    implementation(libs.mlkit.text.recognition)
 
     // Firebase Google sign-in. The google-services plugin is applied conditionally (see below):
     // without google-services.json the build still succeeds and sign-in degrades to a clear

@@ -124,11 +124,6 @@
     <string name="auth_gate_new_here">Neu hier? Registrieren</string>
     <string name="auth_gate_have_account">Schon ein Konto? Anmelden</string>
     <string name="auth_consent_prefix">Mit der Registrierung akzeptierst du unsere</string>
-    <string name="scan_organizing">KI bereinigt den Text …</string>
-    <string name="scan_solve">Mit KI lösen</string>
-    <string name="scan_export_pdf">Als PDF exportieren</string>
-    <string name="scan_solution_title">Lösung</string>
-    <string name="scan_ai_organized_note">Mit KI bereinigt – prüfe sie und korrigiere, was falsch erkannt wurde.</string>
     <string name="auth_gate_forgot_password">Passwort vergessen?</string>
     <string name="auth_gate_reset_sent_title">Schau in dein Postfach</string>
     <string name="auth_gate_reset_sent_body">Falls ein Konto für %1$s existiert, ist ein Reset-Link unterwegs.</string>

@@ -263,6 +263,37 @@ data class TutorResponseDto(
     @SerialName("server_request_id") val serverRequestId: String? = null,
 )
 
+// ---- solver ----------------------------------------------------------------------------
+
+/**
+ * A photographed problem. The image is the input — deliberately **not** OCR text — so the model
+ * still sees layout, diagrams, chart axes, options and handwriting.
+ */
+@Serializable
+data class SolveImageDto(
+    @SerialName("mime_type") val mimeType: String,
+    /** Base64 with no `data:` prefix. Downscaled on-device; the proxy rejects oversized payloads. */
+    val base64: String,
+)
+
+@Serializable
+data class SolveProblemRequestDto(
+    @SerialName("client_request_id") val clientRequestId: String,
+    @SerialName("subject_id") val subjectId: String,
+    /** Optional typed question; null when the student only photographed a page. */
+    val question: String? = null,
+    val image: SolveImageDto? = null,
+    @SerialName("language_tag") val languageTag: String,
+)
+
+@Serializable
+data class SolveProblemResponseDto(
+    /** Raw solver output in the `PROBLEM / ANSWER / WORKING` layout, parsed on the client. */
+    val text: String,
+    val provenance: ProvenanceDto,
+    @SerialName("server_request_id") val serverRequestId: String? = null,
+)
+
 // ---- quota, entitlement, billing -------------------------------------------------------
 
 @Serializable

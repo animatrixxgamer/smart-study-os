@@ -12,6 +12,9 @@ import com.smartstudy.core.api.GenerateQuizResponse
 import com.smartstudy.core.api.ProvenanceDto
 import com.smartstudy.core.api.RawFlashcardDto
 import com.smartstudy.core.api.RawQuizQuestionDto
+import com.smartstudy.core.api.SolveProblemRequestDto
+import com.smartstudy.core.api.SolveProblemResponseDto
+import com.smartstudy.core.ai.ProblemSolver
 import com.smartstudy.core.api.TutorRequestDto
 import com.smartstudy.core.api.TutorResponseDto
 import com.smartstudy.core.common.TimeProvider
@@ -74,6 +77,7 @@ fun Route.aiProxyRoutes(
         prompt: String,
         systemInstruction: String,
         temperature: Double,
+        image: GeminiImage? = null,
     ): GeminiCompletion? {
         val userId = authenticate(this, authService)
         if (userId == null) {
@@ -88,6 +92,7 @@ fun Route.aiProxyRoutes(
             prompt = prompt,
             systemInstruction = systemInstruction,
             temperature = temperature,
+            image = image,
         )
         if (completion == null) {
             respond(HttpStatusCode.BadGateway, mapOf("code" to "ai_provider_unavailable"))
@@ -224,9 +229,66 @@ fun Route.aiProxyRoutes(
             ),
         )
     }
+
+    /**
+     * Solver: the photo goes to the multimodal model as an image, **not** through OCR.
+     *
+     * This is the whole point of the endpoint. Text extraction throws away exactly the context the
+     * hard questions need — the labelled diagram, the chart axis, the multiple-choice options, the
+     * page layout that says "question 4 continues on the next page". A byte payload costs more, but
+     * it is what lets the solver answer word problems, whole worksheets and chemistry questions
+     * that an OCR-then-calculator tool cannot.
+     *
+     * Same auth, rate limit and quota story as every other generation route; the client consumes
+     * its solve allowance through `/v1/usage/scan` before calling this.
+     */
+    post("/v1/solve") {
+        val request = call.receive<SolveProblemRequestDto>()
+        val question = request.question?.takeIf { it.isNotBlank() }
+        val image = request.image?.let { dto ->
+            if (dto.base64.length > MAX_IMAGE_BASE64_CHARS) {
+                call.respond(HttpStatusCode.PayloadTooLarge, mapOf("code" to "image_too_large"))
+                return@post
+            }
+            if (!dto.mimeType.startsWith("image/")) {
+                call.respond(HttpStatusCode.BadRequest, mapOf("code" to "invalid_image"))
+                return@post
+            }
+            GeminiImage(mimeType = dto.mimeType, base64 = dto.base64)
+        }
+        if (question == null && image == null) {
+            call.respond(HttpStatusCode.BadRequest, mapOf("code" to "invalid_request"))
+            return@post
+        }
+        val completion = call.completeOrError(
+            prompt = ProblemSolver.userPrompt(request.languageTag, question),
+            systemInstruction = ProblemSolver.SYSTEM_PROMPT,
+            // Low temperature: a worked solution should be reproduced, not improvised.
+            temperature = 0.2,
+            image = image,
+        ) ?: return@post
+        val solution = completion.text.trim()
+        if (solution.isEmpty()) {
+            call.respond(HttpStatusCode.BadGateway, mapOf("code" to "ai_unparseable"))
+            return@post
+        }
+        call.respond(
+            SolveProblemResponseDto(
+                text = solution,
+                provenance = provenance(completion, emptyList()),
+                serverRequestId = request.clientRequestId,
+            ),
+        )
+    }
 }
 
 private const val MAX_CONTEXT_CHARS = 60_000
+
+/**
+ * ~8 MB of base64 ≈ 6 MB of JPEG. The app downscales to well under this; the cap only exists so a
+ * malicious or broken client cannot push a huge body through the shared provider quota.
+ */
+private const val MAX_IMAGE_BASE64_CHARS = 8_000_000
 
 private val log = org.slf4j.LoggerFactory.getLogger("AiProxy")
 
@@ -297,10 +359,11 @@ class GeminiGateway(
         prompt: String,
         systemInstruction: String,
         temperature: Double,
+        image: GeminiImage? = null,
     ): GeminiCompletion? = concurrency.withPermit {
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
         val payload = buildJsonObject {
-            put("contents", buildJsonContents(prompt))
+            put("contents", buildJsonContents(prompt, image))
             put("systemInstruction", buildJsonContents(systemInstruction))
             put(
                 "generationConfig",
@@ -329,13 +392,31 @@ class GeminiGateway(
         parse(response.bodyAsText())
     }
 
-    private fun buildJsonContents(text: String) = buildJsonObject {
-        put("parts", buildJsonParts(text))
+    private fun buildJsonContents(text: String, image: GeminiImage? = null) = buildJsonObject {
+        put("parts", buildJsonParts(text, image))
     }
 
-    private fun buildJsonParts(text: String) = kotlinx.serialization.json.buildJsonArray {
-        add(buildJsonObject { put("text", text) })
-    }
+    /**
+     * Multimodal parts: the instruction text plus, when present, the photo as inline base64 —
+     * the Gemini REST shape (`inlineData.mimeType` + `inlineData.data`).
+     */
+    private fun buildJsonParts(text: String, image: GeminiImage? = null) =
+        kotlinx.serialization.json.buildJsonArray {
+            add(buildJsonObject { put("text", text) })
+            if (image != null) {
+                add(
+                    buildJsonObject {
+                        put(
+                            "inlineData",
+                            buildJsonObject {
+                                put("mimeType", image.mimeType)
+                                put("data", image.base64)
+                            },
+                        )
+                    },
+                )
+            }
+        }
 
     private fun parse(body: String): GeminiCompletion? {
         return try {
@@ -369,6 +450,9 @@ class GeminiGateway(
         }
     }
 }
+
+/** One inline image for a multimodal Gemini call. */
+data class GeminiImage(val mimeType: String, val base64: String)
 
 data class GeminiCompletion(
     val text: String,

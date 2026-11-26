@@ -93,15 +93,6 @@
             </intent-filter>
         </activity>
 
-        <!--
-          ML Kit downloads the OCR model on first use by default. Bundling it (com.google.mlkit
-          :text-recognition-bundled) makes the first scan work offline at ~4 MB APK cost; decide
-          per store listing constraints. Verify current ML Kit guidance.
-        -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="ocr" />
-
         <!-- WorkManager is initialised on demand so Hilt can inject workers. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

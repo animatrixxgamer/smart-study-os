@@ -1,14 +1,14 @@
 # Smart Study OS
 
-An Android study app: scan notes → grounded AI summaries, flashcards and quizzes → SM-2
-spaced repetition. Kotlin 2.1 · Jetpack Compose · Hilt · Room · Retrofit · ML Kit (on-device
+An Android study app: photograph a problem → worked, step-by-step AI solution; scan notes →
+grounded AI summaries, flashcards and quizzes → SM-2 spaced repetition. Kotlin 2.1 · Jetpack Compose · Hilt · Room · Retrofit · ML Kit (on-device
 OCR) · AdMob (rewarded + banner) · Ktor backend for AI proxying and AdMob reward verification.
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `app/` | Compose UI, navigation, DI, the Scan flow, ad slots, privacy settings |
+| `app/` | Compose UI, navigation, DI, the Solver flow, ad slots, privacy settings |
 | `core/model` | Domain types (pure JVM, no Android) |
 | `core/common` | Outcome/AppError taxonomy, clock, retry, study-day logic |
 | `core/srs` | SM-2 scheduler + tests |
@@ -70,7 +70,16 @@ Every generation call goes through the `AiClient` port. Two implementations exis
 **To make the AI work without deploying anything (dev builds):**
 1. In the Firebase console: *AI services → Gemini API → enable* (Spark free tier works).
 2. Drop your `google-services.json` into `app/` (already gitignored).
-3. Build & install the **debug** APK — Tutor/Scan/flashcards now answer from the student's own notes.
+3. Build & install the **debug** APK — Tutor/Solver/flashcards now answer from the student's own notes.
+
+### Solver (vision, not OCR)
+
+The Solver tab sends the photo **itself** to the model (`POST /v1/solve`, or Firebase AI Logic in
+debug builds) instead of extracting text first. That is deliberate: character extraction loses the
+layout, diagrams, chart axes, options and handwriting that word problems, multiple-choice items,
+worksheets and chemistry questions are made of. The photo is downscaled on-device before upload,
+the same daily allowance as generation applies, and `core/ai/ProblemSolver.kt` owns the prompt and
+the `PROBLEM / ANSWER / WORKING` parser both clients share.
 
 Client-side grounding: the tutor retrieves the student's chunks on-device (`ContextSelector`),
 prompts Gemini to cite them as `[cN]`, and `GroundingValidator` drops any citation that does

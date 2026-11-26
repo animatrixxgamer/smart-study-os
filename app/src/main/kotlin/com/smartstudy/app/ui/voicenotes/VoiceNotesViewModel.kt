@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * Voice Notes → Flashcards state machine.
  *
  * The transcript is treated as **just another capture source**: once dictated text exists it
- * flows into the exact same grounded pipelines the Scan flow uses (chunk → notes + flashcards
+ * flows into the exact same grounded pipelines every capture path uses (chunk → notes + flashcards
  * → grounding validation), so citations, honesty labels and quota behaviour are identical to
  * scanning. No new AI surface, no second prompt path.
  */
@@ -129,7 +129,7 @@ class VoiceNotesViewModel @Inject constructor(
         }
     }
 
-    /** Feeds the transcript into the SAME generation pipelines as Scan. */
+    /** Feeds the transcript into the SAME grounded generation pipelines as every other input. */
     fun generate() {
         val text = transcript.toString().trim()
         if (text.length < MIN_TEXT_CHARS) {
@@ -212,7 +212,7 @@ class VoiceNotesViewModel @Inject constructor(
     }
 }
 
-/** One screen, every state deliberate — mirrors the Scan screen's shape on purpose. */
+/** One screen, every state deliberate — mirrors the Solver screen's state shape on purpose. */
 sealed interface VoiceNotesUiState {
     /** Waiting for mic permission. */
     data object Idle : VoiceNotesUiState

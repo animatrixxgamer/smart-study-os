@@ -96,6 +96,13 @@ interface SmartStudyApi {
     @POST("v1/tutor/ask")
     suspend fun askTutor(@Body body: TutorRequestDto): TutorResponseDto
 
+    /**
+     * Solves a photographed or typed problem. The photo rides inline as base64: the proxy never
+     * runs OCR, so the model keeps the page's layout, diagrams and options.
+     */
+    @POST("v1/solve")
+    suspend fun solveProblem(@Body body: SolveProblemRequestDto): SolveProblemResponseDto
+
     // ---- usage + entitlement -----------------------------------------------------------
 
     /** Atomically consumes one scan from the user's daily allowance. */

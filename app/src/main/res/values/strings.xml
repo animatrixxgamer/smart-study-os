@@ -16,7 +16,7 @@
 
     <!-- Navigation -->
     <string name="nav_dashboard">Dashboard</string>
-    <string name="nav_scan">Scan</string>
+    <string name="nav_solver">Solver</string>
     <string name="nav_review">Review</string>
     <string name="nav_tutor">Tutor</string>
     <string name="nav_planner">Planner</string>
@@ -25,14 +25,14 @@
     <string name="dashboard_due_today">Due today</string>
     <string name="dashboard_ready_title">Ready to study?</string>
     <string name="dashboard_to_review">to review</string>
-    <string name="dashboard_scans_left_short">scans left</string>
-    <string name="dashboard_scan_cta">Scan your notes</string>
+    <string name="dashboard_scans_left_short">solves left</string>
+    <string name="dashboard_solver_cta">Solve a problem</string>
     <string name="dashboard_streak">%1$d-day streak</string>
     <string name="dashboard_streak_start">Start your streak</string>
-    <string name="dashboard_scans_left">%1$d of %2$d scans left today</string>
+    <string name="dashboard_scans_left">%1$d of %2$d solves left today</string>
     <string name="dashboard_scans_reset">Resets at %1$s</string>
     <string name="dashboard_empty_title">Start with one page</string>
-    <string name="dashboard_empty_body">Take a photo of your notes and we\'ll turn it into summaries, flashcards and quizzes.</string>
+    <string name="dashboard_empty_body">Photograph a question and get a worked, step-by-step solution — word problems, MCQs, diagrams and whole worksheets included.</string>
     <string name="dashboard_upgrade_cta">See Premium</string>
     <string name="dashboard_vault_banner">Mistake Vault: %1$d cards to clear — they\'ll come up first in Review.</string>
 
@@ -132,32 +132,41 @@
     <string name="review_summary_again">Study more</string>
     <string name="review_summary_mastered">%1$d cards mastered — they\'ll come back in about three weeks.</string>
 
-    <!-- Scan-to-Notes -->
-    <string name="scan_title">Scan</string>
-    <string name="scan_quota_banner">%1$s scans left today</string>
-    <string name="scan_result_title">Generated!</string>
-    <string name="scan_pick_photo">Choose a photo</string>
-    <string name="scan_privacy_note">Text is recognised on your device. Nothing leaves your phone until you tap Generate.</string>
-    <string name="scan_text_hint">…or paste your notes here</string>
-    <string name="scan_text_label">Notes text</string>
-    <string name="scan_generate">Generate summary &amp; flashcards</string>
-
-    <string name="scan_organizing">Cleaning up the text with AI…</string>
-    <string name="scan_solve">Solve with AI</string>
-    <string name="scan_export_pdf">Export as PDF</string>
-    <string name="scan_solution_title">Solution</string>
-    <string name="scan_ai_organized_note">Cleaned up with AI — check it, then edit anything it got wrong.</string>
-    <string name="scan_ocr_running">Reading your photo…</string>
-    <string name="scan_generating">Creating your summary and flashcards…</string>
-    <string name="scan_needs_review">Some parts need a quick check against your source</string>
-    <string name="scan_coverage">%1$d%% matched to your material</string>
-    <string name="scan_cards_generated">%1$d flashcards created</string>
-    <string name="scan_done">Done</string>
-    <string name="scan_quota_blocked_body">You\'ve used today\'s free scans. They reset at midnight — or watch a short ad in the dashboard for bonus scans.</string>
-    <string name="scan_back_to_dashboard">Back to dashboard</string>
-    <string name="scan_error_too_little">There isn\'t enough text here yet</string>
-    <string name="scan_error_ocr">We couldn\'t read that photo</string>
-    <string name="scan_error_ocr_body">Try a clearer photo with good lighting — or paste the text instead.</string>
+    <!-- Solver -->
+    <string name="solver_title">Solver</string>
+    <string name="solver_quota_banner">%1$s solves left today</string>
+    <string name="solver_capabilities_title">Works on what OCR apps can\'t</string>
+    <string name="solver_capabilities_body">Word problems, multiple-choice questions, several questions on one page, diagrams, graphs and charts, handwritten working, chemical equations and plain text — solved step by step, not just converted to text.</string>
+    <string name="solver_pick_photo">Solve from a photo</string>
+    <string name="solver_privacy_note">The page goes to the AI only when you tap Solve. Nothing is stored on our servers.</string>
+    <string name="solver_text_hint">…or type the question here</string>
+    <string name="solver_text_label">Your question</string>
+    <string name="solver_solve">Solve step by step</string>
+    <string name="solver_reading">Reading the whole page…</string>
+    <string name="solver_solving">Working through it…</string>
+    <string name="solver_result_title">Here\'s the solution</string>
+    <string name="solver_problem_count">%1$d problems</string>
+    <string name="solver_problem_label">Problem %1$d</string>
+    <string name="solver_answer_label">Answer</string>
+    <string name="solver_working_label">Working</string>
+    <string name="solver_make_cards">Make flashcards from this</string>
+    <string name="solver_cards_generating">Making flashcards…</string>
+    <string name="solver_cards_failed">Flashcards didn\'t come through — the solution above is unaffected.</string>
+    <plurals name="solver_cards_title">
+        <item quantity="one">%1$d flashcard created</item>
+        <item quantity="other">%1$d flashcards created</item>
+    </plurals>
+    <string name="solver_solve_another">Solve another</string>
+    <string name="solver_failed_title">We couldn\'t solve that</string>
+    <string name="solver_failed_body">Check your connection and try again — or type the question instead.</string>
+    <string name="solver_photo_failed_title">That photo couldn\'t be read</string>
+    <string name="solver_photo_failed_body">Try a different photo with the whole question in frame, or type it instead.</string>
+    <string name="solver_too_little">Add a little more of the question</string>
+    <string name="solver_quota_blocked_body">You\'ve used today\'s free solves. They reset at midnight — or watch a short ad in the dashboard for bonus solves.</string>
+    <string name="solver_dismiss">Got it</string>
+    <string name="paywall_back_to_dashboard">Back to dashboard</string>
+    <string name="voice_notes_done">Done</string>
+    <string name="cd_solver_photo">Open the photo picker to solve a problem</string>
 
     <!-- Rewarded scan offer (bottom sheet) -->
     <string name="ads_rewarded_title">Need more scans today?</string>
@@ -268,7 +277,7 @@
     <string name="voice_notes_intro">Record a lecture or read your notes aloud. Speech is transcribed on your device — nothing leaves your phone until you tap Generate.</string>
     <string name="voice_notes_allow_mic">Allow microphone</string>
     <string name="voice_notes_mic_denied">The microphone is off. Enable it in Settings to record lectures.</string>
-    <string name="voice_notes_unsupported">This device can\'t transcribe speech on-device. Paste your notes in Scan instead.</string>
+    <string name="voice_notes_unsupported">This device can\'t transcribe speech on-device. Type your notes in the Tutor instead.</string>
     <string name="voice_notes_recording">Recording…</string>
     <string name="voice_notes_speak_now">Listening…</string>
     <string name="voice_notes_stop">Stop recording</string>
@@ -343,5 +352,4 @@
     <string name="cd_back">Back</string>
     <string name="cd_citation_verified">Citation verified against your source</string>
     <string name="cd_citation_unsupported">No source found for this statement</string>
-    <string name="cd_scan_camera">Open camera to scan notes</string>
 </resources>

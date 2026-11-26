@@ -34,6 +34,9 @@ enum class AiTask(val telemetryName: String) {
     FLASHCARDS("flashcards"),
     QUIZ("quiz"),
     TUTOR_ANSWER("tutor"),
+
+    /** Photo/typed problem → worked solution (see [ProblemSolver]). */
+    PROBLEM_SOLVE("solve"),
 }
 
 /** Raw model output, before grounding validation. Never rendered directly. */
@@ -180,6 +183,38 @@ data class TutorResponse(
     val serverRequestId: String? = null,
 )
 
+// ---- problem solving (vision) -----------------------------------------------------------
+
+/**
+ * A photo of a problem. Base64 keeps the contract pure-JVM and transport-agnostic; the app
+ * downscales before encoding and the server rejects oversized payloads.
+ */
+data class ProblemImage(
+    val mimeType: String,
+    val base64: String,
+)
+
+/**
+ * Solver request: a photo, a typed question, or both. Nothing here is grounded in the student's
+ * scanned material — solving is about the page in front of them, not their notes — so no
+ * [SourceChunk] context is carried and the answer is never presented as a citation.
+ */
+data class SolveRequest(
+    val userId: UserId,
+    val subjectId: SubjectId,
+    val question: String? = null,
+    val image: ProblemImage? = null,
+    val languageTag: String,
+    val clientRequestId: String,
+)
+
+data class SolveResponse(
+    /** Parsed `PROBLEM / ANSWER / WORKING` blocks; at least one entry for a non-empty answer. */
+    val problems: List<SolvedProblem>,
+    val generation: RawGeneration,
+    val serverRequestId: String? = null,
+)
+
 // ---- the port --------------------------------------------------------------------------
 
 /**
@@ -194,6 +229,12 @@ interface AiClient {
     suspend fun generateFlashcards(request: FlashcardGenerationRequest): Outcome<FlashcardGenerationResponse>
     suspend fun generateQuiz(request: QuizGenerationRequest): Outcome<QuizGenerationResponse>
     suspend fun answerTutorQuestion(request: TutorRequest): Outcome<TutorResponse>
+
+    /**
+     * Solves the problems on a photographed page (or a typed question). Multimodal by design:
+     * the image itself goes to the model, so diagrams, charts and layout survive the trip.
+     */
+    suspend fun solveProblem(request: SolveRequest): Outcome<SolveResponse>
 }
 
 /** Timestamp helper so pipelines stay testable. */

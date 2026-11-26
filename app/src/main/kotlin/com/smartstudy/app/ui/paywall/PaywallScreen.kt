@@ -144,7 +144,7 @@ fun PaywallScreen(
                     Text(stringResource(R.string.error_retry))
                 }
                 TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(stringResource(R.string.scan_back_to_dashboard))
+                    Text(stringResource(R.string.paywall_back_to_dashboard))
                 }
             }
 
@@ -179,7 +179,7 @@ fun PaywallScreen(
                     }
                 }
                 TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(stringResource(R.string.scan_back_to_dashboard))
+                    Text(stringResource(R.string.paywall_back_to_dashboard))
                 }
             }
 

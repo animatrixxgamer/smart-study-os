@@ -124,11 +124,6 @@
     <string name="auth_gate_new_here">नए हैं? साइन अप करें</string>
     <string name="auth_gate_have_account">खाता है? साइन इन करें</string>
     <string name="auth_consent_prefix">साइन अप करके आप इनसे सहमत होते हैं:</string>
-    <string name="scan_organizing">AI टेक्स्ट साफ़ कर रहा है…</string>
-    <string name="scan_solve">AI से हल करें</string>
-    <string name="scan_export_pdf">PDF रूप में निर्यात करें</string>
-    <string name="scan_solution_title">हल</string>
-    <string name="scan_ai_organized_note">AI से साफ़ किया गया — जांचें और गलती सुधारें।</string>
     <string name="auth_gate_forgot_password">पासवर्ड भूल गए?</string>
     <string name="auth_gate_reset_sent_title">अपना इनबॉक्स देखें</string>
     <string name="auth_gate_reset_sent_body">अगर %1$s के लिए खाता मौजूद है, तो रीसेट लिंक रास्ते में है।</string>

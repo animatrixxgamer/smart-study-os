@@ -124,11 +124,6 @@
     <string name="auth_gate_new_here">初めてですか？登録する</string>
     <string name="auth_gate_have_account">アカウントをお持ちですか？ログイン</string>
     <string name="auth_consent_prefix">サインアップすると、以下に同意したものとみなされます</string>
-    <string name="scan_organizing">AIがテキストを整えています…</string>
-    <string name="scan_solve">AIで解く</string>
-    <string name="scan_export_pdf">PDFとして書き出す</string>
-    <string name="scan_solution_title">解答</string>
-    <string name="scan_ai_organized_note">AIで整えました。確認して間違いを直してください。</string>
     <string name="auth_gate_forgot_password">パスワードをお忘れですか？</string>
     <string name="auth_gate_reset_sent_title">メールを確認してください</string>
     <string name="auth_gate_reset_sent_body">%1$s のアカウントが存在すれば、リセット用のリンクを送信しました。</string>

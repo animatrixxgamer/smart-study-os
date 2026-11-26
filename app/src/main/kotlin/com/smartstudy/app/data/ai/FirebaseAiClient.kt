@@ -1,5 +1,6 @@
 package com.smartstudy.app.data.ai
 
+import android.util.Base64
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -14,12 +15,16 @@ import com.smartstudy.core.ai.FlashcardGenerationRequest
 import com.smartstudy.core.ai.FlashcardGenerationResponse
 import com.smartstudy.core.ai.NoteGenerationRequest
 import com.smartstudy.core.ai.NoteGenerationResponse
+import com.smartstudy.core.ai.ProblemImage
+import com.smartstudy.core.ai.ProblemSolver
 import com.smartstudy.core.ai.QuizGenerationRequest
 import com.smartstudy.core.ai.QuizGenerationResponse
 import com.smartstudy.core.ai.RawClaim
 import com.smartstudy.core.ai.RawCitation
 import com.smartstudy.core.ai.RawFlashcard
 import com.smartstudy.core.ai.RawQuizQuestion
+import com.smartstudy.core.ai.SolveRequest
+import com.smartstudy.core.ai.SolveResponse
 import com.smartstudy.core.ai.TutorRequest
 import com.smartstudy.core.ai.TutorResponse
 import com.smartstudy.core.ai.TutorTurn
@@ -126,6 +131,28 @@ class FirebaseAiClient @Inject constructor() : AiClient {
             )
         }
 
+    // ---- solver (vision) -------------------------------------------------------------------
+
+    override suspend fun solveProblem(request: SolveRequest): Outcome<SolveResponse> {
+        val prompt = buildString {
+            append(ProblemSolver.SYSTEM_PROMPT)
+            append("\n\nTASK:\n")
+            append(ProblemSolver.userPrompt(request.languageTag, request.question))
+        }
+        return complete(prompt = prompt, image = request.image) { text ->
+            SolveResponse(
+                problems = ProblemSolver.parse(text),
+                // Not grounded in the student's material: a solution is a new answer, not a quote.
+                generation = singleClaimGeneration(
+                    task = AiTask.PROBLEM_SOLVE,
+                    text = text,
+                    context = emptyList(),
+                    clientRequestId = request.clientRequestId,
+                ),
+            )
+        }
+    }
+
     // ---- engine ----------------------------------------------------------------------------
 
     /**
@@ -138,23 +165,40 @@ class FirebaseAiClient @Inject constructor() : AiClient {
         system: String,
         user: String,
         transform: (String) -> T,
+    ): Outcome<T> {
+        val prompt = buildString {
+            append(system)
+            append("\n\n")
+            if (context.isEmpty()) {
+                appendLine("STUDY MATERIAL: (none provided — say plainly that nothing was found in the student's material)")
+            } else {
+                appendLine("STUDY MATERIAL (cite as [c0], [c1], …):")
+                context.forEachIndexed { index, chunk ->
+                    append("[c$index] ").appendLine(chunk.text.trim())
+                }
+            }
+            append("\nTASK:\n").append(user)
+        }
+        return complete(prompt = prompt, image = null, transform = transform)
+    }
+
+    /**
+     * Multimodal choke point: the same error mapping as [generate], plus one optional image part.
+     * The Firebase SDK converts the bytes to JPEG and attaches them as inline data, so the vision
+     * request carries the page's layout — the reason the solver can read diagrams and whole
+     * worksheets that an OCR-to-text flow loses.
+     */
+    private suspend fun <T> complete(
+        prompt: String,
+        image: ProblemImage?,
+        transform: (String) -> T,
     ): Outcome<T> = withContext(Dispatchers.IO) {
         try {
-            val prompt = buildString {
-                append(system)
-                append("\n\n")
-                if (context.isEmpty()) {
-                    appendLine("STUDY MATERIAL: (none provided — say plainly that nothing was found in the student's material)")
-                } else {
-                    appendLine("STUDY MATERIAL (cite as [c0], [c1], …):")
-                    context.forEachIndexed { index, chunk ->
-                        append("[c$index] ").appendLine(chunk.text.trim())
-                    }
-                }
-                append("\nTASK:\n").append(user)
-            }
             val response = model.generateContent(
-                com.google.firebase.ai.type.content(role = "user") { text(prompt) },
+                com.google.firebase.ai.type.content(role = "user") {
+                    image?.let { inlineData(Base64.decode(it.base64, Base64.DEFAULT), it.mimeType) }
+                    text(prompt)
+                },
             )
             val answer = response.text
             if (answer.isNullOrBlank()) {
