@@ -97,6 +97,7 @@ jobs:
           name: smartstudy-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
 
       # The committed debug keystore signs every debug build, so this SHA-1 is STABLE across
       # runs: register it once in Firebase (Project settings → Your apps → Android →
@@ -171,6 +172,7 @@ jobs:
           name: smartstudy-release-aab
           path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+          retention-days: 7
 
       - name: Upload test results on failure
         if: failure()
