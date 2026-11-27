@@ -179,8 +179,13 @@ jobs:
           EOF
           ./gradlew :app:bundleRelease
 
+      # Non-fatal: Actions artifact storage has a small quota shared per account, and once it
+      # is spent EVERY upload fails. The APK already ships as a Release asset above, so a
+      # quota-blocked AAB/report upload must not turn a green build red. The step still shows
+      # as failed in the log, which is the warning that storage is full.
       - name: Upload signed AAB artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: smartstudy-release-aab
           path: app/build/outputs/bundle/release/app-release.aab
@@ -190,6 +195,7 @@ jobs:
       - name: Upload test results on failure
         if: failure()
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: test-reports
           path: |
@@ -201,6 +207,7 @@ jobs:
       - name: Upload lint results on failure
         if: failure()
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: lint-reports
           path: |
