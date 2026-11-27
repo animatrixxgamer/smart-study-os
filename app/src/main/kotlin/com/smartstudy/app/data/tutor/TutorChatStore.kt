@@ -2,6 +2,7 @@ package com.smartstudy.app.data.tutor
 
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.TutorChatDao
+import com.smartstudy.core.database.TutorConversationSummary
 import com.smartstudy.core.database.TutorMessageEntity
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -16,10 +17,12 @@ data class StoredQuote(val quote: String)
 /**
  * Local-only persistence for the tutor chat.
  *
- * Writes happen on every send (student turn) and every answer (tutor turn), read happens once
- * on init — Room does the disk I/O on its own dispatcher, so nothing here needs Dispatchers.IO.
- * The JSON codec is strict by design: a malformed payload is dropped to `[]`, never crashes
- * the chat.
+ * A chat is a *thread*: one subject, many turns. Writes happen on every send (student turn) and
+ * every answer (tutor turn); the history sheet reads the grouped thread list. Room does the disk
+ * I/O on its own dispatcher, so nothing here needs Dispatchers.IO.
+ *
+ * The JSON codec is strict by design: a malformed payload is dropped to `[]`, never crashes the
+ * chat.
  */
 @Singleton
 class TutorChatStore @Inject constructor(
@@ -33,11 +36,23 @@ class TutorChatStore @Inject constructor(
 
     private val quotesSerializer = ListSerializer(StoredQuote.serializer())
 
-    /** Last [limit] turns in chronological order. */
-    fun observeRecent(limit: Int = MAX_LOADED): kotlinx.coroutines.flow.Flow<List<TutorMessageEntity>> =
-        dao.observeRecent(limit)
+    /** One thread, oldest first. */
+    fun observeConversation(conversationId: String, limit: Int = MAX_LOADED) =
+        dao.observeConversation(conversationId, limit)
 
-    suspend fun saveStudentTurn(id: String, text: String) {
+    /** The history list: every thread with its last activity. */
+    fun observeConversations() = dao.observeConversations()
+
+    /** Snapshot of one thread, used when opening a chat from history. */
+    fun conversation(conversationId: String, limit: Int = MAX_LOADED) =
+        dao.conversation(conversationId, limit)
+
+    suspend fun saveStudentTurn(
+        conversationId: String,
+        subjectId: String,
+        id: String,
+        text: String,
+    ) {
         runCatching {
             dao.insert(
                 TutorMessageEntity(
@@ -47,12 +62,21 @@ class TutorChatStore @Inject constructor(
                     citationsJson = "[]",
                     isUnsourced = false,
                     timestamp = timeProvider.now().toEpochMilli(),
+                    conversationId = conversationId,
+                    subjectId = subjectId,
                 ),
             )
         }
     }
 
-    suspend fun saveTutorTurn(id: String, text: String, quotes: List<String>, unsourced: Boolean) {
+    suspend fun saveTutorTurn(
+        conversationId: String,
+        subjectId: String,
+        id: String,
+        text: String,
+        quotes: List<String>,
+        unsourced: Boolean,
+    ) {
         runCatching {
             dao.insert(
                 TutorMessageEntity(
@@ -65,6 +89,8 @@ class TutorChatStore @Inject constructor(
                     ),
                     isUnsourced = unsourced,
                     timestamp = timeProvider.now().toEpochMilli(),
+                    conversationId = conversationId,
+                    subjectId = subjectId,
                 ),
             )
         }
@@ -77,12 +103,14 @@ class TutorChatStore @Inject constructor(
         emptyList()
     }
 
-    /** "New chat": the current thread is gone for good (local-only, no undo). */
-    suspend fun startNewChat() {
-        runCatching { dao.wipeAll() }
+    /** A fresh thread id. Millis are enough: one chat can only start one thread per millisecond. */
+    fun newConversationId(): String = "chat-${timeProvider.now().toEpochMilli()}"
+
+    suspend fun deleteConversation(conversationId: String) {
+        runCatching { dao.deleteConversation(conversationId) }
     }
 
-    /** Sign-out / account-deletion path. Same table, same irrecoverability. */
+    /** "New chat" from the account sheet: every thread is gone for good (local-only, no undo). */
     suspend fun clearHistory() {
         runCatching { dao.clearHistory() }
     }

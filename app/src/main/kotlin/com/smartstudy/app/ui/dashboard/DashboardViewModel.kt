@@ -41,6 +41,7 @@ class DashboardViewModel @Inject constructor(
     progressStore: ProgressStore,
     private val onboardingStore: OnboardingStore,
     private val examStore: ExamCountdownStore,
+    private val regionStore: com.smartstudy.app.data.region.RegionStore,
     private val accountStore: AccountStore,
     private val progressSyncManager: ProgressSyncManager,
     private val entitlementRepository: EntitlementRepository,
@@ -82,6 +83,22 @@ class DashboardViewModel @Inject constructor(
 
     fun setExam(name: String, date: LocalDate) {
         viewModelScope.launch { examStore.setExam(name, date) }
+    }
+
+    /** Country + target exam; null until chosen at registration or in the account sheet. */
+    val region: StateFlow<com.smartstudy.app.data.region.RegionSelection?> = regionStore.selection
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = null,
+        )
+
+    fun setCountry(code: String) {
+        viewModelScope.launch { regionStore.setCountry(code) }
+    }
+
+    fun setExamBoard(boardId: String?) {
+        viewModelScope.launch { regionStore.setBoard(boardId) }
     }
 
     /** Signed-in profile for the account row; null while signed out. */
@@ -153,6 +170,7 @@ class DashboardViewModel @Inject constructor(
             tutorChatStore.clearHistory()
             runCatching { vaultRepository.clearAll() }
             runCatching { examStore.clear() }
+            runCatching { regionStore.clear() }
             runCatching { onboardingStore.reset() }
             runCatching { premiumSimulator.setEnabled(false) }
             runCatching { entitlementRepository.wipeLocalEntitlements() }

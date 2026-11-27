@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -81,6 +84,7 @@ fun SolverRoute(viewModel: SolverViewModel = hiltViewModel()) {
         onTextChange = viewModel::updateText,
         onPickPhoto = viewModel::solvePhoto,
         onSolve = viewModel::solveText,
+        onChooseSubject = viewModel::chooseSubject,
         onRetry = viewModel::retry,
         onSolveAnother = viewModel::solveAnother,
         onDismissError = viewModel::dismissError,
@@ -98,6 +102,7 @@ fun SolverScreen(
     onSolveAnother: () -> Unit,
     onDismissError: () -> Unit,
     onMakeFlashcards: () -> Unit,
+    onChooseSubject: (com.smartstudy.app.data.subject.StudySubject) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -120,6 +125,7 @@ fun SolverScreen(
                 onTextChange = onTextChange,
                 onPickPhoto = onPickPhoto,
                 onSolve = onSolve,
+                onChooseSubject = onChooseSubject,
             )
 
             is SolverUiState.Solving -> SolvingStep(fromPhoto = state.fromPhoto)
@@ -147,6 +153,7 @@ private fun InputStep(
     onTextChange: (String) -> Unit,
     onPickPhoto: (Uri) -> Unit,
     onSolve: () -> Unit,
+    onChooseSubject: (com.smartstudy.app.data.subject.StudySubject) -> Unit,
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) onPickPhoto(uri)
@@ -197,6 +204,27 @@ private fun InputStep(
                     text = stringResource(R.string.solver_capabilities_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Subject picker. "General" is a real default, not an empty state: most pasted
+        // questions need no filing at all, but a Chemistry equation should not have to pretend
+        // to be General either.
+        Text(
+            text = stringResource(R.string.solver_subject_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(com.smartstudy.app.data.subject.Subjects.ALL, key = { it.id }) { subject ->
+                FilterChip(
+                    selected = subject.id == state.subject.id,
+                    onClick = { onChooseSubject(subject) },
+                    label = { Text(subject.name) },
                 )
             }
         }

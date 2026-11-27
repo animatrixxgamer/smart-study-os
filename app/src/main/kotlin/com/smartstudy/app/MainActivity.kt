@@ -393,17 +393,21 @@ fun DashboardRoute(
     // Account sheet state (identity, clear chat, sign out, debug premium toggle).
     var accountSheetVisible by remember { mutableStateOf(false) }
     val simulatePremium by viewModel.simulatePremium.collectAsStateWithLifecycle()
+    val region by viewModel.region.collectAsStateWithLifecycle()
     com.smartstudy.app.ui.account.AccountSheet(
         visible = accountSheetVisible,
         isDebug = com.smartstudy.app.BuildConfig.DEBUG,
         simulatePremium = simulatePremium,
         signedInName = viewModel.account.collectAsStateWithLifecycle().value?.displayName,
+        region = region,
         onDismiss = { accountSheetVisible = false },
         actions = com.smartstudy.app.ui.account.AccountSheetActions(
             onSignOut = viewModel::signOut,
             onClearChatHistory = viewModel::clearChatHistory,
             onSimulatePremiumChanged = viewModel::setSimulatePremium,
             onDeleteAccount = viewModel::deleteAccount,
+            onCountryChanged = viewModel::setCountry,
+            onExamBoardChanged = viewModel::setExamBoard,
         ),
     )
     // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
@@ -435,6 +439,8 @@ fun DashboardRoute(
             xpForNextLevel = progress.xpForNextLevel,
         ),
         exam = exam,
+        // Country-specific papers offered as one-tap name suggestions in the exam dialog.
+        examSuggestions = region?.examSuggestions ?: emptyList(),
         onSetExam = viewModel::setExam,
         onUpgradeClick = onUpgrade,
         onSolveClick = onSolve,
@@ -472,6 +478,7 @@ sealed interface DashboardState {
 fun DashboardScreen(
     state: DashboardState,
     exam: com.smartstudy.app.data.exam.ExamTarget? = null,
+    examSuggestions: List<String> = emptyList(),
     onSetExam: (String, java.time.LocalDate) -> Unit = { _, _ -> },
     onUpgradeClick: () -> Unit,
     onSolveClick: () -> Unit,
@@ -655,6 +662,7 @@ fun DashboardScreen(
                 com.smartstudy.app.ui.exam.ExamCountdownCard(
                     exam = exam,
                     today = java.time.LocalDate.now(),
+                    suggestions = examSuggestions,
                     onSetExam = onSetExam,
                     modifier = Modifier.enterAnimation(5),
                 )

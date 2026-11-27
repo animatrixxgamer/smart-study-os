@@ -49,6 +49,12 @@
     <string name="review_show_answer">Show answer</string>
     <string name="review_question_label">Question</string>
     <string name="review_answer_label">Answer</string>
+    <string name="review_mode_quiz">Quiz</string>
+    <string name="review_mode_reading">Reading</string>
+    <string name="review_mode_exam">Exam</string>
+    <string name="review_mode_cbt">CBT</string>
+    <string name="review_reading_next">Next card</string>
+    <string name="review_time_left">%1$s left</string>
     <string name="review_button_again">Again</string>
     <string name="review_button_hard">Hard</string>
     <string name="review_button_good">Good</string>
@@ -139,6 +145,7 @@
     <string name="solver_capabilities_body">Word problems, multiple-choice questions, several questions on one page, diagrams, graphs and charts, handwritten working, chemical equations and plain text — solved step by step, not just converted to text.</string>
     <string name="solver_pick_photo">Solve from a photo</string>
     <string name="solver_privacy_note">The page goes to the AI only when you tap Solve. Nothing is stored on our servers.</string>
+    <string name="solver_subject_label">Subject</string>
     <string name="solver_text_hint">…or type the question here</string>
     <string name="solver_text_label">Your question</string>
     <string name="solver_solve">Solve step by step</string>
@@ -206,7 +213,17 @@
     <!-- Tutor chat -->
     <string name="chat_title">Tutor</string>
     <string name="chat_new_chat">New chat</string>
-    <string name="chat_empty_title">Ask about anything you\'ve scanned</string>
+    <string name="chat_subject_title">What are we studying?</string>
+    <string name="chat_subject_body">Pick a subject for this chat, or type your own. The tutor answers in that subject\'s context and your chats stay grouped by it.</string>
+    <string name="chat_subject_custom_hint">Type a subject (e.g. Further Maths)</string>
+    <string name="chat_subject_start">Start this chat</string>
+    <string name="chat_subject_popular">Or pick one</string>
+    <string name="chat_history_title">Your chats</string>
+    <string name="chat_history_body">Every chat is saved on this device, grouped by subject. Only you can see them.</string>
+    <string name="chat_history_empty">No saved chats yet — start one above.</string>
+    <string name="chat_history_meta">%1$d messages · %2$s</string>
+    <string name="chat_history_delete">Delete chat</string>
+    <string name="chat_empty_title">%1$s tutor</string>
     <string name="chat_empty_body">“Why does the mitochondria produce ATP?” — your notes hold the answer, with sources.</string>
     <string name="chat_input_hint">Ask your notes…</string>
     <string name="cd_chat_send">Send</string>
@@ -255,6 +272,8 @@
     <string name="auth_error_network">You seem offline. Reconnect and try again.</string>
     <string name="auth_error_malformed_email">That email doesn\'t look complete.</string>
     <string name="auth_error_provider_disabled">Sign-in with this method isn\'t enabled for the app yet. We\'re on it — try another way for now.</string>
+    <string name="auth_country_label">Country</string>
+    <string name="auth_country_title">Where do you study?</string>
 
     <!-- Account sheet -->
     <string name="account_signed_out_title">Not signed in</string>
@@ -264,6 +283,14 @@
     <string name="account_sign_out_body">Signs you out and clears local chat history.</string>
     <string name="account_delete_title">Delete account</string>
     <string name="account_delete_body">Deletes your account and all data synced to our servers, plus everything stored on this device. This cannot be undone.</string>
+    <string name="account_region">Country &amp; exams · %1$s</string>
+    <string name="account_region_body">Country and target exam</string>
+    <string name="region_none">Not set</string>
+    <string name="region_dialog_title">Country &amp; exam</string>
+    <string name="region_dialog_body">We use this to suggest your national exams — WAEC, NECO and JAMB in Nigeria, WASSCE in Ghana, KCSE in Kenya, NSC in South Africa, and so on. Nothing is locked to a country.</string>
+    <string name="region_country">Country</string>
+    <string name="region_exam">Target exam</string>
+    <string name="region_done">Done</string>
     <string name="account_simulate_premium">Simulate Premium (debug)</string>
     <string name="account_simulate_premium_body">Test premium screens without a store purchase. Debug builds only.</string>
 

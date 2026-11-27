@@ -79,7 +79,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncQueueEntity::class,
         TutorMessageEntity::class,
     ],
-    version = 3,
+    version = 4,
     // See the migration policy above: export raced between variants in CI ("Empty schema
     // file"). Re-enable only with committed schemas + serial variant execution.
     exportSchema = false,
@@ -144,7 +144,30 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /**
+         * v3 → v4: tutor threads.
+         *
+         * Two nullable columns only — no rebuild, no data loss. Both are nullable precisely so
+         * the `ALTER TABLE` needs no DEFAULT (Room validates the schema, and Kotlin-level
+         * defaults are not part of the declared DDL). Existing rows are backfilled into a single
+         * `legacy` / `general` thread so a student's old chat stays readable.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tutor_messages` ADD COLUMN `conversation_id` TEXT")
+                db.execSQL("ALTER TABLE `tutor_messages` ADD COLUMN `subject_id` TEXT")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_tutor_messages_conversation_id` " +
+                        "ON `tutor_messages` (`conversation_id`)",
+                )
+                db.execSQL(
+                    "UPDATE `tutor_messages` SET `conversation_id` = 'legacy', " +
+                        "`subject_id` = 'general' WHERE `conversation_id` IS NULL",
+                )
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }
 

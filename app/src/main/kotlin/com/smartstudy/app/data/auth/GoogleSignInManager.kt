@@ -14,6 +14,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
 /**
@@ -100,16 +101,27 @@ class GoogleSignInManager(
                 .addOnCompleteListener(activity) { task ->
                     val user = task.result?.user
                     if (task.isSuccessful && user != null) {
-                        activity.lifecycleScope.launch(Dispatchers.IO) {
-                            accountStore.save(
-                                uid = user.uid,
-                                email = user.email,
-                                displayName = user.displayName,
-                                idToken = idToken,
-                            )
+                        // Persist BEFORE reporting success. Reporting first raced the write: the
+                        // auth gate saved its own profile with idToken = null and the backend
+                        // session exchange then had no Google token to spend.
+                        activity.lifecycleScope.launch {
+                            withContext(Dispatchers.IO) {
+                                accountStore.save(
+                                    uid = user.uid,
+                                    email = user.email,
+                                    displayName = user.displayName,
+                                    idToken = idToken,
+                                )
+                            }
+                            onResult(AuthEvent.Success(idToken))
                         }
-                        onResult(AuthEvent.Success)
                     } else {
+                        // Most common real cause: the Android OAuth client's SHA-1 is missing from
+                        // the Firebase project, which surfaces as a generic credential error.
+                        android.util.Log.w(
+                            "GoogleSignIn",
+                            "Firebase credential exchange failed: ${task.exception?.javaClass?.simpleName}: ${task.exception?.message}",
+                        )
                         onResult(AuthEvent.Error())
                     }
                 }
@@ -134,8 +146,8 @@ class GoogleSignInManager(
 }
 
 sealed interface AuthEvent {
-    /** Signed in and profile persisted. */
-    data object Success : AuthEvent
+    /** Signed in and profile persisted. [idToken] is the Google token for the backend exchange. */
+    data class Success(val idToken: String? = null) : AuthEvent
 
     /** The student closed the picker / no account chosen. Not an error. */
     data object Cancelled : AuthEvent

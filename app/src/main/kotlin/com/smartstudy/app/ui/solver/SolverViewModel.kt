@@ -69,7 +69,16 @@ class SolverViewModel @Inject constructor(
 
     /** Local identity until sign-in lands; quota is enforced per server account either way. */
     private val userId = UserId("local-user")
-    private val subjectId = SubjectId("default-subject")
+
+    /**
+     * General by default: a pasted past-question paper is not always "a subject", and blocking
+     * a solve until one is picked would be a worse trade than a useful default. The picker in
+     * the input step changes it, and the choice travels with the request (and the flashcards).
+     */
+    private var subject: com.smartstudy.app.data.subject.StudySubject =
+        com.smartstudy.app.data.subject.Subjects.GENERAL
+
+    private val subjectId: SubjectId get() = SubjectId(subject.id)
 
     private val _state = MutableStateFlow<SolverUiState>(SolverUiState.Input(text = ""))
     val state: StateFlow<SolverUiState> = _state.asStateFlow()
@@ -108,6 +117,13 @@ class SolverViewModel @Inject constructor(
         draftText = text
         val current = _state.value
         if (current is SolverUiState.Input) _state.value = current.copy(text = text)
+    }
+
+    /** Subject for this solve; "General" keeps the old behaviour but is now an explicit choice. */
+    fun chooseSubject(chosen: com.smartstudy.app.data.subject.StudySubject) {
+        subject = chosen
+        val current = _state.value
+        if (current is SolverUiState.Input) _state.value = current.copy(subject = chosen)
     }
 
     /** Photo path: solve the page itself. No OCR, no intermediate text screen. */
@@ -202,12 +218,16 @@ class SolverViewModel @Inject constructor(
     fun solveAnother() {
         lastRequest = null
         draftText = ""
-        _state.value = SolverUiState.Input(text = "", quotaBanner = quotaBannerText())
+        _state.value = SolverUiState.Input(text = "", subject = subject, quotaBanner = quotaBannerText())
     }
 
     /** Leaves the quota-blocked / failure screens without losing the typed question. */
     fun dismissError() {
-        _state.value = SolverUiState.Input(text = currentText(), quotaBanner = quotaBannerText())
+        _state.value = SolverUiState.Input(
+            text = currentText(),
+            subject = subject,
+            quotaBanner = quotaBannerText(),
+        )
     }
 
     private fun runDetached(pending: PendingSolve) {
@@ -349,6 +369,8 @@ class SolverViewModel @Inject constructor(
 sealed interface SolverUiState {
     data class Input(
         val text: String,
+        val subject: com.smartstudy.app.data.subject.StudySubject =
+            com.smartstudy.app.data.subject.Subjects.GENERAL,
         val quotaBanner: String? = null,
     ) : SolverUiState
 

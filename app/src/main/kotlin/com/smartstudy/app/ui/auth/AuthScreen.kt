@@ -1,12 +1,15 @@
 package com.smartstudy.app.ui.auth
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -80,6 +84,7 @@ fun AuthRoute(
         onEmailSignUp = viewModel::signUpWithEmail,
         onForgotPassword = viewModel::sendPasswordReset,
         onDismissResetDialog = viewModel::consumeResetSent,
+        onCountryChange = viewModel::chooseCountry,
     )
 }
 
@@ -91,10 +96,12 @@ fun AuthScreen(
     onEmailSignUp: (String, String) -> Unit,
     onForgotPassword: (String) -> Unit,
     onDismissResetDialog: () -> Unit = {},
+    onCountryChange: (String) -> Unit = {},
 ) {
     var isSignUp by rememberSaveable { mutableStateOf(false) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var showCountryDialog by rememberSaveable { mutableStateOf(false) }
 
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.resetEmailSent) {
@@ -109,13 +116,16 @@ fun AuthScreen(
     // student can actually read it — no one-frame flash.
     val eventMessage = when (val event = state.transientEvent) {
         is AuthEvent.Error -> errorMessageRes(event.key)
+        // "Not configured in this build" is not a failed attempt: say so plainly.
+        is AuthEvent.Unavailable -> R.string.auth_sign_in_unavailable
         else -> null
     }
     // Version-counter shake trigger: an error has a distinct instance each time, so every
     // failure replays the horizontal shake even if the message text repeats.
     var shakeVersion by remember { mutableIntStateOf(0) }
     LaunchedEffect(state.transientEvent) {
-        if (state.transientEvent is AuthEvent.Error) shakeVersion++
+        val event = state.transientEvent
+        if (event is AuthEvent.Error || event is AuthEvent.Unavailable) shakeVersion++
     }
 
     Column(
@@ -158,7 +168,8 @@ fun AuthScreen(
 
         GradientButton(
             text = stringResource(R.string.auth_sign_in_button),
-            icon = Icons.Outlined.Email,
+            // Account icon, not an envelope: the button signs in with Google, not by email.
+            icon = Icons.Outlined.AccountCircle,
             onClick = onGoogleSignIn,
             enabled = !state.busy,
             modifier = Modifier
@@ -166,7 +177,18 @@ fun AuthScreen(
                 .testTag("auth_google"),
         )
 
-        Spacer(Modifier.height(20.dp))
+        // Country at registration: it only drives which national exams we suggest later.
+        TextButton(
+            onClick = { showCountryDialog = true },
+            modifier = Modifier.testTag("auth_country"),
+        ) {
+            Text(
+                text = stringResource(R.string.auth_country_label) + ": " + state.country.name,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.auth_gate_or_email),
             style = MaterialTheme.typography.labelMedium,
@@ -258,6 +280,51 @@ fun AuthScreen(
             Spacer(Modifier.height(8.dp))
             CircularProgressIndicator(modifier = Modifier.size(28.dp))
         }
+    }
+
+    if (showCountryDialog) {
+        AlertDialog(
+            onDismissRequest = { showCountryDialog = false },
+            title = { Text(stringResource(R.string.auth_country_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    com.smartstudy.app.data.region.Regions.COUNTRIES.forEach { country ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onCountryChange(country.code)
+                                    showCountryDialog = false
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = country.code == state.country.code,
+                                onClick = {
+                                    onCountryChange(country.code)
+                                    showCountryDialog = false
+                                },
+                            )
+                            Text(
+                                text = country.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCountryDialog = false }) {
+                    Text(stringResource(R.string.ads_rewarded_dismiss))
+                }
+            },
+        )
     }
 
     if (showResetDialog) {

@@ -3,6 +3,8 @@ package com.smartstudy.app.ui.tutor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.data.auth.AccountStore
+import com.smartstudy.app.data.subject.StudySubject
+import com.smartstudy.app.data.subject.Subjects
 import com.smartstudy.app.data.tutor.TutorChatStore
 import com.smartstudy.core.ai.AiClient
 import com.smartstudy.core.ai.ContextSelector
@@ -30,14 +32,19 @@ import kotlinx.coroutines.launch
 /**
  * Tutor chat state holder.
  *
- * Grounding: the student's own material is retrieved **on-device** — every stored chunk is
- * scored against the question with a light lexical overlap and the top hits (within a token
- * budget) are passed to the [AiClient] as context. The server proxy keeps doing retrieval
- * its own way; the request shape is identical, so the swap is invisible to the UI.
+ * ### A chat is subject-scoped
+ * The old screen hard-coded `SubjectId("default-subject")` and kept one endless thread. Now the
+ * first thing the student does is pick (or type) a subject; that subject is sent with every
+ * request and stored on every turn, so history can be grouped and reopened per thread.
  *
- * Honesty: failures carry the [AppError] taxonomy so the screen can say "no AI connection
- * configured" versus "answer blocked" versus "network down" — and offer a real retry —
- * instead of a bare "couldn't answer".
+ * ### Grounding
+ * The student's own material is retrieved **on-device** — every stored chunk is scored against
+ * the question with a light lexical overlap and the top hits (within a token budget) are passed
+ * to the [AiClient] as context.
+ *
+ * ### Honesty
+ * Failures carry the [AppError] taxonomy so the screen can say "no AI connection configured"
+ * versus "answer blocked" versus "network down" — and offer a real retry.
  */
 @HiltViewModel
 class TutorViewModel @Inject constructor(
@@ -66,11 +73,26 @@ class TutorViewModel @Inject constructor(
         val canRetry: Boolean get() = failed && (errorKey == null || RETRYABLE_KEYS.contains(errorKey))
     }
 
-    private val _messages = MutableStateFlow<List<Message>>(emptyList())
-    val messages: StateFlow<List<Message>> = _messages.asStateFlow()
+    /** One past thread, ready for the history sheet. */
+    data class ChatSummary(
+        val id: String,
+        val subject: StudySubject,
+        val lastAtMillis: Long,
+        val messageCount: Int,
+    )
 
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    data class UiState(
+        /** Null until the student picks a subject: the screen shows the picker. */
+        val subject: StudySubject? = null,
+        val conversationId: String = "",
+        val messages: List<Message> = emptyList(),
+        val chats: List<ChatSummary> = emptyList(),
+        val busy: Boolean = false,
+        val historyOpen: Boolean = false,
+    )
+
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Last N turns only — the server re-budgets context per question. */
     private var history: List<TutorTurn> = emptyList()
@@ -79,40 +101,93 @@ class TutorViewModel @Inject constructor(
     private var lastQuestion: String? = null
 
     init {
-        // Load the last MAX_LOADED messages from Room once; writes below keep the UI current.
+        // The history list is live: every turn written below re-emits the grouped threads.
         viewModelScope.launch {
-            val entities = chatStore.observeRecent(TutorChatStore.MAX_LOADED).first()
-            _messages.value = entities.map { it.toMessage() }
-            history = entities.mapNotNull { entity ->
-                when (entity.role) {
-                    TutorChatStore.ROLE_STUDENT -> TutorTurn(TutorTurn.Role.STUDENT, entity.text)
-                    TutorChatStore.ROLE_TUTOR -> TutorTurn(TutorTurn.Role.TUTOR, entity.text)
-                    else -> null
-                }
-            }.takeLast(MAX_HISTORY_TURNS)
+            chatStore.observeConversations().collect { rows ->
+                _state.value = _state.value.copy(
+                    chats = rows.map { row ->
+                        ChatSummary(
+                            id = row.conversationId,
+                            subject = Subjects.byId(row.subjectId),
+                            lastAtMillis = row.lastAt,
+                            messageCount = row.messageCount,
+                        )
+                    },
+                )
+            }
         }
     }
 
-    private fun TutorMessageEntity.toMessage() = Message(
-        id = id,
-        fromStudent = role == TutorChatStore.ROLE_STUDENT,
-        text = text,
-        unsourced = isUnsourced,
-        sourceQuotes = chatStore.decodeQuotes(citationsJson),
-    )
+    /** Starts a new thread about [subject]. */
+    fun chooseSubject(subject: StudySubject) {
+        if (_state.value.busy) return
+        history = emptyList()
+        lastQuestion = null
+        _state.value = _state.value.copy(
+            subject = subject,
+            conversationId = chatStore.newConversationId(),
+            messages = emptyList(),
+            historyOpen = false,
+        )
+    }
 
-    fun newChat() {
+    /** Reopens a thread from history. */
+    fun openChat(conversationId: String) {
+        if (_state.value.busy || conversationId.isBlank()) return
         viewModelScope.launch {
-            chatStore.startNewChat()
-            _messages.value = emptyList()
-            history = emptyList()
-            lastQuestion = null
+            val entities = chatStore.conversation(conversationId).first()
+            val subject = Subjects.byId(entities.firstOrNull()?.subjectId ?: Subjects.GENERAL.id)
+            history = entities.mapNotNull { entity -> entity.toTurn() }.takeLast(MAX_HISTORY_TURNS)
+            lastQuestion = entities.lastOrNull { it.role == TutorChatStore.ROLE_STUDENT }?.text
+            _state.value = _state.value.copy(
+                subject = subject,
+                conversationId = conversationId,
+                messages = entities.map { it.toMessage() },
+                historyOpen = false,
+            )
         }
+    }
+
+    /** Same subject, empty thread. Past threads stay in history. */
+    fun newChat() {
+        val subject = _state.value.subject ?: return
+        chooseSubject(subject)
+    }
+
+    fun deleteChat(conversationId: String) {
+        viewModelScope.launch {
+            chatStore.deleteConversation(conversationId)
+            if (_state.value.conversationId == conversationId) {
+                _state.value = _state.value.copy(
+                    subject = null,
+                    conversationId = "",
+                    messages = emptyList(),
+                )
+                history = emptyList()
+                lastQuestion = null
+            }
+        }
+    }
+
+    /** Back to the picker; the current thread stays saved. */
+    fun changeSubject() {
+        if (_state.value.busy) return
+        _state.value = _state.value.copy(subject = null, historyOpen = false)
+        history = emptyList()
+        lastQuestion = null
+    }
+
+    fun toggleHistory() {
+        _state.value = _state.value.copy(historyOpen = !_state.value.historyOpen)
+    }
+
+    fun closeHistory() {
+        if (_state.value.historyOpen) _state.value = _state.value.copy(historyOpen = false)
     }
 
     fun send(question: String) {
         val trimmed = question.trim()
-        if (trimmed.isEmpty() || _busy.value) return
+        if (trimmed.isEmpty() || _state.value.busy) return
         lastQuestion = trimmed
         ask(trimmed)
     }
@@ -120,22 +195,32 @@ class TutorViewModel @Inject constructor(
     /** Re-asks the last student question after a failure (Retry button). */
     fun retryLast() {
         val question = lastQuestion ?: return
-        if (_busy.value) return
+        if (_state.value.busy) return
         ask(question)
     }
 
     private fun ask(question: String) {
-        val studentMessage = Message(id = "q${timeProvider.now().toEpochMilli()}", fromStudent = true, text = question)
-        _messages.value = _messages.value + studentMessage
-        viewModelScope.launch { chatStore.saveStudentTurn(studentMessage.id, question) }
+        val subject = _state.value.subject ?: return
+        val conversationId = _state.value.conversationId.ifBlank {
+            chatStore.newConversationId().also { _state.value = _state.value.copy(conversationId = it) }
+        }
+        val studentMessage = Message(
+            id = "q${timeProvider.now().toEpochMilli()}",
+            fromStudent = true,
+            text = question,
+        )
+        _state.value = _state.value.copy(messages = _state.value.messages + studentMessage)
         viewModelScope.launch {
-            _busy.value = true
+            chatStore.saveStudentTurn(conversationId, subject.id, studentMessage.id, question)
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
             val profile = accountStore.profile.first()
             val context = retrieve(question)
             val response = aiClient.answerTutorQuestion(
                 TutorRequest(
                     userId = UserId(profile?.uid ?: "local-user"),
-                    subjectId = SubjectId("default-subject"),
+                    subjectId = SubjectId(subject.id),
                     context = context,
                     question = question,
                     history = history.takeLast(MAX_HISTORY_TURNS),
@@ -160,8 +245,12 @@ class TutorViewModel @Inject constructor(
                         isNew = true,
                     )
                     // Only the newest answer types itself in; earlier ones render statically.
-                    _messages.value = _messages.value.map { it.copy(isNew = false) } + tutorMessage
+                    _state.value = _state.value.copy(
+                        messages = _state.value.messages.map { it.copy(isNew = false) } + tutorMessage,
+                    )
                     chatStore.saveTutorTurn(
+                        conversationId = conversationId,
+                        subjectId = subject.id,
                         id = tutorMessage.id,
                         text = answerText,
                         quotes = quotes,
@@ -172,17 +261,33 @@ class TutorViewModel @Inject constructor(
                 }
 
                 is Outcome.Failure -> {
-                    _messages.value = _messages.value + Message(
-                        id = "e${timeProvider.now().toEpochMilli()}",
-                        fromStudent = false,
-                        text = "",
-                        failed = true,
-                        errorKey = response.error.key,
+                    _state.value = _state.value.copy(
+                        messages = _state.value.messages + Message(
+                            id = "e${timeProvider.now().toEpochMilli()}",
+                            fromStudent = false,
+                            text = "",
+                            failed = true,
+                            errorKey = response.error.key,
+                        ),
                     )
                 }
             }
-            _busy.value = false
+            _state.value = _state.value.copy(busy = false)
         }
+    }
+
+    private fun TutorMessageEntity.toMessage() = Message(
+        id = id,
+        fromStudent = role == TutorChatStore.ROLE_STUDENT,
+        text = text,
+        unsourced = isUnsourced,
+        sourceQuotes = chatStore.decodeQuotes(citationsJson),
+    )
+
+    private fun TutorMessageEntity.toTurn(): TutorTurn? = when (role) {
+        TutorChatStore.ROLE_STUDENT -> TutorTurn(TutorTurn.Role.STUDENT, text)
+        TutorChatStore.ROLE_TUTOR -> TutorTurn(TutorTurn.Role.TUTOR, text)
+        else -> null
     }
 
     /**

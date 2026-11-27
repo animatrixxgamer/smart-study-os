@@ -4,6 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.smartstudy.app.data.study.StudyMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import com.smartstudy.app.ui.animation.confettiBurst
@@ -30,6 +33,8 @@ import androidx.compose.material.icons.outlined.ReportProblem
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.South
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -62,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.stateIn
 import com.smartstudy.app.R
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
@@ -149,12 +155,28 @@ class ReviewViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val progressStore: com.smartstudy.app.data.progress.ProgressStore,
     private val shareRenderer: com.smartstudy.app.ui.share.FlashcardShareRenderer,
+    private val studyModeStore: com.smartstudy.app.data.study.StudyModeStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ReviewUiState>(ReviewUiState.Loading)
     val state: StateFlow<ReviewUiState> = _state.asStateFlow()
+
+    /**
+     * Quiz / Reading / Exam / CBT. The scheduler is identical in all four — only the way each
+     * card is presented changes, so switching mode never changes what is due tomorrow.
+     */
+    val mode: StateFlow<com.smartstudy.app.data.study.StudyMode> = studyModeStore.mode
+        .stateIn(
+            scope = viewModelScope,
+            started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000),
+            initialValue = com.smartstudy.app.data.study.StudyMode.QUIZ,
+        )
+
+    fun setMode(newMode: com.smartstudy.app.data.study.StudyMode) {
+        viewModelScope.launch { studyModeStore.setMode(newMode) }
+    }
 
     private var cardStartedAt: Instant = timeProvider.now()
 
@@ -302,6 +324,7 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
     // Lifecycle-aware collection: stops collecting when the screen is not visible, so an
     // in-flight review stream does not keep the ViewModel busy in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.load() }
 
     // Micro-reward: a "+N XP" label floats up after each successful grade. Version-keyed so
@@ -312,6 +335,8 @@ fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
     Box(modifier = Modifier.fillMaxSize()) {
         ReviewScreen(
             state = state,
+            mode = mode,
+            onModeChange = viewModel::setMode,
             onReveal = viewModel::revealAnswer,
             onRate = { rating ->
                 xpFloatVersion++
@@ -358,6 +383,8 @@ fun ReviewScreen(
     onRate: (Rating) -> Unit,
     onReviewAhead: () -> Unit,
     onShare: () -> Unit = {},
+    mode: com.smartstudy.app.data.study.StudyMode = com.smartstudy.app.data.study.StudyMode.QUIZ,
+    onModeChange: (com.smartstudy.app.data.study.StudyMode) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -366,6 +393,8 @@ fun ReviewScreen(
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        ModeSelector(mode = mode, onModeChange = onModeChange)
+
         when (state) {
             ReviewUiState.Loading -> {
                 Spacer(Modifier.height(16.dp))
@@ -377,6 +406,7 @@ fun ReviewScreen(
 
             is ReviewUiState.Reviewing -> ReviewingCard(
                 state = state,
+                mode = mode,
                 onReveal = onReveal,
                 onRate = onRate,
                 onShare = onShare,
@@ -462,9 +492,46 @@ private fun humanizedNextDue(due: Instant): String {
     }
 }
 
+/**
+ * The four study modes as one scrollable chip row. Quiz is the default so nothing changes for a
+ * student who never touches it; Reading, Exam and CBT are opt-in pacing, not a different app.
+ */
+@Composable
+private fun ModeSelector(
+    mode: com.smartstudy.app.data.study.StudyMode,
+    onModeChange: (com.smartstudy.app.data.study.StudyMode) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        com.smartstudy.app.data.study.StudyMode.entries.forEach { candidate ->
+            FilterChip(
+                selected = candidate == mode,
+                onClick = { onModeChange(candidate) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (candidate) {
+                                com.smartstudy.app.data.study.StudyMode.QUIZ -> R.string.review_mode_quiz
+                                com.smartstudy.app.data.study.StudyMode.READING -> R.string.review_mode_reading
+                                com.smartstudy.app.data.study.StudyMode.EXAM -> R.string.review_mode_exam
+                                com.smartstudy.app.data.study.StudyMode.CBT -> R.string.review_mode_cbt
+                            },
+                        ),
+                    )
+                },
+            )
+        }
+    }
+}
+
 @Composable
 private fun ReviewingCard(
     state: ReviewUiState.Reviewing,
+    mode: com.smartstudy.app.data.study.StudyMode,
     onReveal: () -> Unit,
     onRate: (Rating) -> Unit,
     onShare: () -> Unit,
@@ -498,26 +565,114 @@ private fun ReviewingCard(
         }
     }
 
-    FlipCard(
-        showingBack = state.showingAnswer,
-        front = {
-            QuestionFace(
-                label = stringResource(R.string.review_question_label),
-                text = state.card.front,
-                onReveal = onReveal,
-            )
-        },
-        back = {
-            AnswerFace(
-                label = stringResource(R.string.review_answer_label),
-                text = state.card.back,
-                support = state.card.support,
-            )
-        },
-    )
+    // Exam and CBT are timed per card; the badge auto-marks the card for review when time runs
+    // out, which is what an unanswered exam question deserves (it comes back sooner).
+    if (mode.isTimed) {
+        TimedBadge(
+            totalSeconds = mode.secondsPerCard,
+            cardKey = state.card.flashcardId.toString(),
+            onExpire = { onRate(Rating.AGAIN) },
+        )
+    }
 
-    if (state.showingAnswer) {
-        RatingButtons(labels = state.card.intervalLabels, onRate = onRate)
+    if (mode == com.smartstudy.app.data.study.StudyMode.READING) {
+        // Reading mode: no testing, no grading decision — read both sides, move on. The card is
+        // still rescheduled (Good), because a card you read is a card you have seen.
+        QuestionFace(
+            label = stringResource(R.string.review_question_label),
+            text = state.card.front,
+            onReveal = {},
+            showReveal = false,
+        )
+        AnswerFace(
+            label = stringResource(R.string.review_answer_label),
+            text = state.card.back,
+            support = state.card.support,
+        )
+        GradientButton(
+            text = stringResource(R.string.review_reading_next),
+            icon = Icons.Outlined.South,
+            onClick = { onRate(Rating.GOOD) },
+            modifier = Modifier.enterAnimation(2),
+        )
+    } else {
+        FlipCard(
+            showingBack = state.showingAnswer,
+            front = {
+                QuestionFace(
+                    label = stringResource(R.string.review_question_label),
+                    text = state.card.front,
+                    onReveal = onReveal,
+                )
+            },
+            back = {
+                AnswerFace(
+                    label = stringResource(R.string.review_answer_label),
+                    text = state.card.back,
+                    support = state.card.support,
+                )
+            },
+        )
+
+        if (state.showingAnswer) {
+            RatingButtons(
+                labels = if (mode.showsIntervalHints) state.card.intervalLabels else emptyMap(),
+                onRate = onRate,
+            )
+        }
+    }
+}
+
+/**
+ * Countdown for exam/CBT pacing. Keyed on the card so each new card gets a fresh clock, and
+ * [onExpire] fires at most once per card even if the student taps at the same moment.
+ */
+@Composable
+private fun TimedBadge(
+    totalSeconds: Int,
+    cardKey: String,
+    onExpire: () -> Unit,
+) {
+    var remaining by remember(cardKey) { mutableIntStateOf(totalSeconds) }
+    var expired by remember(cardKey) { mutableStateOf(false) }
+    LaunchedEffect(cardKey) {
+        while (remaining > 0) {
+            kotlinx.coroutines.delay(1_000)
+            remaining -= 1
+        }
+        if (!expired) {
+            expired = true
+            onExpire()
+        }
+    }
+    val label = String.format(
+        java.util.Locale.getDefault(),
+        "%d:%02d",
+        remaining / 60,
+        remaining % 60,
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (remaining <= 10) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Icon(
+            Icons.Outlined.Timer,
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.review_time_left, label),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -551,7 +706,12 @@ private fun FlipCard(
 }
 
 @Composable
-private fun QuestionFace(label: String, text: String, onReveal: () -> Unit) {
+private fun QuestionFace(
+    label: String,
+    text: String,
+    onReveal: () -> Unit,
+    showReveal: Boolean = true,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -572,12 +732,14 @@ private fun QuestionFace(label: String, text: String, onReveal: () -> Unit) {
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(8.dp))
-        GradientButton(
-            text = stringResource(R.string.review_show_answer),
-            icon = Icons.AutoMirrored.Outlined.Help,
-            onClick = onReveal,
-        )
+        if (showReveal) {
+            Spacer(Modifier.height(8.dp))
+            GradientButton(
+                text = stringResource(R.string.review_show_answer),
+                icon = Icons.AutoMirrored.Outlined.Help,
+                onClick = onReveal,
+            )
+        }
     }
 }
 

@@ -1,10 +1,5 @@
 package com.smartstudy.app.ui.tutor
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,18 +16,25 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,10 +43,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -55,43 +57,201 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
-import com.smartstudy.app.ui.animation.pressable
+import com.smartstudy.app.data.subject.StudySubject
+import com.smartstudy.app.data.subject.Subjects
 import com.smartstudy.app.ui.animation.floatIn
+import com.smartstudy.app.ui.animation.pressable
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.enterAnimation
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * Tutor chat: the student asks, the answers must come from their own material.
+ * Tutor chat: pick a subject, then ask. Answers are grounded in the student's material.
  *
  * Trust rules baked into the UI:
  *  - every tutor bubble shows where the answer came from (verbatim quote cards), or
  *  - an explicit banner when the answer was **not** found in the material — the honest fallback,
  *    because a confident-sounding hallucination is worse than an admitted general answer.
+ *
+ * A chat now belongs to one subject and one thread. Past threads are one tap away in the history
+ * sheet, so switching from Chemistry to Government no longer buries yesterday's questions.
  */
 @Composable
 fun TutorRoute(viewModel: TutorViewModel = hiltViewModel()) {
-    val messages by viewModel.messages.collectAsStateWithLifecycle()
-    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     TutorScreen(
-        messages = messages,
-        busy = busy,
+        state = state,
         onSend = viewModel::send,
         onRetryMessage = viewModel::retryLast,
         onNewChat = viewModel::newChat,
+        onChooseSubject = viewModel::chooseSubject,
+        onChangeSubject = viewModel::changeSubject,
+        onOpenChat = viewModel::openChat,
+        onDeleteChat = viewModel::deleteChat,
+        onToggleHistory = viewModel::toggleHistory,
+        onCloseHistory = viewModel::closeHistory,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorScreen(
-    messages: List<TutorViewModel.Message>,
-    busy: Boolean,
+    state: TutorViewModel.UiState,
     onSend: (String) -> Unit,
     onRetryMessage: () -> Unit = {},
     onNewChat: () -> Unit = {},
+    onChooseSubject: (StudySubject) -> Unit = {},
+    onChangeSubject: () -> Unit = {},
+    onOpenChat: (String) -> Unit = {},
+    onDeleteChat: (String) -> Unit = {},
+    onToggleHistory: () -> Unit = {},
+    onCloseHistory: () -> Unit = {},
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        val subject = state.subject
+        if (subject == null) {
+            SubjectPicker(
+                chats = state.chats,
+                onChooseSubject = onChooseSubject,
+                onOpenChat = onOpenChat,
+                onDeleteChat = onDeleteChat,
+            )
+        } else {
+            ChatView(
+                state = state,
+                subject = subject,
+                onSend = onSend,
+                onRetryMessage = onRetryMessage,
+                onNewChat = onNewChat,
+                onChangeSubject = onChangeSubject,
+                onToggleHistory = onToggleHistory,
+            )
+        }
+    }
+
+    if (state.historyOpen) {
+        ModalBottomSheet(onDismissRequest = onCloseHistory) {
+            HistorySheet(
+                chats = state.chats,
+                activeId = state.conversationId,
+                onOpenChat = onOpenChat,
+                onDeleteChat = onDeleteChat,
+            )
+        }
+    }
+}
+
+/** First screen of the tab: the student must say what they are studying. */
+@Composable
+private fun SubjectPicker(
+    chats: List<TutorViewModel.ChatSummary>,
+    onChooseSubject: (StudySubject) -> Unit,
+    onOpenChat: (String) -> Unit,
+    onDeleteChat: (String) -> Unit,
+) {
+    var custom by rememberSaveable { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Spacer(Modifier.size(12.dp))
+        Text(
+            text = stringResource(R.string.chat_subject_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.chat_subject_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        OutlinedTextField(
+            value = custom,
+            onValueChange = { custom = it },
+            label = { Text(stringResource(R.string.chat_subject_custom_hint)) },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("chat_subject_custom"),
+        )
+        GradientButton(
+            text = stringResource(R.string.chat_subject_start),
+            icon = Icons.Outlined.AutoAwesome,
+            onClick = { onChooseSubject(Subjects.custom(custom)) },
+            enabled = custom.trim().length >= 2,
+            modifier = Modifier.testTag("chat_subject_start"),
+        )
+
+        Text(
+            text = stringResource(R.string.chat_subject_popular),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        // Chips wrap in a simple column-of-rows layout: no experimental FlowRow dependency.
+        Subjects.ALL.chunked(2).forEachIndexed { rowIndex, pair ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .floatIn(index = rowIndex % 4),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { subject ->
+                    AssistChip(
+                        onClick = { onChooseSubject(subject) },
+                        label = { Text(subject.name) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        if (chats.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.chat_history_title),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .semantics { heading() },
+            )
+            chats.take(6).forEach { chat ->
+                ChatHistoryRow(
+                    chat = chat,
+                    active = false,
+                    onOpen = { onOpenChat(chat.id) },
+                    onDelete = { onDeleteChat(chat.id) },
+                )
+            }
+        }
+
+        Spacer(Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun ChatView(
+    state: TutorViewModel.UiState,
+    subject: StudySubject,
+    onSend: (String) -> Unit,
+    onRetryMessage: () -> Unit,
+    onNewChat: () -> Unit,
+    onChangeSubject: () -> Unit,
+    onToggleHistory: () -> Unit,
 ) {
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val messages = state.messages
+    val busy = state.busy
 
     // Stick to the newest message as the conversation grows.
     LaunchedEffect(messages.size, busy) {
@@ -107,18 +267,28 @@ fun TutorScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 8.dp),
+                .padding(top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(R.string.chat_title),
-                style = MaterialTheme.typography.headlineSmall,
+            // The subject chip is the way back to the picker — one tap, no hidden menu.
+            AssistChip(
+                onClick = onChangeSubject,
+                label = { Text(subject.name, fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
+                    .weight(1f, fill = false)
+                    .testTag("chat_subject_chip"),
             )
-            // "New chat": clears the persisted thread and starts fresh. Disabled mid-turn so a
-            // landing answer cannot resurrect rows the student just wiped.
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onToggleHistory, modifier = Modifier.testTag("chat_history")) {
+                Icon(
+                    Icons.Outlined.History,
+                    contentDescription = stringResource(R.string.chat_history_title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // "New chat": same subject, empty thread. Disabled mid-turn so a landing answer
+            // cannot resurrect rows the student just left behind.
             IconButton(
                 onClick = onNewChat,
                 enabled = !busy && messages.isNotEmpty(),
@@ -139,6 +309,7 @@ fun TutorScreen(
         if (messages.isEmpty()) {
             EmptyChat(
                 modifier = Modifier.weight(1f),
+                subjectName = subject.name,
                 suggestions = listOf(
                     stringResource(R.string.chat_suggested_1),
                     stringResource(R.string.chat_suggested_2),
@@ -181,6 +352,7 @@ fun TutorScreen(
 @Composable
 private fun EmptyChat(
     modifier: Modifier = Modifier,
+    subjectName: String,
     suggestions: List<String>,
     onSuggestion: (String) -> Unit,
 ) {
@@ -207,7 +379,7 @@ private fun EmptyChat(
         }
         Spacer(Modifier.size(14.dp))
         Text(
-            text = stringResource(R.string.chat_empty_title),
+            text = stringResource(R.string.chat_empty_title, subjectName),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.enterAnimation(1),
         )
@@ -233,6 +405,99 @@ private fun EmptyChat(
         }
     }
 }
+
+/** History sheet: every thread, newest first, with its subject and size. */
+@Composable
+private fun HistorySheet(
+    chats: List<TutorViewModel.ChatSummary>,
+    activeId: String,
+    onOpenChat: (String) -> Unit,
+    onDeleteChat: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.chat_history_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.chat_history_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        if (chats.isEmpty()) {
+            Text(
+                text = stringResource(R.string.chat_history_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            chats.forEachIndexed { index, chat ->
+                if (index > 0) HorizontalDivider()
+                ChatHistoryRow(
+                    chat = chat,
+                    active = chat.id == activeId,
+                    onOpen = { onOpenChat(chat.id) },
+                    onDelete = { onDeleteChat(chat.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatHistoryRow(
+    chat: TutorViewModel.ChatSummary,
+    active: Boolean,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = chat.subject.name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(
+                    R.string.chat_history_meta,
+                    chat.messageCount,
+                    formatDay(chat.lastAtMillis),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onDelete) {
+            Icon(
+                Icons.Outlined.DeleteOutline,
+                contentDescription = stringResource(R.string.chat_history_delete),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+private fun formatDay(epochMillis: Long): String =
+    DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+        .format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
 @Composable
 private fun MessageBubble(
@@ -421,4 +686,3 @@ private fun ChatInputRow(
         }
     }
 }
-

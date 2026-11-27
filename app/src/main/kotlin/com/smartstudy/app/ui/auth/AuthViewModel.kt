@@ -27,6 +27,9 @@ data class AuthUiState(
     val signedIn: Boolean = false,
     val resetEmailSent: Boolean = false,
     val transientEvent: AuthEvent? = null,
+    /** Picked on this screen at registration; persisted on success. */
+    val country: com.smartstudy.app.data.region.Country =
+        com.smartstudy.app.data.region.Regions.DEFAULT,
 )
 
 /**
@@ -42,6 +45,7 @@ class AuthViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val accountStore: AccountStore,
     private val onboardingStore: OnboardingStore,
+    private val regionStore: com.smartstudy.app.data.region.RegionStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AuthUiState())
@@ -63,10 +67,13 @@ class AuthViewModel @Inject constructor(
         manager.signIn { event ->
             when (event) {
                 // suspend: needs a coroutine — the Play callback is a plain listener lambda.
-                is AuthEvent.Success -> viewModelScope.launch { onAuthSuccess() }
+                is AuthEvent.Success -> viewModelScope.launch { onAuthSuccess(event.idToken) }
                 is AuthEvent.Cancelled -> _state.value = _state.value.copy(busy = false)
-                is AuthEvent.Unavailable, is AuthEvent.Error -> _state.value =
-                    _state.value.copy(busy = false, transientEvent = AuthEvent.Error(null))
+                // "Not configured" is a different, truthful message from "it failed".
+                is AuthEvent.Unavailable -> _state.value =
+                    _state.value.copy(busy = false, transientEvent = AuthEvent.Unavailable)
+                is AuthEvent.Error -> _state.value =
+                    _state.value.copy(busy = false, transientEvent = AuthEvent.Error(event.key))
             }
         }
     }
@@ -93,6 +100,12 @@ class AuthViewModel @Inject constructor(
 
     fun consumeResetSent() {
         if (_state.value.resetEmailSent) _state.value = _state.value.copy(resetEmailSent = false)
+    }
+
+    /** Country picked at registration; only remembered locally until the next successful sign-in. */
+    fun chooseCountry(code: String) {
+        val country = com.smartstudy.app.data.region.Regions.byCode(code)
+        _state.value = _state.value.copy(country = country)
     }
 
     fun consumeEvent() {
@@ -125,18 +138,23 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    private suspend fun onAuthSuccess() {
+    private suspend fun onAuthSuccess(idToken: String? = null) {
         val user = FirebaseAuth.getInstance().currentUser
         if (user == null) {
             _state.value = _state.value.copy(busy = false, transientEvent = AuthEvent.Error(null))
             return
         }
+        // The Google idToken must survive: the dashboard exchanges it for our own session
+        // tokens. It used to be overwritten with null here, which silently broke sync after
+        // every Google sign-in.
         accountStore.save(
             uid = user.uid,
             email = user.email,
             displayName = user.displayName,
-            idToken = null, // fresh idToken minted per backend call by ProgressSyncManager
+            idToken = idToken,
         )
+        // Country chosen at registration; harmless when the student already set one.
+        regionStore.setCountryIfUnset(_state.value.country.code)
         onboardingStore.markOnboardingSeen()
         _state.value = _state.value.copy(busy = false, signedIn = true)
     }

@@ -47,6 +47,8 @@ fun ExamCountdownCard(
     today: LocalDate,
     onSetExam: (String, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    /** Country's papers (WAEC, NECO, JAMB, WASSCE, KCSE…), offered as name suggestions. */
+    suggestions: List<String> = emptyList(),
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
@@ -139,6 +141,7 @@ fun ExamCountdownCard(
 
     if (showDialog) {
         ExamDatePickerDialog(
+            suggestions = suggestions,
             onDismiss = { showDialog = false },
             onSave = { name, date ->
                 onSetExam(name, date)
@@ -160,6 +163,7 @@ internal fun dailyTarget(daysUntil: Int): Int = when {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExamDatePickerDialog(
+    suggestions: List<String>,
     onDismiss: () -> Unit,
     onSave: (String, LocalDate) -> Unit,
 ) {
@@ -174,6 +178,23 @@ private fun ExamDatePickerDialog(
         title = { Text(stringResource(R.string.exam_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // One-tap national papers for the country picked at sign-up. Tapping fills the
+                // name field; the student can still type any exam (mock, mid-term, JAMB retake).
+                if (suggestions.isNotEmpty()) {
+                    // Chunked rows rather than FlowRow: keeps this file free of experimental
+                    // layout opt-ins and reads identically at phone widths.
+                    suggestions.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { suggestion ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = name == suggestion,
+                                    onClick = { name = suggestion },
+                                    label = { Text(suggestion) },
+                                )
+                            }
+                        }
+                    }
+                }
                 androidx.compose.material3.OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
