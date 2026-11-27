@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
@@ -49,6 +52,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -123,9 +128,9 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         setContent {
-            SmartStudyTheme {
-                AppRoot()
-            }
+            // AppRoot owns the theme (see Settings); wrapping here too would ignore the
+            // student's palette for the first composition.
+            AppRoot()
         }
     }
 }
@@ -157,6 +162,9 @@ enum class Destination(val route: String) {
     /** About: identity, version, developer contact, privacy/terms. */
     ABOUT("about"),
 
+    /** Theme, accent colour, country and exam. Full-screen, reached from the dashboard gear. */
+    SETTINGS("settings"),
+
     /** Voice Notes → Flashcards: record a lecture, transcribe on-device, generate. */
     VOICE_NOTES("voice_notes"),
 }
@@ -174,6 +182,17 @@ private val gateRoutes = setOf(Destination.SPLASH.route, Destination.ONBOARDING.
 
 @Composable
 fun AppRoot() {
+    // Appearance lives here, above everything: light/dark and the accent palette come from
+    // Settings, so the first frame already matches the student's choice.
+    val settingsViewModel: com.smartstudy.app.ui.settings.SettingsViewModel = hiltViewModel()
+    val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
+    SmartStudyTheme(themeMode = settings.themeMode, palette = settings.palette) {
+        AppRootContent()
+    }
+}
+
+@Composable
+private fun AppRootContent() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -230,10 +249,21 @@ fun AppRoot() {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (currentDestination?.route !in gateRoutes) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                // Floating and curved, not a full-width rectangle glued to the screen edge.
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(30.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 3.dp,
+                    shadowElevation = 10.dp,
                 ) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp,
+                    ) {
                     bottomTabs.forEach { destination ->
                         val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
                         val visual = when (destination) {
@@ -279,6 +309,7 @@ fun AppRoot() {
                                 indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             ),
                         )
+                    }
                     }
                 }
             }
@@ -349,6 +380,7 @@ fun AppRoot() {
                     onOpenVault = { navController.navigateWithSlide(Destination.VAULT.route) },
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
                     onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
+                    onOpenSettings = { navController.navigateWithSlide(Destination.SETTINGS.route) },
                 )
             }
             composable(Destination.VAULT.route) {
@@ -356,6 +388,9 @@ fun AppRoot() {
             }
             composable(Destination.ABOUT.route) {
                 com.smartstudy.app.ui.about.AboutRoute(onBack = { navController.popBackStack() })
+            }
+            composable(Destination.SETTINGS.route) {
+                com.smartstudy.app.ui.settings.SettingsRoute(onBack = { navController.popBackStack() })
             }
             composable(Destination.REVIEW.route) { ReviewRoute() }
             composable(Destination.SOLVER.route) { SolverRoute() }
@@ -389,6 +424,7 @@ fun DashboardRoute(
     onOpenVault: () -> Unit,
     onOpenAbout: () -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     // Account sheet state (identity, clear chat, sign out, debug premium toggle).
     var accountSheetVisible by remember { mutableStateOf(false) }
@@ -408,6 +444,7 @@ fun DashboardRoute(
             onDeleteAccount = viewModel::deleteAccount,
             onCountryChanged = viewModel::setCountry,
             onExamBoardChanged = viewModel::setExamBoard,
+            onOpenSettings = onOpenSettings,
         ),
     )
     // The activity-scoped store is bridged into a screen-level manager: Credential Manager's
@@ -447,6 +484,7 @@ fun DashboardRoute(
         onOpenVault = onOpenVault,
         onOpenAbout = onOpenAbout,
         onOpenVoiceNotes = onOpenVoiceNotes,
+        onOpenSettings = onOpenSettings,
         onOpenAccount = { accountSheetVisible = true },
         account = viewModel.account.collectAsStateWithLifecycle().value,
         onSignIn = { signInManager?.signIn(onResult = viewModel::onSignInResult) },
@@ -485,6 +523,7 @@ fun DashboardScreen(
     onOpenVault: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     account: com.smartstudy.app.data.auth.AccountProfile? = null,
     onSignIn: () -> Unit = {},
@@ -534,6 +573,13 @@ fun DashboardScreen(
                 Icon(
                     Icons.Outlined.AccountCircle,
                     contentDescription = stringResource(R.string.cd_avatar),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = stringResource(R.string.cd_settings),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

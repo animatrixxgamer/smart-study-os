@@ -283,6 +283,27 @@
     <string name="account_sign_out_body">Signs you out and clears local chat history.</string>
     <string name="account_delete_title">Delete account</string>
     <string name="account_delete_body">Deletes your account and all data synced to our servers, plus everything stored on this device. This cannot be undone.</string>
+    <!-- Settings / appearance -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_preview">Preview</string>
+    <string name="settings_preview_body">Your accent updates buttons, highlights and the dashboard glow — instantly, no restart.</string>
+    <string name="settings_preview_cta">This is how a button looks</string>
+    <string name="settings_study">Study</string>
+    <string name="settings_version">Retain %1$s</string>
+    <string name="palette_violet">Violet</string>
+    <string name="palette_aqua">Aqua</string>
+    <string name="palette_sunset">Sunset</string>
+    <string name="palette_forest">Forest</string>
+    <string name="palette_rose">Rose</string>
+    <string name="cd_settings">Settings</string>
+    <string name="account_settings_body">Theme, accent colour, country and exams</string>
+
     <string name="account_region">Country &amp; exams · %1$s</string>
     <string name="account_region_body">Country and target exam</string>
     <string name="region_none">Not set</string>

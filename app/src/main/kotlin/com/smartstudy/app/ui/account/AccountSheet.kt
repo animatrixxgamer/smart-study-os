@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.AlertDialog
@@ -48,6 +49,7 @@ data class AccountSheetActions(
     /** Country is a suggestion source for exams, never a lock on features. */
     val onCountryChanged: (String) -> Unit = {},
     val onExamBoardChanged: (String?) -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
 )
 
 /**
@@ -107,6 +109,20 @@ fun AccountSheet(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
 
+            // Everything visual and regional lives on one screen; the sheet keeps it one tap away.
+            SheetAction(
+                icon = Icons.Outlined.Settings,
+                title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.account_settings_body),
+                destructive = false,
+                onClick = {
+                    onDismiss()
+                    actions.onOpenSettings()
+                },
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+
             SheetAction(
                 icon = Icons.Outlined.DeleteSweep,
                 title = stringResource(R.string.account_clear_chat),
@@ -146,7 +162,7 @@ fun AccountSheet(
             )
 
             if (showRegionDialog) {
-                RegionDialog(
+                com.smartstudy.app.ui.settings.RegionPickerDialog(
                     initial = region,
                     onDismiss = { showRegionDialog = false },
                     onCountryChanged = actions.onCountryChanged,
@@ -188,94 +204,6 @@ fun AccountSheet(
             }
         }
     }
-}
-
-/**
- * Country + exam picker. Country first, because a board belongs to exactly one country: picking
- * Ghana drops a previously selected WAEC so the list can never show a mismatched pair.
- */
-@Composable
-private fun RegionDialog(
-    initial: com.smartstudy.app.data.region.RegionSelection?,
-    onDismiss: () -> Unit,
-    onCountryChanged: (String) -> Unit,
-    onExamBoardChanged: (String?) -> Unit,
-) {
-    var country by remember(initial?.country?.code) {
-        mutableStateOf(initial?.country ?: com.smartstudy.app.data.region.Regions.DEFAULT)
-    }
-    var boardId by remember(initial?.board?.id) { mutableStateOf(initial?.board?.id) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.region_dialog_title)) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 440.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    text = stringResource(R.string.region_dialog_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                Text(
-                    text = stringResource(R.string.region_country),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                com.smartstudy.app.data.region.Regions.COUNTRIES.forEach { candidate ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                country = candidate
-                                boardId = null
-                                onCountryChanged(candidate.code)
-                            }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = candidate.code == country.code,
-                            onClick = {
-                                country = candidate
-                                boardId = null
-                                onCountryChanged(candidate.code)
-                            },
-                        )
-                        Text(candidate.name, modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
-
-                if (country.boards.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.region_exam),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
-                    )
-                    country.boards.forEach { board ->
-                        FilterChip(
-                            selected = board.id == boardId,
-                            onClick = {
-                                val next = if (boardId == board.id) null else board.id
-                                boardId = next
-                                onExamBoardChanged(next)
-                            },
-                            label = { Text(board.name) },
-                            modifier = Modifier.padding(vertical = 3.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.region_done)) }
-        },
-    )
 }
 
 @Composable
