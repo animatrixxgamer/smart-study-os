@@ -32,8 +32,13 @@ OCR) · AdMob (rewarded + banner) · Ktor backend for AI proxying and AdMob rewa
    ```
 
 2. GitHub Actions runs automatically on push (`android-ci` workflow): unit tests for all
-   modules, server tests, and it **uploads an installable `app-debug.apk` artifact**.
-   Download it from the run page → *Artifacts*, unzip, sideload onto a device.
+   modules, server tests, and it **publishes an installable `app-debug.apk` as a GitHub
+   Release asset**. Download it from the repo's *Releases* page (tag `debug-latest`, the
+   newest main build; it is a prerelease so it never shows up as "Latest") and sideload it
+   onto a device. The URL is stable between builds:
+   `https://github.com/OWNER/REPO/releases/download/debug-latest/app-debug.apk`.
+   Release assets are used instead of run artifacts because the Actions artifact quota is
+   small and shared per account, and a spent quota blocks every new artifact upload.
 
 3. Optional repo secrets (`Settings → Secrets and variables → Actions`) feed the real
    values at build time — without them CI uses Google's official **test** ad ids:

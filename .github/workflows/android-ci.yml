@@ -1,9 +1,15 @@
 # CI for Smart Study OS.
 #
 # This pipeline is the project's guaranteed build: it compiles the app, runs every
-# unit-test suite (Android modules and the Ktor server build), and uploads an installable
-# debug APK on every push — so the app can be run on a device without any local Android
-# toolchain. This is the "use GitHub to run it" path: push, open the run, download the APK.
+# unit-test suite (Android modules and the Ktor server build), and publishes an installable
+# debug APK as a GitHub Release asset on every push to main — so the app can be run on a
+# device without any local Android toolchain. This is the "use GitHub to run it" path: push,
+# open Releases, download the APK.
+#
+# The APK is a Release asset rather than a run artifact on purpose: Actions artifact storage
+# has a small quota shared per account and fails uploads once it is spent, while Release
+# assets are ordinary repository storage and keep working. The stable download link is
+#   https://github.com/<owner>/<repo>/releases/download/debug-latest/app-debug.apk
 #
 # Secrets are optional: without them the build falls back to Google's official TEST ad ids
 # and a placeholder API base URL (see app/build.gradle.kts), which is exactly what you want
@@ -16,11 +22,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      make_release:
-        description: 'Also publish the APK as a GitHub Release'
-        type: boolean
-        default: false
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -31,6 +32,9 @@ jobs:
     name: Build, test, assemble
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Needed to create/update the rolling Release that carries the debug APK.
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -91,13 +95,22 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      # Runs before the AAB steps so the APK is downloadable even if a later upload fails.
+      # The rolling tag keeps ONE permanent URL for the newest main build; softprops updates
+      # the existing release and overwrites the same-named asset on each run.
+      - name: Publish debug APK to Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: smartstudy-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
+          tag_name: debug-latest
+          name: Debug build (latest)
+          body: |
+            Auto-built debug APK from `${{ github.sha }}` (run #${{ github.run_number }}).
+            Install by sideloading (allow "install unknown apps").
+            Ad unit ids are test ids unless release secrets were provided.
+          files: app/build/outputs/apk/debug/app-debug.apk
+          prerelease: true
+          fail_on_unmatched_files: true
 
       # The committed debug keystore signs every debug build, so this SHA-1 is STABLE across
       # runs: register it once in Firebase (Project settings → Your apps → Android →
@@ -183,6 +196,7 @@ jobs:
             **/build/reports/tests/
             **/build/reports/androidTests/
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload lint results on failure
         if: failure()
@@ -193,31 +207,4 @@ jobs:
             **/build/reports/lint-results-debug.html
             **/build/reports/lint-results-debug.xml
           if-no-files-found: ignore
-
-  # Optional: every push already publishes the APK as a run artifact (above). Tick
-  # "make_release" when running the workflow manually to ALSO pin that APK under the
-  # repo's Releases page with a stable link you can share. Tagged per run, prerelease,
-  # so it never masquerades as a store-quality build.
-  release:
-    name: Publish APK to Releases
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.make_release == true
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download built APK
-        uses: actions/download-artifact@v4
-        with:
-          name: smartstudy-debug-apk
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.0-build-${{ github.run_number }}
-          name: Debug build ${{ github.run_number }}
-          body: |
-            Automated debug APK. Install by sideloading (allow "install unknown apps").
-            Ad unit ids are test ids unless release secrets were provided.
-          files: app-debug.apk
-          prerelease: true
+          retention-days: 7
