@@ -87,9 +87,12 @@ not resolve — identical guarantees to the server path.
 
 ### Deploying the backend (production path)
 
-The Ktor server in `server/` is a drop-in replacement once deployed (Fly.io / Railway / Render):
+The Ktor server in `server/` is a drop-in replacement once deployed (any VPS — see
+[`server/DEPLOY_VPS.md`](server/DEPLOY_VPS.md) for the Oracle Cloud Always Free walkthrough,
+or Fly.io / Railway / Render):
 
-1. `docker build -t retain-api ./server && docker run -p 8080:8080 retain-api` to test locally.
+1. `docker build -f server/Dockerfile -t retain-api . && docker run -p 8080:8080 retain-api`
+   (build context is the repo root) to test locally.
 2. Set env vars: `GOOGLE_ANDROID_CLIENT_ID` (Firebase → Authentication → Google → Web client id),
    `AUTH_SECRET` (random base64), and your provider API key(s) — never in the APK.
 3. Deploy, then set `API_BASE_URL=https://<your-host>/v1/` in `secrets.properties`.

@@ -1,0 +1,46 @@
+# Retain API on a plain VPS (Oracle Cloud Always Free, Hetzner, etc.).
+#
+# The image is built on the VM from the repo checkout next to this directory:
+# run from here (deploy/vps), so the context ../.. is the repo root.
+#
+#   cp .env.example .env && chmod 600 .env     # then fill SITE_ADDRESS etc.
+#   docker compose up -d --build
+#
+# The API container is not published on the host: Caddy reaches it on the
+# compose network and terminates TLS on 80/443. See server/DEPLOY_VPS.md.
+
+services:
+  api:
+    build:
+      # Repo root: server/Dockerfile copies gradle/, core/ and server/ from there.
+      context: ../..
+      dockerfile: server/Dockerfile
+    image: retain-api:local
+    container_name: retain-api
+    restart: unless-stopped
+    env_file: .env
+    expose:
+      - "8080"
+    # Single instance on purpose: the quota store is in-memory until Postgres
+    # lands, so a second container would keep its own counters.
+
+  caddy:
+    image: caddy:2
+    container_name: retain-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Domain, or <public-ip>.sslip.io when you have no domain (gives real TLS).
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

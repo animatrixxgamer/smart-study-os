@@ -1,0 +1,12 @@
+# Caddy obtains and renews a Let's Encrypt certificate for SITE_ADDRESS
+# automatically — no certbot cron job, no manual renewal. Ports 80 and 443 must
+# be reachable from the internet (Oracle Cloud: VCN ingress rule AND the
+# instance's own firewall).
+#
+# SITE_ADDRESS comes from .env; it may be a real domain (api.example.com) or a
+# free sslip.io hostname that encodes the server IP (203.0.113.10.sslip.io).
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy api:8080
+}

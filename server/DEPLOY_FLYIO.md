@@ -1,5 +1,8 @@
 # Server deploy: env-var checklist + Fly.io / Cloud Run guide
 
+> Using a plain VPS instead (Oracle Cloud Always Free, Hetzner, ...)? See
+> [`DEPLOY_VPS.md`](DEPLOY_VPS.md) — same env vars, Docker Compose + Caddy, no Fly account.
+
 Goal: `release` builds of the APK talk to **this** Ktor server (`API_BASE_URL` in
 `secrets.properties` / the `API_BASE_URL` repo secret) instead of the placeholder. Nothing
 below needs the Android toolchain — Docker only.

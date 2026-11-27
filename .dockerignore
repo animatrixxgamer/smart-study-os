@@ -5,5 +5,7 @@ build/
 app/
 docs/
 scripts/
+deploy/
+.env
 *.zip
 secrets.properties
