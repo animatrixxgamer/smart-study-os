@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.ui.theme.BrandColors
@@ -76,8 +80,15 @@ import com.smartstudy.core.model.Flashcard
  * The photo now travels intact, so those cases are in scope rather than listed as limitations.
  */
 @Composable
-fun SolverRoute(viewModel: SolverViewModel = hiltViewModel()) {
+fun SolverRoute(
+    onUpgrade: () -> Unit = {},
+    viewModel: SolverViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // Returning from the paywall must re-check the purchase: the blocked screen releases itself
+    // as soon as the entitlement flow reports unlimited scans.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshEntitlement() }
 
     SolverScreen(
         state = state,
@@ -89,6 +100,7 @@ fun SolverRoute(viewModel: SolverViewModel = hiltViewModel()) {
         onSolveAnother = viewModel::solveAnother,
         onDismissError = viewModel::dismissError,
         onMakeFlashcards = viewModel::makeFlashcards,
+        onUpgrade = onUpgrade,
     )
 }
 
@@ -103,6 +115,7 @@ fun SolverScreen(
     onDismissError: () -> Unit,
     onMakeFlashcards: () -> Unit,
     onChooseSubject: (com.smartstudy.app.data.subject.StudySubject) -> Unit = {},
+    onUpgrade: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -136,7 +149,11 @@ fun SolverScreen(
                 onMakeFlashcards = onMakeFlashcards,
             )
 
-            is SolverUiState.QuotaBlocked -> QuotaBlockedStep(onDismiss = onDismissError)
+            is SolverUiState.QuotaBlocked -> QuotaBlockedStep(
+                state = state,
+                onDismiss = onDismissError,
+                onUpgrade = onUpgrade,
+            )
 
             is SolverUiState.Failed -> FailedStep(
                 state = state,
@@ -493,7 +510,21 @@ private fun FlashcardPreview(card: Flashcard, index: Int) {
 }
 
 @Composable
-private fun QuotaBlockedStep(onDismiss: () -> Unit) {
+private fun QuotaBlockedStep(
+    state: SolverUiState.QuotaBlocked,
+    onDismiss: () -> Unit,
+    onUpgrade: () -> Unit,
+) {
+    // The only place the pitch can work: name the limit that ran out, when it resets, and the
+    // one thing that removes it. "Dismiss" alone left the student with no way forward.
+    val resetsAt = remember(state.resetsAtEpochMillis) {
+        java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+            .withLocale(java.util.Locale.getDefault())
+            .format(
+                java.time.Instant.ofEpochMilli(state.resetsAtEpochMillis)
+                    .atZone(java.time.ZoneId.systemDefault()),
+            )
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -508,13 +539,18 @@ private fun QuotaBlockedStep(onDismiss: () -> Unit) {
             modifier = Modifier.semantics { heading() },
         )
         Text(
-            text = stringResource(R.string.solver_quota_blocked_body),
+            text = stringResource(R.string.error_quota_body, state.limit, resetsAt),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.solver_dismiss)) }
+        GradientButton(
+            text = stringResource(R.string.solver_go_premium),
+            icon = Icons.Outlined.WorkspacePremium,
+            onClick = onUpgrade,
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.solver_dismiss)) }
     }
 }
 

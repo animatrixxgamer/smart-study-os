@@ -19,12 +19,14 @@ import com.smartstudy.core.common.StudyDay
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.common.onFailure
 import com.smartstudy.core.common.onSuccess
+import com.smartstudy.core.entitlement.EntitlementRepository
 import com.smartstudy.core.entitlement.QuotaDecision
 import com.smartstudy.core.entitlement.ResolvedEntitlement
 import com.smartstudy.core.entitlement.ScanQuotaPolicy
 import com.smartstudy.core.model.DeckId
 import com.smartstudy.core.model.Flashcard
 import com.smartstudy.core.model.MaterialId
+import com.smartstudy.core.model.PremiumFeature
 import com.smartstudy.core.model.RequestIds
 import com.smartstudy.core.model.ScanQuotaState
 import com.smartstudy.core.model.SubjectId
@@ -38,6 +40,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
@@ -62,6 +65,7 @@ class SolverViewModel @Inject constructor(
     private val aiClient: AiClient,
     private val flashcardsPipeline: FlashcardGenerationPipeline,
     private val server: ServerPurchaseVerifier,
+    private val entitlementRepository: EntitlementRepository,
     private val timeProvider: TimeProvider,
     private val onboardingStore: OnboardingStore,
     private val zone: ZoneId,
@@ -80,6 +84,14 @@ class SolverViewModel @Inject constructor(
 
     private val subjectId: SubjectId get() = SubjectId(subject.id)
 
+    /**
+     * Last resolved entitlement, seeded as free so a cold start can never grant premium access.
+     * It only decides whether the *client* bothers to reserve a scan — the server re-checks
+     * entitlement on every generation call. Reading the real value matters because a subscriber
+     * has no daily limit, and the old hardcoded free entitlement denied them anyway.
+     */
+    private var entitlement: ResolvedEntitlement = ResolvedEntitlement.free(userId)
+
     private val _state = MutableStateFlow<SolverUiState>(SolverUiState.Input(text = ""))
     val state: StateFlow<SolverUiState> = _state.asStateFlow()
 
@@ -91,7 +103,29 @@ class SolverViewModel @Inject constructor(
     private var busy = false
 
     init {
+        // Live from the cached snapshot, so a purchase (or a revoke) takes effect without a restart.
+        viewModelScope.launch {
+            entitlementRepository.observe().collect { resolved ->
+                entitlement = resolved
+                // Buying premium while blocked must release the solver, not leave the student
+                // staring at a paywall they just paid through.
+                if (resolved.has(PremiumFeature.UNLIMITED_SCANS) && _state.value is SolverUiState.QuotaBlocked) {
+                    _state.value = SolverUiState.Input(
+                        text = currentText(),
+                        subject = subject,
+                        quotaBanner = quotaBannerText(),
+                    )
+                }
+            }
+        }
+        // No refresh() here: SolverRoute does it on resume, so entering the screen costs one call
+        // rather than two, and returning from the paywall still revalidates.
         refreshQuota()
+    }
+
+    /** Re-reads the server's snapshot; called on resume so returning from the paywall is enough. */
+    fun refreshEntitlement() {
+        viewModelScope.launch { entitlementRepository.refresh() }
     }
 
     /** Pulls the authoritative counter without consuming anything (also used after rewarded ads). */
@@ -250,13 +284,16 @@ class SolverViewModel @Inject constructor(
         // 1 — local reservation (advisory; the server is the authority)
         val reservation = when (val decision = ScanQuotaPolicy.reserve(
             state = base,
-            entitlement = ResolvedEntitlement.free(userId),
+            entitlement = entitlement,
             now = now,
             requestId = requestId,
         )) {
             is QuotaDecision.Deny -> {
                 busy = false
-                _state.value = SolverUiState.QuotaBlocked(decision.resetsAt.toEpochMilli())
+                _state.value = SolverUiState.QuotaBlocked(
+                    resetsAtEpochMillis = decision.resetsAt.toEpochMilli(),
+                    limit = base.limit,
+                )
                 return
             }
 
@@ -287,7 +324,10 @@ class SolverViewModel @Inject constructor(
                 quotaState = ScanQuotaPolicy.rollback(quotaState ?: base)
                 busy = false
                 refreshQuota()
-                _state.value = SolverUiState.QuotaBlocked(error.resetsAtEpochMillis)
+                _state.value = SolverUiState.QuotaBlocked(
+                    resetsAtEpochMillis = error.resetsAtEpochMillis,
+                    limit = base.limit,
+                )
                 return
             }
             // Offline / server blip: proceed. The generation routes re-check quota server-side,
@@ -325,7 +365,10 @@ class SolverViewModel @Inject constructor(
                 rollbackUnlessConsumed(consumedRemotely)
                 renderBanner()
                 _state.value = when (val error = outcome.error) {
-                    is AppError.QuotaExceeded -> SolverUiState.QuotaBlocked(error.resetsAtEpochMillis)
+                    is AppError.QuotaExceeded -> SolverUiState.QuotaBlocked(
+                        resetsAtEpochMillis = error.resetsAtEpochMillis,
+                        limit = quotaState?.limit ?: base.limit,
+                    )
                     else -> SolverUiState.Failed(retryable = true)
                 }
             }
@@ -384,7 +427,11 @@ sealed interface SolverUiState {
         val cardsFailed: Boolean = false,
     ) : SolverUiState
 
-    data class QuotaBlocked(val resetsAtEpochMillis: Long) : SolverUiState
+    /** [limit] is the day's allowance, so the blocked screen can say how many scans ran out. */
+    data class QuotaBlocked(
+        val resetsAtEpochMillis: Long,
+        val limit: Int = 0,
+    ) : SolverUiState
 
     data class Failed(
         val retryable: Boolean,

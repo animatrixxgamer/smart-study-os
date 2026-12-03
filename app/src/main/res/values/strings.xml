@@ -169,7 +169,7 @@
     <string name="solver_photo_failed_title">That photo couldn\'t be read</string>
     <string name="solver_photo_failed_body">Try a different photo with the whole question in frame, or type it instead.</string>
     <string name="solver_too_little">Add a little more of the question</string>
-    <string name="solver_quota_blocked_body">You\'ve used today\'s free solves. They reset at midnight — or watch a short ad in the dashboard for bonus solves.</string>
+    <string name="solver_go_premium">Go Premium</string>
     <string name="solver_dismiss">Got it</string>
     <string name="paywall_back_to_dashboard">Back to dashboard</string>
     <string name="voice_notes_done">Done</string>
