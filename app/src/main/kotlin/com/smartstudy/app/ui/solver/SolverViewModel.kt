@@ -141,6 +141,11 @@ class SolverViewModel @Inject constructor(
                     syncedAt = timeProvider.now(),
                     inFlightReservations = if (busy) 1 else 0,
                 )
+                // A rewarded ad (or a fresh subscription) shows up here as a higher effective
+                // limit. Release the blocked screen the moment there is room again — otherwise
+                // a student who just earned a scan would still be looking at "that's all for
+                // today" until they left the tab and came back.
+                releaseQuotaBlock()
                 renderBanner()
             }
             // Silent on failure: the next successful call heals any drift.
@@ -253,6 +258,24 @@ class SolverViewModel @Inject constructor(
         lastRequest = null
         draftText = ""
         _state.value = SolverUiState.Input(text = "", subject = subject, quotaBanner = quotaBannerText())
+    }
+
+    /**
+     * Returns from [SolverUiState.QuotaBlocked] to the input step once the refreshed quota has
+     * room again. Only a successful server sync can call this, so it never grants a scan on a
+     * guess — the server has already counted the bonus into `limit`.
+     */
+    private fun releaseQuotaBlock() {
+        if (_state.value !is SolverUiState.QuotaBlocked) return
+        val quota = quotaState ?: return
+        val remaining = quota.limit - quota.consumed - quota.pendingReservations
+        if (remaining > 0) {
+            _state.value = SolverUiState.Input(
+                text = currentText(),
+                subject = subject,
+                quotaBanner = quotaBannerText(),
+            )
+        }
     }
 
     /** Leaves the quota-blocked / failure screens without losing the typed question. */

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
@@ -47,7 +48,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +67,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
+import com.smartstudy.app.ui.ads.RewardedScanRoute
 import com.smartstudy.app.ui.theme.BrandColors
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
@@ -85,10 +89,17 @@ fun SolverRoute(
     viewModel: SolverViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The rewarded-scan offer lives here too: a student blocked mid-question should not have to
+    // navigate away to the dashboard to earn a solve and come back with their question lost.
+    var rewardedSheetVisible by remember { mutableStateOf(false) }
 
     // Returning from the paywall must re-check the purchase: the blocked screen releases itself
-    // as soon as the entitlement flow reports unlimited scans.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshEntitlement() }
+    // as soon as the entitlement flow reports unlimited scans. Quota comes along so bonus scans
+    // earned elsewhere are visible without a detour.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshEntitlement()
+        viewModel.refreshQuota()
+    }
 
     SolverScreen(
         state = state,
@@ -101,7 +112,23 @@ fun SolverRoute(
         onDismissError = viewModel::dismissError,
         onMakeFlashcards = viewModel::makeFlashcards,
         onUpgrade = onUpgrade,
+        onEarnScans = { rewardedSheetVisible = true },
     )
+
+    // Closing the sheet re-reads the quota; a credit that landed while the ad played unblocks the
+    // screen immediately (see SolverViewModel.releaseQuotaBlock).
+    if (rewardedSheetVisible) {
+        RewardedScanRoute(
+            onUpgrade = {
+                rewardedSheetVisible = false
+                onUpgrade()
+            },
+            onDismiss = {
+                rewardedSheetVisible = false
+                viewModel.refreshQuota()
+            },
+        )
+    }
 }
 
 @Composable
@@ -116,6 +143,8 @@ fun SolverScreen(
     onMakeFlashcards: () -> Unit,
     onChooseSubject: (com.smartstudy.app.data.subject.StudySubject) -> Unit = {},
     onUpgrade: () -> Unit = {},
+    /** Opens the rewarded-ad offer from the out-of-scans screen. */
+    onEarnScans: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -153,6 +182,7 @@ fun SolverScreen(
                 state = state,
                 onDismiss = onDismissError,
                 onUpgrade = onUpgrade,
+                onEarnScans = onEarnScans,
             )
 
             is SolverUiState.Failed -> FailedStep(
@@ -514,6 +544,7 @@ private fun QuotaBlockedStep(
     state: SolverUiState.QuotaBlocked,
     onDismiss: () -> Unit,
     onUpgrade: () -> Unit,
+    onEarnScans: () -> Unit,
 ) {
     // The only place the pitch can work: name the limit that ran out, when it resets, and the
     // one thing that removes it. "Dismiss" alone left the student with no way forward.
@@ -545,6 +576,20 @@ private fun QuotaBlockedStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
+        // Earning a scan is the faster way out, so it comes before the paid one — and Premium
+        // stays right below it, so ads are never the only option.
+        OutlinedButton(
+            onClick = onEarnScans,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                Icons.Outlined.PlayCircle,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.solver_earn_scans))
+        }
         GradientButton(
             text = stringResource(R.string.solver_go_premium),
             icon = Icons.Outlined.WorkspacePremium,

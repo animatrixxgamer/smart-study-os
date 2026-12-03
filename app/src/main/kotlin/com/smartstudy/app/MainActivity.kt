@@ -78,6 +78,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -458,6 +460,11 @@ fun DashboardRoute(
     onOpenVoiceNotes: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
+    // Scans are consumed in the Solver, not here, so the card's numbers go stale the moment the
+    // student leaves this tab. Re-reading on every resume keeps "N of M solves left" (and the
+    // earn-more offer that depends on it) true when they come back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshQuota() }
+
     // Account sheet state (identity, clear chat, sign out, debug premium toggle).
     var accountSheetVisible by remember { mutableStateOf(false) }
     // Rewarded-scan sheet: opened from the quota card once the free solves are gone.
