@@ -1,10 +1,13 @@
 package com.smartstudy.app.data.repo
 
+import com.smartstudy.core.common.Outcome
 import com.smartstudy.core.common.StudyDay
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.AccountDao
 import com.smartstudy.core.database.ReviewDao
+import com.smartstudy.core.database.ScanQuotaEntity
 import com.smartstudy.core.entitlement.QuotaDefaults
+import com.smartstudy.core.network.ServerPurchaseVerifier
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 class DashboardRepository @Inject constructor(
     private val reviewDao: ReviewDao,
     private val accountDao: AccountDao,
+    private val server: ServerPurchaseVerifier,
     private val timeProvider: TimeProvider,
     private val zone: ZoneId,
 ) {
@@ -49,6 +53,34 @@ class DashboardRepository @Inject constructor(
                 scansUsed = quotaRow?.consumed ?: 0,
                 scansLimit = quotaRow?.limit,
             )
+        }
+    }
+
+    /**
+     * Mirrors the server's authoritative quota into Room.
+     *
+     * The quota card is what makes the free limit — and the rewarded-scan offer that appears
+     * once it is used up — visible. Without this pull the card only ever shows whatever was last
+     * written (or the bundled default), so a student who ran out of solves would never be told
+     * they can earn more. Silent on failure: the next successful refresh heals any drift, and an
+     * offline student keeps the last known numbers.
+     */
+    suspend fun refreshQuota() {
+        when (val result = server.fetchQuota(zone)) {
+            is Outcome.Failure -> Unit
+            is Outcome.Success -> {
+                val snapshot = result.value
+                accountDao.cacheQuota(
+                    ScanQuotaEntity(
+                        studyDayKey = StudyDay.key(snapshot.studyDay.date),
+                        zoneId = zone.id,
+                        limit = snapshot.limit,
+                        consumed = snapshot.consumed,
+                        pendingReservations = 0,
+                        syncedAt = timeProvider.now().toEpochMilli(),
+                    ),
+                )
+            }
         }
     }
 

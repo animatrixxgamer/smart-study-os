@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +48,7 @@ import com.smartstudy.core.entitlement.ProductOffer
 fun PaywallRoute(
     onBack: () -> Unit,
     onGranted: () -> Unit,
+    reason: PaywallReason = PaywallReason.UPGRADE,
     viewModel: PaywallViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -57,6 +59,7 @@ fun PaywallRoute(
 
     PaywallScreen(
         state = state,
+        reason = reason,
         onBack = onBack,
         onBuy = viewModel::buy,
         onRestore = viewModel::restore,
@@ -67,6 +70,7 @@ fun PaywallRoute(
 @Composable
 fun PaywallScreen(
     state: PaywallUiState,
+    reason: PaywallReason = PaywallReason.UPGRADE,
     onBack: () -> Unit,
     onBuy: (ProductOffer) -> Unit,
     onRestore: () -> Unit,
@@ -100,6 +104,7 @@ fun PaywallScreen(
             }
 
             is PaywallUiState.Ready -> {
+                ReasonCard(reason)
                 Text(
                     text = stringResource(R.string.paywall_pitch),
                     style = MaterialTheme.typography.bodyLarge,
@@ -119,6 +124,7 @@ fun PaywallScreen(
             }
 
             PaywallUiState.Offline -> {
+                ReasonCard(reason)
                 Text(stringResource(R.string.paywall_pitch), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = stringResource(R.string.paywall_offline),
@@ -184,6 +190,37 @@ fun PaywallScreen(
             }
 
             PaywallUiState.Granted -> Unit // PaywallRoute handles navigation before this renders
+        }
+    }
+}
+
+/**
+ * States *why* this screen opened. [PaywallReason.UPGRADE] has no card: the student tapped an
+ * upsell, so the pitch below is already the answer and a second explanation would be noise.
+ */
+@Composable
+private fun ReasonCard(reason: PaywallReason) {
+    val (titleRes, bodyRes) = when (reason) {
+        PaywallReason.UPGRADE -> return
+        PaywallReason.QUOTA_EXHAUSTED ->
+            R.string.paywall_reason_quota_title to R.string.paywall_reason_quota_body
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(titleRes),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(bodyRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  */
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    dashboardRepository: DashboardRepository,
+    private val dashboardRepository: DashboardRepository,
     private val vaultRepository: MistakeVaultRepository,
     progressStore: ProgressStore,
     private val onboardingStore: OnboardingStore,
@@ -80,6 +80,15 @@ class DashboardViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )
+
+    /**
+     * Re-reads the server's scan quota (cold start, returning from the paywall, and right after
+     * the rewarded-scan sheet closes). The card — and the "earn more solves" offer under it —
+     * is only honest while this value is fresh.
+     */
+    fun refreshQuota() {
+        viewModelScope.launch { dashboardRepository.refreshQuota() }
+    }
 
     fun setExam(name: String, date: LocalDate) {
         viewModelScope.launch { examStore.setExam(name, date) }
@@ -294,6 +303,9 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             // One-shot, idempotent maintenance on cold start.
             dashboardRepository.rollStreakIfNeeded()
+            // Quota card numbers come from the server; without this pull the card would keep
+            // showing the bundled default limit and never reveal the rewarded-scan offer.
+            dashboardRepository.refreshQuota()
             // Best-effort entitlement refresh; offline keeps the cached snapshot (the resolver
             // enforces the offline window). Result intentionally unused here.
             entitlementRepository.refresh()

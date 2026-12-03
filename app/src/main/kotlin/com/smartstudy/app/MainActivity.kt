@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -78,12 +79,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavType
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 
 import com.smartstudy.app.ui.navigation.navigateAsTabSwitch
 import com.smartstudy.app.ui.navigation.navigateWithSlide
@@ -92,7 +95,9 @@ import com.smartstudy.app.ui.navigation.slideExitTransition
 import com.smartstudy.app.ui.navigation.slidePopEnterTransition
 import com.smartstudy.app.ui.navigation.slidePopExitTransition
 import com.smartstudy.app.data.repo.DashboardSnapshot
+import com.smartstudy.app.ui.ads.RewardedScanRoute
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
+import com.smartstudy.app.ui.paywall.PaywallReason
 import com.smartstudy.app.ui.paywall.PaywallRoute
 import com.smartstudy.app.ui.review.ReviewRoute
 import com.smartstudy.app.ui.solver.SolverRoute
@@ -153,8 +158,11 @@ enum class Destination(val route: String) {
     REVIEW("review"),
     TUTOR("tutor"),
 
-    /** Full-screen route, deliberately not a bottom-bar tab. */
-    PAYWALL("paywall"),
+    /**
+     * Full-screen route, deliberately not a bottom-bar tab. Carries why it opened so the screen
+     * can name the limit the student actually hit instead of showing one generic pitch.
+     */
+    PAYWALL("paywall?reason={reason}"),
 
     /** Mistake Vault: opened from the dashboard banner, full-screen with back. */
     VAULT("vault"),
@@ -168,6 +176,10 @@ enum class Destination(val route: String) {
     /** Voice Notes → Flashcards: record a lecture, transcribe on-device, generate. */
     VOICE_NOTES("voice_notes"),
 }
+
+/** Paywall route plus its reason, built from the single route definition above. */
+private fun paywallRoute(reason: PaywallReason): String =
+    Destination.PAYWALL.route.replace("{reason}", reason.name)
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
 private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SOLVER, Destination.REVIEW, Destination.TUTOR)
@@ -376,7 +388,7 @@ private fun AppRootContent() {
                 DashboardRoute(
                     viewModel = dashboardViewModel,
                     onSolve = { navController.navigateWithSlide(Destination.SOLVER.route) },
-                    onUpgrade = { navController.navigateWithSlide(Destination.PAYWALL.route) },
+                    onUpgrade = { navController.navigateWithSlide(paywallRoute(PaywallReason.UPGRADE)) },
                     onOpenVault = { navController.navigateWithSlide(Destination.VAULT.route) },
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
                     onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
@@ -396,15 +408,30 @@ private fun AppRootContent() {
             composable(Destination.SOLVER.route) {
                 // The quota-blocked screen has nowhere else to send a student who wants to upgrade.
                 SolverRoute(
-                    onUpgrade = { navController.navigateWithSlide(Destination.PAYWALL.route) },
+                    onUpgrade = {
+                        navController.navigateWithSlide(paywallRoute(PaywallReason.QUOTA_EXHAUSTED))
+                    },
                 )
             }
             composable(Destination.TUTOR.route) { com.smartstudy.app.ui.tutor.TutorRoute() }
             composable(Destination.VOICE_NOTES.route) {
                 com.smartstudy.app.ui.voicenotes.VoiceNotesRoute(onBack = { navController.popBackStack() })
             }
-            composable(Destination.PAYWALL.route) {
+            composable(
+                route = Destination.PAYWALL.route,
+                arguments = listOf(
+                    navArgument("reason") {
+                        type = NavType.StringType
+                        defaultValue = PaywallReason.UPGRADE.name
+                    },
+                ),
+            ) { entry ->
+                // Unknown/missing reasons fall back to the plain upsell pitch, never a crash.
+                val reason = entry.arguments?.getString("reason")
+                    ?.let { name -> PaywallReason.entries.firstOrNull { it.name == name } }
+                    ?: PaywallReason.UPGRADE
                 PaywallRoute(
+                    reason = reason,
                     onBack = { navController.popBackStack() },
                     onGranted = { navController.popBackStack() },
                 )
@@ -433,6 +460,8 @@ fun DashboardRoute(
 ) {
     // Account sheet state (identity, clear chat, sign out, debug premium toggle).
     var accountSheetVisible by remember { mutableStateOf(false) }
+    // Rewarded-scan sheet: opened from the quota card once the free solves are gone.
+    var rewardedSheetVisible by remember { mutableStateOf(false) }
     val simulatePremium by viewModel.simulatePremium.collectAsStateWithLifecycle()
     val region by viewModel.region.collectAsStateWithLifecycle()
     com.smartstudy.app.ui.account.AccountSheet(
@@ -485,6 +514,7 @@ fun DashboardRoute(
         examSuggestions = region?.examSuggestions ?: emptyList(),
         onSetExam = viewModel::setExam,
         onUpgradeClick = onUpgrade,
+        onEarnScans = { rewardedSheetVisible = true },
         onSolveClick = onSolve,
         onOpenVault = onOpenVault,
         onOpenAbout = onOpenAbout,
@@ -496,6 +526,22 @@ fun DashboardRoute(
         authEvents = viewModel.authEvents,
         adSlot = {},
     )
+
+    // Mounted here, next to the one place the free limit is shown, so a blocked student has a
+    // way forward that is not only "pay". Closing re-reads the server quota, so a credit that
+    // landed while the ad was playing appears on the card immediately.
+    if (rewardedSheetVisible) {
+        RewardedScanRoute(
+            onUpgrade = {
+                rewardedSheetVisible = false
+                onUpgrade()
+            },
+            onDismiss = {
+                rewardedSheetVisible = false
+                viewModel.refreshQuota()
+            },
+        )
+    }
 }
 
 sealed interface DashboardState {
@@ -524,6 +570,8 @@ fun DashboardScreen(
     examSuggestions: List<String> = emptyList(),
     onSetExam: (String, java.time.LocalDate) -> Unit = { _, _ -> },
     onUpgradeClick: () -> Unit,
+    /** Opens the rewarded-ad offer; shown by the quota card when no free solves remain. */
+    onEarnScans: () -> Unit = {},
     onSolveClick: () -> Unit,
     onOpenVault: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -744,6 +792,21 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        // Out of solves: offer the ad-funded way out right here, before the paid
+                        // one. Premium stays visible below — ads are never the only escape.
+                        if (state.scansLimit - state.scansUsedToday <= 0) {
+                            TextButton(onClick = onEarnScans) {
+                                Icon(
+                                    Icons.Outlined.PlayCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.dashboard_earn_scans_cta),
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                        }
                         TextButton(onClick = onUpgradeClick) {
                             Icon(
                                 Icons.Outlined.WorkspacePremium,
