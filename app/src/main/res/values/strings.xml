@@ -189,6 +189,11 @@
         <item quantity="one">%1$d flashcard created</item>
         <item quantity="other">%1$d flashcards created</item>
     </plurals>
+    <plurals name="solver_cards_added">
+        <item quantity="one">%1$d card added to Practice — due now.</item>
+        <item quantity="other">%1$d cards added to Practice — due now.</item>
+    </plurals>
+    <string name="solver_cards_save_failed">These cards couldn\'t be saved to Practice — tap Make flashcards again while online.</string>
     <string name="solver_solve_another">Solve another</string>
     <string name="solver_failed_title">We couldn\'t solve that</string>
     <string name="solver_failed_body">Check your connection and try again — or type the question instead.</string>

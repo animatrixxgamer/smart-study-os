@@ -64,6 +64,7 @@ class SolverViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val aiClient: AiClient,
     private val flashcardsPipeline: FlashcardGenerationPipeline,
+    private val practiseContent: com.smartstudy.app.data.repo.PractiseContentRepository,
     private val server: ServerPurchaseVerifier,
     private val entitlementRepository: EntitlementRepository,
     private val timeProvider: TimeProvider,
@@ -244,11 +245,30 @@ class SolverViewModel @Inject constructor(
                 )
                 (outcome as? Outcome.Success)?.value?.cards.orEmpty()
             }
+            // Persist before showing: a card the student can see but the queue cannot serve is
+            // the bug this path exists to fix. A failed write keeps the preview on screen but
+            // says so, rather than implying the cards are in Practice.
+            val saved = if (cards.isEmpty()) {
+                0
+            } else {
+                runCatching {
+                    practiseContent.saveSolvedCards(
+                        subject = subject,
+                        materialId = materialId,
+                        title = result.problems.firstOrNull()?.statement?.take(60) ?: "Solved problems",
+                        document = document,
+                        chunks = chunks,
+                        cards = cards,
+                    )
+                }.getOrDefault(0)
+            }
             val current = _state.value as? SolverUiState.Result ?: return@launch
             _state.value = current.copy(
                 cards = cards,
                 cardsGenerating = false,
                 cardsFailed = cards.isEmpty(),
+                cardsSaved = saved,
+                cardsSaveFailed = cards.isNotEmpty() && saved == 0,
             )
         }
     }
@@ -448,6 +468,9 @@ sealed interface SolverUiState {
         val cards: List<Flashcard> = emptyList(),
         val cardsGenerating: Boolean = false,
         val cardsFailed: Boolean = false,
+        /** Cards written to the review queue by the last generation; they are due now. */
+        val cardsSaved: Int = 0,
+        val cardsSaveFailed: Boolean = false,
     ) : SolverUiState
 
     /** [limit] is the day's allowance, so the blocked screen can say how many scans ran out. */

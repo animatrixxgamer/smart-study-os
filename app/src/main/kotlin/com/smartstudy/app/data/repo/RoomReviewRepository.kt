@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.first
 class RoomReviewRepository @Inject constructor(
     private val reviewDao: ReviewDao,
     private val generatedContentDao: GeneratedContentDao,
+    private val contentDao: com.smartstudy.core.database.ContentDao,
     private val timeProvider: TimeProvider,
     private val zone: java.time.ZoneId,
 ) : ReviewRepository {
@@ -72,6 +73,9 @@ class RoomReviewRepository @Inject constructor(
             return Outcome.Failure(AppError.Storage("Claims missing for flashcard ${row.id}"))
         }
 
+        // The card carries a subject id; the screen shows the student-facing name.
+        val subjectName = contentDao.subject(row.subjectId)?.name ?: row.subjectId
+
         Outcome.Success(
             ReviewCardUi(
                 flashcardId = FlashcardId(row.id),
@@ -80,7 +84,7 @@ class RoomReviewRepository @Inject constructor(
                 support = runCatching { SupportLevel.valueOf(front.support) }
                     .getOrDefault(SupportLevel.UNSUPPORTED),
                 subjectId = row.subjectId,
-                subjectName = row.subjectId, // subject-name lookup lands with the subjects repo
+                subjectName = subjectName,
                 scheduling = scheduling.toDomain(),
                 inMistakeVault = row.inMistakeVault,
                 intervalLabels = emptyMap(), // computed by the ViewModel via the real scheduler

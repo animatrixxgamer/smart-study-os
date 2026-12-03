@@ -145,13 +145,15 @@ class PracticeViewModel @Inject constructor(
     }
 
     /**
-     * The app's canonical subject list, minus "General" (a solver catch-all, not a paper).
-     * Subjects with cards due float to the top; the rest stay alphabetical so the list is
-     * learnable rather than re-ordered by yesterday's activity.
+     * The app's canonical subject list. "General" is a solver catch-all rather than a paper, so
+     * it is only listed once it actually holds cards (a student who never picked a subject
+     * would otherwise have no way to reach what they generated). Subjects with cards due float
+     * to the top; the rest stay alphabetical so the list is learnable rather than re-ordered by
+     * yesterday's activity.
      */
     private fun subjectsWith(dueBySubject: Map<String, Int>): List<PracticeSubjectUi> =
         Subjects.ALL
-            .filter { it.id != Subjects.GENERAL.id }
+            .filter { it.id != Subjects.GENERAL.id || (dueBySubject[it.id] ?: 0) > 0 }
             .map { PracticeSubjectUi(it.id, it.name, dueBySubject[it.id] ?: 0) }
             .sortedWith(compareByDescending<PracticeSubjectUi> { it.dueCount }.thenBy { it.name })
 }

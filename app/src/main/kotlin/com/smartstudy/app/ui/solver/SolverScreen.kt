@@ -418,6 +418,24 @@ private fun ResultStep(
             state.cards.forEachIndexed { index, card -> FlashcardPreview(card, index) }
         }
 
+        if (state.cardsSaved > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.solver_cards_added, state.cardsSaved, state.cardsSaved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = SemanticTheme.colors.success,
+                modifier = Modifier.enterAnimation(2),
+            )
+        }
+
+        if (state.cardsSaveFailed) {
+            Text(
+                text = stringResource(R.string.solver_cards_save_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.enterAnimation(2),
+            )
+        }
+
         if (state.cardsFailed) {
             Text(
                 text = stringResource(R.string.solver_cards_failed),

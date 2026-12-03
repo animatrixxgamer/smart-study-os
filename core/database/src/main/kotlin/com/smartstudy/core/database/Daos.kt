@@ -25,6 +25,16 @@ interface ContentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSubjects(subjects: List<SubjectEntity>)
 
+    /**
+     * Creates a subject only if it is not already there.
+     *
+     * Deliberately IGNORE rather than REPLACE: `materials` cascades on subject delete, so a
+     * REPLACE would silently wipe every material (and its chunks) for that subject the next
+     * time a scan is filed under it.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSubjectIfAbsent(subject: SubjectEntity)
+
     @Query("SELECT * FROM subjects WHERE archived_at IS NULL ORDER BY name")
     fun observeSubjects(): Flow<List<SubjectEntity>>
 
@@ -33,6 +43,10 @@ interface ContentDao {
 
     @Query("SELECT * FROM materials WHERE id = :materialId")
     suspend fun material(materialId: String): MaterialEntity?
+
+    /** Name lookup for a card's subject; the review screen shows "Biology", not "biology". */
+    @Query("SELECT * FROM subjects WHERE id = :subjectId")
+    suspend fun subject(subjectId: String): SubjectEntity?
 
     @Query("SELECT * FROM materials WHERE subject_id = :subjectId ORDER BY created_at DESC")
     fun observeMaterials(subjectId: String): Flow<List<MaterialEntity>>
