@@ -14,4 +14,11 @@ enum class PaywallReason {
 
     /** The student ran out of free solves — the dashboard quota card or the solver's blocked screen. */
     QUOTA_EXHAUSTED,
+
+    /** A tutor question was asked without [com.smartstudy.core.model.PremiumFeature.AI_TUTOR]. */
+    AI_TUTOR,
+
+    /** A card share/export was tapped without
+     * [com.smartstudy.core.model.PremiumFeature.FLASHCARD_EXPORT]. */
+    FLASHCARD_EXPORT,
 }

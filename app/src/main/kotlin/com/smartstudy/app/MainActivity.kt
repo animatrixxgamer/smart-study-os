@@ -406,7 +406,13 @@ private fun AppRootContent() {
             composable(Destination.SETTINGS.route) {
                 com.smartstudy.app.ui.settings.SettingsRoute(onBack = { navController.popBackStack() })
             }
-            composable(Destination.REVIEW.route) { ReviewRoute() }
+            composable(Destination.REVIEW.route) {
+                ReviewRoute(
+                    onUpgrade = {
+                        navController.navigateWithSlide(paywallRoute(PaywallReason.FLASHCARD_EXPORT))
+                    },
+                )
+            }
             composable(Destination.SOLVER.route) {
                 // The quota-blocked screen has nowhere else to send a student who wants to upgrade.
                 SolverRoute(
@@ -415,7 +421,13 @@ private fun AppRootContent() {
                     },
                 )
             }
-            composable(Destination.TUTOR.route) { com.smartstudy.app.ui.tutor.TutorRoute() }
+            composable(Destination.TUTOR.route) {
+                com.smartstudy.app.ui.tutor.TutorRoute(
+                    onUpgrade = {
+                        navController.navigateWithSlide(paywallRoute(PaywallReason.AI_TUTOR))
+                    },
+                )
+            }
             composable(Destination.VOICE_NOTES.route) {
                 com.smartstudy.app.ui.voicenotes.VoiceNotesRoute(onBack = { navController.popBackStack() })
             }

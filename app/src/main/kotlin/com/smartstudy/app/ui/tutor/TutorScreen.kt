@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,11 +80,25 @@ import java.util.Locale
  * sheet, so switching from Chemistry to Government no longer buries yesterday's questions.
  */
 @Composable
-fun TutorRoute(viewModel: TutorViewModel = hiltViewModel()) {
+fun TutorRoute(
+    onUpgrade: () -> Unit = {},
+    viewModel: TutorViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // A gated send emits once; opening the paywall consumes it so returning does not loop.
+    val paywallRequest by viewModel.paywallRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(paywallRequest) {
+        if (paywallRequest) {
+            viewModel.acknowledgePaywall()
+            onUpgrade()
+        }
+    }
+
     TutorScreen(
         state = state,
         onSend = viewModel::send,
+        onDraftChange = viewModel::updateDraft,
         onRetryMessage = viewModel::retryLast,
         onNewChat = viewModel::newChat,
         onChooseSubject = viewModel::chooseSubject,
@@ -102,6 +115,7 @@ fun TutorRoute(viewModel: TutorViewModel = hiltViewModel()) {
 fun TutorScreen(
     state: TutorViewModel.UiState,
     onSend: (String) -> Unit,
+    onDraftChange: (String) -> Unit = {},
     onRetryMessage: () -> Unit = {},
     onNewChat: () -> Unit = {},
     onChooseSubject: (StudySubject) -> Unit = {},
@@ -125,6 +139,7 @@ fun TutorScreen(
                 state = state,
                 subject = subject,
                 onSend = onSend,
+                onDraftChange = onDraftChange,
                 onRetryMessage = onRetryMessage,
                 onNewChat = onNewChat,
                 onChangeSubject = onChangeSubject,
@@ -243,12 +258,14 @@ private fun ChatView(
     state: TutorViewModel.UiState,
     subject: StudySubject,
     onSend: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onRetryMessage: () -> Unit,
     onNewChat: () -> Unit,
     onChangeSubject: () -> Unit,
     onToggleHistory: () -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
+    // The draft is ViewModel-owned: a send that hits the Premium gate keeps the question.
+    val input = state.draft
     val listState = rememberLazyListState()
     val messages = state.messages
     val busy = state.busy
@@ -315,7 +332,7 @@ private fun ChatView(
                     stringResource(R.string.chat_suggested_2),
                     stringResource(R.string.chat_suggested_3),
                 ),
-                onSuggestion = { input = it },
+                onSuggestion = onDraftChange,
             )
         } else {
             LazyColumn(
@@ -338,11 +355,8 @@ private fun ChatView(
 
         ChatInputRow(
             value = input,
-            onValueChange = { input = it },
-            onSend = {
-                onSend(input)
-                input = ""
-            },
+            onValueChange = onDraftChange,
+            onSend = { onSend(input) },
             enabled = !busy,
             modifier = Modifier.padding(vertical = 10.dp),
         )

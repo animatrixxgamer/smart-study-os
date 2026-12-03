@@ -155,6 +155,7 @@ class ReviewViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val progressStore: com.smartstudy.app.data.progress.ProgressStore,
     private val shareRenderer: com.smartstudy.app.ui.share.FlashcardShareRenderer,
+    private val entitlementRepository: com.smartstudy.core.entitlement.EntitlementRepository,
     private val studyModeStore: com.smartstudy.app.data.study.StudyModeStore,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val zone: ZoneId = ZoneId.systemDefault(),
@@ -259,10 +260,26 @@ class ReviewViewModel @Inject constructor(
     private val _shareIntent = MutableStateFlow<android.content.Intent?>(null)
     val shareIntent: StateFlow<android.content.Intent?> = _shareIntent.asStateFlow()
 
-    /** Renders the current card as a branded PNG (off the main thread) and arms the chooser. */
+    /** True once an export was tapped without Premium; the route opens the paywall and clears it. */
+    private val _paywallRequest = MutableStateFlow(false)
+    val paywallRequest: StateFlow<Boolean> = _paywallRequest.asStateFlow()
+
+    fun acknowledgePaywall() {
+        _paywallRequest.value = false
+    }
+
+    /**
+     * Card export is Premium ([com.smartstudy.core.model.PremiumFeature.FLASHCARD_EXPORT]). The
+     * gate is checked before rendering, so a free student gets a paywall that names the feature
+     * instead of a chooser that silently does nothing for them.
+     */
     fun shareCard() {
         val current = _state.value as? ReviewUiState.Reviewing ?: return
         viewModelScope.launch {
+            if (!hasAccess(com.smartstudy.core.model.PremiumFeature.FLASHCARD_EXPORT)) {
+                _paywallRequest.value = true
+                return@launch
+            }
             _shareIntent.value = shareRenderer.shareIntent(
                 context = appContext,
                 subject = current.card.subjectName,
@@ -274,6 +291,15 @@ class ReviewViewModel @Inject constructor(
 
     fun acknowledgeShare() {
         _shareIntent.value = null
+    }
+
+    /** Advisory only; the backend re-checks entitlement before it serves premium data. */
+    private suspend fun hasAccess(feature: com.smartstudy.core.model.PremiumFeature): Boolean {
+        val cache = entitlementRepository.localCache()
+        val resolved = com.smartstudy.core.entitlement.EntitlementResolver.resolve(cache, timeProvider.now())
+        return com.smartstudy.core.entitlement.EntitlementResolver
+            .decideWithPending(resolved, feature, cache.pendingTokens) is
+            com.smartstudy.core.entitlement.AccessDecision.Allowed
     }
 
     fun rate(rating: Rating, advanced: Boolean = false) {
@@ -320,12 +346,24 @@ class ReviewViewModel @Inject constructor(
 }
 
 @Composable
-fun ReviewRoute(viewModel: ReviewViewModel = hiltViewModel()) {
+fun ReviewRoute(
+    onUpgrade: () -> Unit = {},
+    viewModel: ReviewViewModel = hiltViewModel(),
+) {
     // Lifecycle-aware collection: stops collecting when the screen is not visible, so an
     // in-flight review stream does not keep the ViewModel busy in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.load() }
+
+    // A gated export emits once; opening the paywall consumes it so returning does not loop.
+    val paywallRequest by viewModel.paywallRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(paywallRequest) {
+        if (paywallRequest) {
+            viewModel.acknowledgePaywall()
+            onUpgrade()
+        }
+    }
 
     // Micro-reward: a "+N XP" label floats up after each successful grade. Version-keyed so
     // back-to-back ratings each play their own float, even with the same XP value.

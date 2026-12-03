@@ -102,6 +102,10 @@
     <string name="paywall_pitch">Unlimited scans, an AI tutor for your material, the full scheduler and zero ads — all of your study data stays yours.</string>
     <string name="paywall_reason_quota_title">You\'ve used today\'s free solves</string>
     <string name="paywall_reason_quota_body">Free solves reset at midnight. To keep going now, watch a short ad on the dashboard for bonus solves — or go unlimited with Premium.</string>
+    <string name="paywall_reason_tutor_title">AI Tutor is a Premium feature</string>
+    <string name="paywall_reason_tutor_body">The tutor answers questions about your own notes, with quotes from the material it used. Unlock it with Premium — reviews, cards and your Mistake Vault stay free.</string>
+    <string name="paywall_reason_export_title">Sharing cards is a Premium feature</string>
+    <string name="paywall_reason_export_body">Premium exports your cards as branded, shareable images. Studying, scheduling and your whole library stay free.</string>
     <string name="paywall_buy">Continue</string>
     <string name="paywall_opening_store">Opening the store…</string>
     <string name="paywall_restoring">Checking for your purchases…</string>

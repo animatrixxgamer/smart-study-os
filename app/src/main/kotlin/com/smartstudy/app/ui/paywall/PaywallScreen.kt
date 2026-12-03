@@ -204,6 +204,10 @@ private fun ReasonCard(reason: PaywallReason) {
         PaywallReason.UPGRADE -> return
         PaywallReason.QUOTA_EXHAUSTED ->
             R.string.paywall_reason_quota_title to R.string.paywall_reason_quota_body
+        PaywallReason.AI_TUTOR ->
+            R.string.paywall_reason_tutor_title to R.string.paywall_reason_tutor_body
+        PaywallReason.FLASHCARD_EXPORT ->
+            R.string.paywall_reason_export_title to R.string.paywall_reason_export_body
     }
     Card(
         modifier = Modifier.fillMaxWidth(),

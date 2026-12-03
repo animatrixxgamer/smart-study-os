@@ -16,7 +16,11 @@ import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.ContentDao
 import com.smartstudy.core.database.SourceChunkEntity
 import com.smartstudy.core.database.TutorMessageEntity
+import com.smartstudy.core.entitlement.AccessDecision
+import com.smartstudy.core.entitlement.EntitlementRepository
+import com.smartstudy.core.entitlement.EntitlementResolver
 import com.smartstudy.core.model.MaterialId
+import com.smartstudy.core.model.PremiumFeature
 import com.smartstudy.core.model.SourceChunk
 import com.smartstudy.core.model.SubjectId
 import com.smartstudy.core.model.UserId
@@ -53,6 +57,7 @@ class TutorViewModel @Inject constructor(
     private val accountStore: AccountStore,
     private val contentDao: ContentDao,
     private val chatStore: TutorChatStore,
+    private val entitlementRepository: EntitlementRepository,
 ) : ViewModel() {
 
     data class Message(
@@ -89,10 +94,27 @@ class TutorViewModel @Inject constructor(
         val chats: List<ChatSummary> = emptyList(),
         val busy: Boolean = false,
         val historyOpen: Boolean = false,
+        /**
+         * The composer's text lives here, not in the screen: a paywalled send must not throw
+         * away the question the student just typed.
+         */
+        val draft: String = "",
     )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    /** True once a Premium-only action was tapped; the route opens the paywall and clears it. */
+    private val _paywallRequest = MutableStateFlow(false)
+    val paywallRequest: StateFlow<Boolean> = _paywallRequest.asStateFlow()
+
+    fun acknowledgePaywall() {
+        _paywallRequest.value = false
+    }
+
+    fun updateDraft(text: String) {
+        _state.value = _state.value.copy(draft = text)
+    }
 
     /** Last N turns only — the server re-budgets context per question. */
     private var history: List<TutorTurn> = emptyList()
@@ -128,6 +150,7 @@ class TutorViewModel @Inject constructor(
             conversationId = chatStore.newConversationId(),
             messages = emptyList(),
             historyOpen = false,
+            draft = "",
         )
     }
 
@@ -189,14 +212,37 @@ class TutorViewModel @Inject constructor(
         val trimmed = question.trim()
         if (trimmed.isEmpty() || _state.value.busy) return
         lastQuestion = trimmed
-        ask(trimmed)
+        askIfEntitled(trimmed)
     }
 
     /** Re-asks the last student question after a failure (Retry button). */
     fun retryLast() {
         val question = lastQuestion ?: return
         if (_state.value.busy) return
-        ask(question)
+        askIfEntitled(question)
+    }
+
+    /**
+     * AI Tutor is Premium. The entitlement check runs before the question is stored or sent, so a
+     * free student never sees a request they cannot use — they land on a paywall that names the
+     * feature they tapped. The draft is kept when denied, so nothing typed is lost.
+     */
+    private fun askIfEntitled(question: String) {
+        viewModelScope.launch {
+            if (!hasAccess(PremiumFeature.AI_TUTOR)) {
+                _paywallRequest.value = true
+                return@launch
+            }
+            _state.value = _state.value.copy(draft = "")
+            ask(question)
+        }
+    }
+
+    /** Advisory only; the server re-checks entitlement on every tutor call. */
+    private suspend fun hasAccess(feature: PremiumFeature): Boolean {
+        val cache = entitlementRepository.localCache()
+        val resolved = EntitlementResolver.resolve(cache, timeProvider.now())
+        return EntitlementResolver.decideWithPending(resolved, feature, cache.pendingTokens) is AccessDecision.Allowed
     }
 
     private fun ask(question: String) {
