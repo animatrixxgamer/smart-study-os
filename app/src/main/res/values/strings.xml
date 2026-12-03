@@ -36,6 +36,9 @@
     <string name="dashboard_upgrade_cta">See Premium</string>
     <string name="dashboard_earn_scans_cta">Watch a short ad for more solves</string>
     <string name="dashboard_vault_banner">Mistake Vault: %1$d cards to clear — they\'ll come up first in Review.</string>
+    <string name="dashboard_practice_title">Practice</string>
+    <string name="dashboard_practice_body">Quiz, CBT and timed exam, by subject</string>
+    <string name="dashboard_practice_cta">Open</string>
 
     <!-- Review -->
     <string name="review_title">Review</string>
@@ -55,6 +58,22 @@
     <string name="review_mode_exam">Exam</string>
     <string name="review_mode_cbt">CBT</string>
     <string name="review_reading_next">Next card</string>
+
+    <!-- Practice hub: subject-led quiz / CBT / exam sessions -->
+    <string name="practice_title">Practice</string>
+    <string name="practice_subtitle">Quiz, CBT and timed exam runs, one subject at a time.</string>
+    <string name="practice_mode_label">Mode</string>
+    <string name="practice_mode_quiz_body">See the question, reveal the answer, then grade yourself.</string>
+    <string name="practice_mode_exam_body">Three minutes per question, no interval hints — exam pace.</string>
+    <string name="practice_mode_cbt_body">One minute per question, no hints — computer-based test pace.</string>
+    <string name="practice_subject_label">Subject</string>
+    <string name="practice_subject_due">%1$d due</string>
+    <string name="practice_subject_none">Nothing due yet</string>
+    <string name="practice_start">Start session</string>
+    <string name="practice_start_hint">Pick a subject first.</string>
+    <string name="practice_sources_title">Where the questions come from</string>
+    <string name="practice_sources_body">Every question is built from your own material. Scan or upload a page in the Solver and the cards made from it show up here.</string>
+    <string name="practice_scan_cta">Scan a page</string>
     <string name="review_time_left">%1$s left</string>
     <string name="review_button_again">Again</string>
     <string name="review_button_hard">Hard</string>

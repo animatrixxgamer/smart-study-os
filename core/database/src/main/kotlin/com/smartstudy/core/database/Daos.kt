@@ -199,6 +199,23 @@ interface ReviewDao {
     )
     fun observeDueCount(dueBefore: Long): Flow<Int>
 
+    /**
+     * Due cards grouped by subject, for the Practice hub's subject picker.
+     *
+     * Counted here rather than in the UI so the picker opens with real numbers and a subject
+     * with nothing due can be labelled honestly instead of showing every subject as "ready".
+     */
+    @Query(
+        """
+        SELECT f.subject_id AS subjectId, COUNT(*) AS dueCount
+        FROM flashcards f
+        JOIN flashcard_scheduling s ON s.flashcard_id = f.id
+        WHERE s.due_at <= :dueBefore AND f.deleted_at IS NULL AND f.suspended = 0
+        GROUP BY f.subject_id
+        """,
+    )
+    fun observeDueCountsBySubject(dueBefore: Long): Flow<List<SubjectDueRow>>
+
     /** Earliest upcoming due date, for the review screen's empty-state copy. */
     @Query(
         """
@@ -321,6 +338,12 @@ data class DueCardRow(
     val dueAt: Long,
     val intervalDays: Int,
     val easeFactor: Double,
+)
+
+/** One row per subject with at least one due card; feeds the Practice subject picker. */
+data class SubjectDueRow(
+    val subjectId: String,
+    val dueCount: Int,
 )
 
 /** Projection for the vault screen's member list. */

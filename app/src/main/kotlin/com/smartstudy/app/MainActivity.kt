@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -142,8 +143,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Destinations as data, so deep links and analytics names come from one place. */
-enum class Destination(val route: String) {
+/**
+ * Destinations as data, so deep links and analytics names come from one place.
+ *
+ * [tabRoute] is what the bottom bar navigates to when [route] carries arguments: tab switching
+ * must never navigate to the literal pattern (`review?subjectId={subjectId}`), while the
+ * `selected` check still compares against the full route the graph registered.
+ */
+enum class Destination(val route: String, val tabRoute: String = route) {
     /** Animated brand splash; always the start destination, decides where to go next. */
     SPLASH("splash"),
 
@@ -157,8 +164,16 @@ enum class Destination(val route: String) {
 
     /** Photo/typed problem solver. Replaced the old OCR scan tab. */
     SOLVER("solver"),
-    REVIEW("review"),
+
+    /**
+     * Spaced repetition over everything due. Carries an optional subject so the Practice hub can
+     * open a subject-only session on the same tab; the tab itself navigates with no argument.
+     */
+    REVIEW("review?subjectId={subjectId}", tabRoute = "review"),
     TUTOR("tutor"),
+
+    /** Practice hub: pick a subject, pick Quiz / Exam / CBT, start a session. */
+    PRACTICE("practice"),
 
     /**
      * Full-screen route, deliberately not a bottom-bar tab. Carries why it opened so the screen
@@ -301,7 +316,7 @@ private fun AppRootContent() {
                             selected = selected,
                             onClick = {
                                 // Tab switches fade; screen pushes slide (see Transitions.kt).
-                                navController.navigateAsTabSwitch(destination.route) {
+                                navController.navigateAsTabSwitch(destination.tabRoute) {
                                     // Standard bottom-nav behaviour: single instance per tab,
                                     // state kept, back always returns to the start destination.
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -395,6 +410,22 @@ private fun AppRootContent() {
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
                     onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
                     onOpenSettings = { navController.navigateWithSlide(Destination.SETTINGS.route) },
+                    onOpenPractice = { navController.navigateWithSlide(Destination.PRACTICE.route) },
+                )
+            }
+            composable(Destination.PRACTICE.route) {
+                com.smartstudy.app.ui.practice.PracticeRoute(
+                    onBack = { navController.popBackStack() },
+                    onStart = { subjectId ->
+                        // Same tab, narrowed by subject: the bar keeps Review selected, and back
+                        // returns to the hub rather than to a mixed queue.
+                        navController.navigateWithSlide("review?subjectId=$subjectId")
+                    },
+                    onScan = {
+                        navController.navigateAsTabSwitch(Destination.SOLVER.route) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable(Destination.VAULT.route) {
@@ -406,11 +437,21 @@ private fun AppRootContent() {
             composable(Destination.SETTINGS.route) {
                 com.smartstudy.app.ui.settings.SettingsRoute(onBack = { navController.popBackStack() })
             }
-            composable(Destination.REVIEW.route) {
+            composable(
+                route = Destination.REVIEW.route,
+                arguments = listOf(
+                    navArgument("subjectId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
                 ReviewRoute(
                     onUpgrade = {
                         navController.navigateWithSlide(paywallRoute(PaywallReason.FLASHCARD_EXPORT))
                     },
+                    subjectId = entry.arguments?.getString("subjectId"),
                 )
             }
             composable(Destination.SOLVER.route) {
@@ -471,6 +512,7 @@ fun DashboardRoute(
     onOpenAbout: () -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenPractice: () -> Unit = {},
 ) {
     // Scans are consumed in the Solver, not here, so the card's numbers go stale the moment the
     // student leaves this tab. Re-reading on every resume keeps "N of M solves left" (and the
@@ -539,6 +581,7 @@ fun DashboardRoute(
         onOpenAbout = onOpenAbout,
         onOpenVoiceNotes = onOpenVoiceNotes,
         onOpenSettings = onOpenSettings,
+        onOpenPractice = onOpenPractice,
         onOpenAccount = { accountSheetVisible = true },
         account = viewModel.account.collectAsStateWithLifecycle().value,
         onSignIn = { signInManager?.signIn(onResult = viewModel::onSignInResult) },
@@ -596,6 +639,7 @@ fun DashboardScreen(
     onOpenAbout: () -> Unit = {},
     onOpenVoiceNotes: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenPractice: () -> Unit = {},
     onOpenAccount: () -> Unit = {},
     account: com.smartstudy.app.data.auth.AccountProfile? = null,
     onSignIn: () -> Unit = {},
@@ -837,6 +881,49 @@ fun DashboardScreen(
                                 modifier = Modifier.padding(start = 6.dp),
                             )
                         }
+                    }
+                }
+
+                // Practice: the deliberate route into quiz / CBT / exam runs. Sits above the
+                // scan CTA because "I have a paper tomorrow" is a different intention from
+                // "help me with this question".
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .enterAnimation(7),
+                    onClick = onOpenPractice,
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Timer,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.dashboard_practice_title),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.dashboard_practice_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.dashboard_practice_cta),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
 

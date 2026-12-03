@@ -182,6 +182,13 @@ class ReviewViewModel @Inject constructor(
     private var cardStartedAt: Instant = timeProvider.now()
 
     /**
+     * The subject the session was opened for (Practice hub), or null for the whole library.
+     * Kept so rating a card and tapping "Review ahead" reload within the same subject instead
+     * of silently widening a Physics session to every subject after the first card.
+     */
+    private var subjectFilter: String? = null
+
+    /**
      * Premium gets load-spreading fuzz and a longer maximum interval; the free tier runs canonical
      * SM-2 with fully predictable intervals. The tier comes from an entitlement check the caller
      * performs once per session — not from this screen, which must not re-ask on every card.
@@ -190,6 +197,7 @@ class ReviewViewModel @Inject constructor(
         if (advanced) SchedulingConfig.ADVANCED else SchedulingConfig.BASIC
 
     fun load(subjectId: String? = null, advanced: Boolean = false) {
+        subjectFilter = subjectId
         viewModelScope.launch {
             _state.value = ReviewUiState.Loading
             when (val result = repository.nextCard(subjectId)) {
@@ -313,7 +321,7 @@ class ReviewViewModel @Inject constructor(
                     val (before, after) = progressStore.addXp(xpFor(rating))
                     if (after.level > before.level) _levelUp.value = after
                     _lastXpGain.value = xpFor(rating)
-                    load(advanced = advanced)
+                    load(subjectId = subjectFilter, advanced = advanced)
                 }
                 is Outcome.Failure -> _state.value = ReviewUiState.Failed(
                     messageRes = applied.error.toMessageRes(),
@@ -348,13 +356,15 @@ class ReviewViewModel @Inject constructor(
 @Composable
 fun ReviewRoute(
     onUpgrade: () -> Unit = {},
+    /** Set when the session was started from the Practice hub; null reviews everything due. */
+    subjectId: String? = null,
     viewModel: ReviewViewModel = hiltViewModel(),
 ) {
     // Lifecycle-aware collection: stops collecting when the screen is not visible, so an
     // in-flight review stream does not keep the ViewModel busy in the background.
     val state by viewModel.state.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(subjectId) { viewModel.load(subjectId = subjectId) }
 
     // A gated export emits once; opening the paywall consumes it so returning does not loop.
     val paywallRequest by viewModel.paywallRequest.collectAsStateWithLifecycle()
@@ -380,7 +390,7 @@ fun ReviewRoute(
                 xpFloatVersion++
                 viewModel.rate(rating)
             },
-            onReviewAhead = { viewModel.load() },
+            onReviewAhead = { viewModel.load(subjectId = subjectId) },
             onShare = viewModel::shareCard,
         )
 
