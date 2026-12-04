@@ -67,6 +67,25 @@ interface ContentDao {
     @Query("SELECT * FROM source_chunks WHERE material_id = :materialId ORDER BY ordinal")
     suspend fun chunksFor(materialId: String): List<SourceChunkEntity>
 
+    /**
+     * Chunks for quiz generation, newest material first.
+     *
+     * Question generation needs source text, not scheduling state: a subject whose cards are all
+     * future-dated still has material worth quizzing. Ordered by material recency so the caller
+     * can take the newest material's chunks as one coherent context instead of mixing two
+     * unrelated documents into one quiz.
+     */
+    @Query(
+        """
+        SELECT c.* FROM source_chunks c
+        JOIN materials m ON m.id = c.material_id
+        WHERE m.subject_id = :subjectId
+        ORDER BY m.created_at DESC, c.ordinal ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun chunksForSubject(subjectId: String, limit: Int): List<SourceChunkEntity>
+
     @Query("SELECT * FROM source_chunks WHERE id IN (:ids) ORDER BY ordinal")
     suspend fun chunksByIds(ids: List<String>): List<SourceChunkEntity>
 

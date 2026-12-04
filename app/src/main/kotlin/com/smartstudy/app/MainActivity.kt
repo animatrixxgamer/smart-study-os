@@ -98,6 +98,7 @@ import com.smartstudy.app.ui.navigation.slideExitTransition
 import com.smartstudy.app.ui.navigation.slidePopEnterTransition
 import com.smartstudy.app.ui.navigation.slidePopExitTransition
 import com.smartstudy.app.data.repo.DashboardSnapshot
+import com.smartstudy.app.data.study.StudyMode
 import com.smartstudy.app.ui.ads.RewardedScanRoute
 import com.smartstudy.app.ui.dashboard.DashboardViewModel
 import com.smartstudy.app.ui.paywall.PaywallReason
@@ -174,6 +175,15 @@ enum class Destination(val route: String, val tabRoute: String = route) {
 
     /** Practice hub: pick a subject, pick Quiz / Exam / CBT, start a session. */
     PRACTICE("practice"),
+
+    /**
+     * Multiple-choice quiz over one subject, generated from that subject's material. Full-screen
+     * rather than a tab: it is a run with a beginning, a score and an end.
+     */
+    QUIZ_SESSION("quiz?subjectId={subjectId}"),
+
+    /** The last completed attempt plus the "send mistakes to the Vault" action. */
+    QUIZ_RESULTS("quiz_results?subjectId={subjectId}"),
 
     /**
      * Full-screen route, deliberately not a bottom-bar tab. Carries why it opened so the screen
@@ -416,14 +426,78 @@ private fun AppRootContent() {
             composable(Destination.PRACTICE.route) {
                 com.smartstudy.app.ui.practice.PracticeRoute(
                     onBack = { navController.popBackStack() },
-                    onStart = { subjectId ->
-                        // Same tab, narrowed by subject: the bar keeps Review selected, and back
-                        // returns to the hub rather than to a mixed queue.
-                        navController.navigateWithSlide("review?subjectId=$subjectId")
+                    onStart = { subjectId, mode ->
+                        // Quiz is a real multiple-choice run written from the subject's material.
+                        // Exam and CBT keep the flashcard session: those modes describe pacing,
+                        // not a different question type.
+                        if (mode == StudyMode.QUIZ) {
+                            navController.navigateWithSlide("quiz?subjectId=$subjectId")
+                        } else {
+                            // Same tab, narrowed by subject: the bar keeps Review selected, and
+                            // back returns to the hub rather than to a mixed queue.
+                            navController.navigateWithSlide("review?subjectId=$subjectId")
+                        }
                     },
                     onScan = {
                         navController.navigateAsTabSwitch(Destination.SOLVER.route) {
                             launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(
+                route = Destination.QUIZ_SESSION.route,
+                arguments = listOf(
+                    navArgument("subjectId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
+                val quizSubjectId = entry.arguments?.getString("subjectId").orEmpty()
+                com.smartstudy.app.ui.quiz.QuizSessionRoute(
+                    onBack = { navController.popBackStack() },
+                    onFinished = {
+                        // The session screen is popped so Back from the results returns to the
+                        // Practice hub instead of a finished quiz that would redirect again.
+                        navController.navigate(
+                            Destination.QUIZ_RESULTS.route.replace("{subjectId}", quizSubjectId),
+                        ) {
+                            popUpTo(Destination.QUIZ_SESSION.route) { inclusive = true }
+                        }
+                    },
+                    onOpenSolver = {
+                        navController.navigateAsTabSwitch(Destination.SOLVER.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(
+                route = Destination.QUIZ_RESULTS.route,
+                arguments = listOf(
+                    navArgument("subjectId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
+                val quizSubjectId = entry.arguments?.getString("subjectId").orEmpty()
+                com.smartstudy.app.ui.quiz.QuizResultsRoute(
+                    onRetake = {
+                        if (quizSubjectId.isBlank()) {
+                            navController.popBackStack()
+                        } else {
+                            navController.navigate("quiz?subjectId=$quizSubjectId") {
+                                popUpTo(Destination.QUIZ_RESULTS.route) { inclusive = true }
+                            }
+                        }
+                    },
+                    onReviewMissed = {
+                        if (quizSubjectId.isNotBlank()) {
+                            navController.navigateWithSlide("review?subjectId=$quizSubjectId")
                         }
                     },
                 )

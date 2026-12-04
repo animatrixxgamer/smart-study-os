@@ -82,8 +82,11 @@ data class PracticeUiState(
         get() = subjects.firstOrNull { it.id == selectedSubjectId }
 }
 
-/** One-shot signal that the student pressed Start; [token] makes a repeat tap a new event. */
-data class PracticeStart(val subjectId: String, val token: Long)
+/**
+ * One-shot signal that the student pressed Start; [token] makes a repeat tap a new event.
+ * [mode] travels with it because Quiz is a real multiple-choice run, not a flashcard session.
+ */
+data class PracticeStart(val subjectId: String, val mode: StudyMode, val token: Long)
 
 @HiltViewModel
 class PracticeViewModel @Inject constructor(
@@ -134,9 +137,10 @@ class PracticeViewModel @Inject constructor(
         if (starting.value) return
         starting.value = true
         viewModelScope.launch {
-            studyModeStore.setMode(state.value.mode)
+            val mode = state.value.mode
+            studyModeStore.setMode(mode)
             starting.value = false
-            _startRequest.value = PracticeStart(subject, System.currentTimeMillis())
+            _startRequest.value = PracticeStart(subject, mode, System.currentTimeMillis())
         }
     }
 
@@ -161,7 +165,7 @@ class PracticeViewModel @Inject constructor(
 @Composable
 fun PracticeRoute(
     onBack: () -> Unit,
-    onStart: (subjectId: String) -> Unit,
+    onStart: (subjectId: String, mode: StudyMode) -> Unit,
     onScan: () -> Unit,
     viewModel: PracticeViewModel = hiltViewModel(),
 ) {
@@ -172,7 +176,7 @@ fun PracticeRoute(
     LaunchedEffect(request) {
         request?.let {
             viewModel.acknowledgeStart()
-            onStart(it.subjectId)
+            onStart(it.subjectId, it.mode)
         }
     }
 

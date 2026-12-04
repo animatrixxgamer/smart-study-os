@@ -188,10 +188,9 @@ object AppModule {
     /**
      * Grounded generation pipelines: pure orchestrators over [AiClient] with no mutable state
      * (see `core/ai/GenerationPipelines.kt`), so one instance each is safe for the whole app.
-     * Binding them in one place keeps grounding/retry tuning identical for every call site.
-     * `QuizGenerationPipeline` has no injecting screen yet; binding it now keeps the graph
-     * complete for the quiz flow instead of failing CI the way the notes/flashcards bindings
-     * just did.
+     * Binding them in one place keeps grounding/retry tuning identical for every call site:
+     * the Solver persists flashcards, Voice Notes writes notes plus cards, and the quiz session
+     * generates multiple-choice questions.
      */
     @Provides
     @Singleton

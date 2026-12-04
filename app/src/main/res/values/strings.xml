@@ -63,7 +63,7 @@
     <string name="practice_title">Practice</string>
     <string name="practice_subtitle">Quiz, CBT and timed exam runs, one subject at a time.</string>
     <string name="practice_mode_label">Mode</string>
-    <string name="practice_mode_quiz_body">See the question, reveal the answer, then grade yourself.</string>
+    <string name="practice_mode_quiz_body">Multiple-choice questions written from your material, graded as you go.</string>
     <string name="practice_mode_exam_body">Three minutes per question, no interval hints — exam pace.</string>
     <string name="practice_mode_cbt_body">One minute per question, no hints — computer-based test pace.</string>
     <string name="practice_subject_label">Subject</string>
@@ -72,7 +72,7 @@
     <string name="practice_start">Start session</string>
     <string name="practice_start_hint">Pick a subject first.</string>
     <string name="practice_sources_title">Where the questions come from</string>
-    <string name="practice_sources_body">Every question is built from your own material. Scan or upload a page in the Solver and the cards made from it show up here.</string>
+    <string name="practice_sources_body">Every question and card is built from your own material. Scan or paste a page in the Solver and file it under the subject.</string>
     <string name="practice_scan_cta">Scan a page</string>
     <string name="review_time_left">%1$s left</string>
     <string name="review_button_again">Again</string>
@@ -157,6 +157,23 @@
     <string name="quiz_results_empty">No completed quiz yet. Take one from any material.</string>
     <string name="quiz_results_send_to_vault">Send mistakes to the Vault</string>
     <string name="quiz_results_sent_to_vault">Added %1$d cards to your Mistake Vault — they\'ll come up first in Review.</string>
+
+    <!-- Quiz session -->
+    <string name="quiz_session_title">Quiz</string>
+    <string name="quiz_generating">Writing your questions…</string>
+    <string name="quiz_generating_body">Every question comes from the material in this subject.</string>
+    <string name="quiz_failed_title">Couldn\'t write a quiz</string>
+    <string name="quiz_failed_body">No usable questions came back this time. Try again, or scan a little more of this subject.</string>
+    <string name="quiz_no_material_title">No material for this subject yet</string>
+    <string name="quiz_no_material_body">Questions are written from your own pages. Scan or paste one in the Solver and file it under this subject.</string>
+    <string name="quiz_question_progress">Question %1$d of %2$d</string>
+    <string name="quiz_correct">Correct</string>
+    <string name="quiz_incorrect">Not quite</string>
+    <string name="quiz_correct_answer">Correct answer: %1$s</string>
+    <string name="quiz_next">Next question</string>
+    <string name="quiz_see_results">See results</string>
+    <string name="quiz_retry">Try again</string>
+    <string name="quiz_open_solver">Open the Solver</string>
 
     <!-- Review summary -->
     <string name="review_summary_title">Session complete</string>

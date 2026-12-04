@@ -1,0 +1,436 @@
+package com.smartstudy.app.ui.quiz
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartstudy.app.R
+import com.smartstudy.app.ui.theme.GradientButton
+import com.smartstudy.app.ui.theme.SemanticTheme
+import com.smartstudy.app.ui.theme.SmartStudyTheme
+import com.smartstudy.app.ui.theme.enterAnimation
+import com.smartstudy.core.model.QuizOption
+
+/**
+ * Multiple-choice quiz: one question at a time, grade on tap, explanation after the choice.
+ *
+ * The answers are real multiple-choice items generated from the subject's own material, not the
+ * flashcard self-grading the Review tab uses — which is why this screen exists separately: a
+ * self-graded card cannot tell the student they were wrong.
+ */
+@Composable
+fun QuizSessionRoute(
+    onBack: () -> Unit,
+    onFinished: () -> Unit,
+    onOpenSolver: () -> Unit,
+    viewModel: QuizSessionViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    // The attempt is already complete in the database by the time this fires, so the results
+    // screen has a real attempt to read.
+    LaunchedEffect(state) {
+        if (state is QuizSessionState.Finished) onFinished()
+    }
+
+    QuizSessionScreen(
+        state = state,
+        onBack = onBack,
+        onAnswer = viewModel::answer,
+        onNext = viewModel::next,
+        onRetry = viewModel::start,
+        onOpenSolver = onOpenSolver,
+    )
+}
+
+@Composable
+fun QuizSessionScreen(
+    state: QuizSessionState,
+    onBack: () -> Unit,
+    onAnswer: (String) -> Unit,
+    onNext: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenSolver: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.cd_back),
+                )
+            }
+            Text(
+                text = stringResource(R.string.quiz_session_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
+
+        when (state) {
+            QuizSessionState.Generating -> GeneratingStep()
+
+            is QuizSessionState.Failed -> FailedStep(
+                emptySubject = state.emptySubject,
+                onRetry = onRetry,
+                onOpenSolver = onOpenSolver,
+            )
+
+            is QuizSessionState.Playing -> PlayingStep(
+                state = state,
+                onAnswer = onAnswer,
+                onNext = onNext,
+            )
+
+            // Transient: the route navigates on this state.
+            QuizSessionState.Finished -> Spacer(Modifier.height(1.dp))
+        }
+    }
+}
+
+@Composable
+private fun GeneratingStep() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+        Text(
+            text = stringResource(R.string.quiz_generating),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(R.string.quiz_generating_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun PlayingStep(
+    state: QuizSessionState.Playing,
+    onAnswer: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    val question = state.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.quiz_question_progress,
+                    state.index + 1,
+                    state.questions.size,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${state.answers.count { it.correct }}/${state.answers.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (state.index + 1f) / state.questions.size },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text(
+            text = question.stem,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .enterAnimation(0)
+                .semantics { heading() },
+        )
+
+        question.options.forEachIndexed { index, option ->
+            OptionCard(
+                option = option,
+                index = index,
+                revealed = state.revealed,
+                selected = option.id == state.selectedOptionId,
+                correct = option.id == question.correctOptionId,
+                enabled = !state.revealed,
+                onClick = { onAnswer(option.id) },
+            )
+        }
+
+        if (state.revealed) {
+            val wasCorrect = state.selectedOptionId == question.correctOptionId
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.enterAnimation(1),
+            ) {
+                Icon(
+                    imageVector = if (wasCorrect) Icons.Outlined.CheckCircle else Icons.Outlined.Close,
+                    contentDescription = null,
+                    tint = if (wasCorrect) SemanticTheme.colors.success else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(if (wasCorrect) R.string.quiz_correct else R.string.quiz_incorrect),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (wasCorrect) SemanticTheme.colors.success else MaterialTheme.colorScheme.error,
+                )
+            }
+
+            val correctText = question.options
+                .firstOrNull { it.id == question.correctOptionId }
+                ?.text
+            if (!wasCorrect && correctText != null) {
+                Text(
+                    text = stringResource(R.string.quiz_correct_answer, correctText),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.enterAnimation(1),
+                )
+            }
+
+            if (question.explanation.isNotBlank()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .enterAnimation(2),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                ) {
+                    Text(
+                        text = question.explanation,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+
+            GradientButton(
+                text = stringResource(
+                    if (state.isLast) R.string.quiz_see_results else R.string.quiz_next,
+                ),
+                onClick = onNext,
+                modifier = Modifier.enterAnimation(3),
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * One option. After the reveal the correct option is always shown green and the wrong pick red,
+ * so a student who guessed right still sees which answer actually held.
+ */
+@Composable
+private fun OptionCard(
+    option: QuizOption,
+    index: Int,
+    revealed: Boolean,
+    selected: Boolean,
+    correct: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val container = when {
+        revealed && correct -> SemanticTheme.colors.success.copy(alpha = 0.16f)
+        revealed && selected && !correct -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    Card(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterAnimation(1 + index % 3),
+        colors = CardDefaults.cardColors(containerColor = container),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = ('A' + index).toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(18.dp),
+            )
+            Text(
+                text = option.text,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (revealed && correct) {
+                Icon(
+                    Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = SemanticTheme.colors.success,
+                    modifier = Modifier.size(20.dp),
+                )
+            } else if (revealed && selected) {
+                Icon(
+                    Icons.Outlined.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailedStep(
+    emptySubject: Boolean,
+    onRetry: () -> Unit,
+    onOpenSolver: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            Icons.Outlined.ErrorOutline,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp),
+        )
+        Text(
+            text = stringResource(
+                if (emptySubject) R.string.quiz_no_material_title else R.string.quiz_failed_title,
+            ),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(
+                if (emptySubject) R.string.quiz_no_material_body else R.string.quiz_failed_body,
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (emptySubject) {
+            GradientButton(
+                text = stringResource(R.string.quiz_open_solver),
+                icon = Icons.Outlined.PhotoCamera,
+                onClick = onOpenSolver,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            GradientButton(
+                text = stringResource(R.string.quiz_retry),
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedButton(onClick = onOpenSolver, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.quiz_open_solver))
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun QuizSessionPreview() {
+    SmartStudyTheme {
+        QuizSessionScreen(
+            state = QuizSessionState.Playing(
+                questions = listOf(
+                    QuizQuestionUi(
+                        id = "q1",
+                        stem = "Which organelle produces ATP in a eukaryotic cell?",
+                        options = listOf(
+                            QuizOption("o0", "Ribosome"),
+                            QuizOption("o1", "Mitochondrion"),
+                            QuizOption("o2", "Golgi apparatus"),
+                            QuizOption("o3", "Lysosome"),
+                        ),
+                        correctOptionId = "o1",
+                        explanation = "The mitochondrion generates ATP through oxidative phosphorylation.",
+                    ),
+                ),
+                index = 0,
+                selectedOptionId = "o0",
+                revealed = true,
+            ),
+            onBack = {},
+            onAnswer = {},
+            onNext = {},
+            onRetry = {},
+            onOpenSolver = {},
+        )
+    }
+}

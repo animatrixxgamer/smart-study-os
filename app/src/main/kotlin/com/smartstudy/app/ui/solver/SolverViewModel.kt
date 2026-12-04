@@ -402,6 +402,11 @@ class SolverViewModel @Inject constructor(
                 renderBanner()
                 onboardingStore.markFirstScanComplete()
                 _state.value = SolverUiState.Result(problems = problems)
+                // Cards are made without being asked for: a solved problem is exactly the moment
+                // the student has the material in front of them, and Practice/Review had nothing
+                // to serve until someone found the button. The button stays as the retry when
+                // generation comes back empty.
+                makeFlashcards()
             }
 
             is Outcome.Failure -> {
