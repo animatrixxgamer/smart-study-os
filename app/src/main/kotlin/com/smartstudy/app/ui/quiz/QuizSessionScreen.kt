@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -61,6 +63,7 @@ fun QuizSessionRoute(
     onBack: () -> Unit,
     onFinished: () -> Unit,
     onOpenSolver: () -> Unit,
+    onUpgrade: () -> Unit,
     viewModel: QuizSessionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -78,6 +81,7 @@ fun QuizSessionRoute(
         onNext = viewModel::next,
         onRetry = viewModel::start,
         onOpenSolver = onOpenSolver,
+        onUpgrade = onUpgrade,
     )
 }
 
@@ -89,6 +93,7 @@ fun QuizSessionScreen(
     onNext: () -> Unit,
     onRetry: () -> Unit,
     onOpenSolver: () -> Unit,
+    onUpgrade: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -123,6 +128,11 @@ fun QuizSessionScreen(
                 emptySubject = state.emptySubject,
                 onRetry = onRetry,
                 onOpenSolver = onOpenSolver,
+            )
+
+            is QuizSessionState.QuotaBlocked -> QuotaBlockedStep(
+                state = state,
+                onUpgrade = onUpgrade,
             )
 
             is QuizSessionState.Playing -> PlayingStep(
@@ -402,6 +412,57 @@ private fun FailedStep(
     }
 }
 
+/**
+ * Same allowance as the Solver, so the same blocked screen: name the limit, when it resets, and
+ * the one action that removes it.
+ */
+@Composable
+private fun QuotaBlockedStep(
+    state: QuizSessionState.QuotaBlocked,
+    onUpgrade: () -> Unit,
+) {
+    val resetsAt = remember(state.resetsAtEpochMillis) {
+        java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+            .withLocale(java.util.Locale.getDefault())
+            .format(
+                java.time.Instant.ofEpochMilli(state.resetsAtEpochMillis)
+                    .atZone(java.time.ZoneId.systemDefault()),
+            )
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.error_quota_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.error_quota_body, state.limit, resetsAt),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        GradientButton(
+            text = stringResource(R.string.solver_go_premium),
+            icon = Icons.Outlined.WorkspacePremium,
+            onClick = onUpgrade,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = stringResource(R.string.quiz_quota_body),
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun QuizSessionPreview() {
@@ -431,6 +492,7 @@ private fun QuizSessionPreview() {
             onNext = {},
             onRetry = {},
             onOpenSolver = {},
+            onUpgrade = {},
         )
     }
 }

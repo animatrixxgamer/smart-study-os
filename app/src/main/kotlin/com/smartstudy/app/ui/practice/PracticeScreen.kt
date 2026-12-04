@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Card
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -166,6 +168,7 @@ class PracticeViewModel @Inject constructor(
 fun PracticeRoute(
     onBack: () -> Unit,
     onStart: (subjectId: String, mode: StudyMode) -> Unit,
+    onHistory: (subjectId: String) -> Unit,
     onScan: () -> Unit,
     viewModel: PracticeViewModel = hiltViewModel(),
 ) {
@@ -186,6 +189,9 @@ fun PracticeRoute(
         onSelectSubject = viewModel::selectSubject,
         onModeChange = viewModel::setMode,
         onStart = viewModel::start,
+        onHistory = {
+            state.selectedSubjectId?.let(onHistory)
+        },
         onScan = onScan,
     )
 }
@@ -197,6 +203,7 @@ fun PracticeScreen(
     onSelectSubject: (String) -> Unit,
     onModeChange: (StudyMode) -> Unit,
     onStart: () -> Unit,
+    onHistory: () -> Unit,
     onScan: () -> Unit,
 ) {
     Column(
@@ -328,6 +335,22 @@ fun PracticeScreen(
             )
         }
 
+        // Past runs are stored per subject, so the list is scoped to whatever is selected —
+        // a retake from here starts a fresh quiz over the same material.
+        TextButton(
+            onClick = onHistory,
+            enabled = state.selectedSubjectId != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                Icons.Outlined.History,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.practice_history))
+        }
+
         // Honesty about supply: a student who has not scanned anything sees why the list is
         // quiet, with the one action that fills it, instead of an unexplained all-zero screen.
         Card(
@@ -404,6 +427,7 @@ private fun PracticePreview() {
             onSelectSubject = {},
             onModeChange = {},
             onStart = {},
+            onHistory = {},
             onScan = {},
         )
     }

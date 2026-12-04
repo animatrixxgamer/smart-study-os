@@ -399,6 +399,16 @@ data class MissedQuestionRow(
     val correctOptionId: String,
 )
 
+/** One finished attempt, as the per-subject quiz history list renders it. */
+data class QuizHistoryRow(
+    val attemptId: String,
+    val quizId: String,
+    val scorePercent: Double,
+    val totalQuestions: Int,
+    val correctAnswers: Int,
+    val completedAt: Long,
+)
+
 @Dao
 interface AccountDao {
 
@@ -568,6 +578,28 @@ interface QuizDao {
     /** Latest completed attempt — what the results screen shows when re-opened. */
     @Query("SELECT * FROM quiz_attempts WHERE completed_at IS NOT NULL ORDER BY started_at DESC LIMIT 1")
     suspend fun latestAttempt(): QuizAttemptEntity?
+
+    /**
+     * Finished attempts for one subject, newest first, with the score already worked out.
+     *
+     * Counted from `quiz_answers` rather than trusting the stored percentage alone: an attempt
+     * completed before the score write landed still lists the right number of questions.
+     */
+    @Query(
+        """
+        SELECT a.id AS attemptId,
+               a.quiz_id AS quizId,
+               COALESCE(a.score_percent, 0.0) AS scorePercent,
+               a.completed_at AS completedAt,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id) AS totalQuestions,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers
+        FROM quiz_attempts a
+        WHERE a.subject_id = :subjectId AND a.completed_at IS NOT NULL
+        ORDER BY a.completed_at DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun completedAttempts(subjectId: String, limit: Int): List<QuizHistoryRow>
 
     @Query("SELECT COUNT(*) FROM quiz_answers WHERE attempt_id = :attemptId")
     suspend fun answerCount(attemptId: String): Int

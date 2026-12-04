@@ -3,6 +3,8 @@ package com.smartstudy.app.ui.quiz
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartstudy.app.data.quota.GenerationQuotaGate
+import com.smartstudy.app.data.quota.QuotaAcquisition
 import com.smartstudy.core.ai.QuizGenerationPipeline
 import com.smartstudy.core.ai.QuizGenerationRequest
 import com.smartstudy.core.common.Outcome
@@ -16,8 +18,11 @@ import com.smartstudy.core.database.QuizAttemptEntity
 import com.smartstudy.core.database.QuizDao
 import com.smartstudy.core.database.QuizEntity
 import com.smartstudy.core.database.QuizQuestionEntity
+import com.smartstudy.core.entitlement.EntitlementRepository
+import com.smartstudy.core.entitlement.ResolvedEntitlement
 import com.smartstudy.core.model.ChunkId
 import com.smartstudy.core.model.MaterialId
+import com.smartstudy.core.model.PremiumFeature
 import com.smartstudy.core.model.QuizId
 import com.smartstudy.core.model.QuizOption
 import com.smartstudy.core.model.RequestIds
@@ -28,6 +33,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -48,6 +54,14 @@ import kotlinx.serialization.json.Json
  *  4. **Complete the attempt** as one transaction, then hand the finished run to the existing
  *     results screen — which is also where "Send mistakes to the Vault" lives.
  *
+ * Generation itself is not free: it goes through [GenerationQuotaGate], the same reserve →
+ * `/v1/usage/scan` → release path the Solver uses, so a quiz costs the same daily allowance as
+ * a solve. A denied run shows the reset time instead of generating; a run that produced nothing
+ * usable releases its reservation so a provider outage never costs a scan.
+ *
+ * The quota is only spent once the subject is known to have material, so opening a quiz on an
+ * empty subject is free.
+ *
  * Grading is deliberately immediate rather than "answer all, then submit": an explanation shown
  * next to the choice the student just made is the teachable moment; a score list afterwards is
  * only a record of it.
@@ -58,9 +72,14 @@ class QuizSessionViewModel @Inject constructor(
     private val quizDao: QuizDao,
     private val contentDao: ContentDao,
     private val generatedContentDao: GeneratedContentDao,
+    private val quotaGate: GenerationQuotaGate,
+    private val entitlementRepository: EntitlementRepository,
     private val timeProvider: TimeProvider,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
+
+    /** Seeded free, so a cold start can never grant unlimited generations. */
+    private var entitlement: ResolvedEntitlement = ResolvedEntitlement.free(LOCAL_USER)
 
     /** Also the retake token: the same subject is re-quizzed, not the same questions replayed. */
     private val subjectId: String? = savedStateHandle.get<String>("subjectId")
@@ -76,6 +95,18 @@ class QuizSessionViewModel @Inject constructor(
     private var generating = false
 
     init {
+        // Buying Premium while blocked must start the quiz the student just paid for, not leave
+        // them on the "that's all for today" screen.
+        viewModelScope.launch {
+            entitlementRepository.observe().collect { resolved ->
+                entitlement = resolved
+                if (resolved.has(PremiumFeature.UNLIMITED_SCANS) &&
+                    _state.value is QuizSessionState.QuotaBlocked
+                ) {
+                    start()
+                }
+            }
+        }
         start()
     }
 
@@ -100,6 +131,22 @@ class QuizSessionViewModel @Inject constructor(
                 generating = false
                 _state.value = QuizSessionState.Failed(emptySubject = true)
                 return@launch
+            }
+
+            // Spend the scan before the model runs — the same allowance as a Solver solve.
+            val acquisition = when (
+                val decision = quotaGate.acquire(entitlement, RequestIds.new("quiz"))
+            ) {
+                is QuotaAcquisition.Denied -> {
+                    generating = false
+                    _state.value = QuizSessionState.QuotaBlocked(
+                        resetsAtEpochMillis = decision.resetsAtEpochMillis,
+                        limit = decision.limit,
+                    )
+                    return@launch
+                }
+
+                is QuotaAcquisition.Acquired -> decision
             }
 
             val quizId = QuizId(RequestIds.new("quiz").value)
@@ -132,6 +179,9 @@ class QuizSessionViewModel @Inject constructor(
 
             val quiz = (outcome as? Outcome.Success)?.value
             if (quiz == null || quiz.questions.isEmpty()) {
+                // Nothing usable came back: give the scan back rather than charging for an
+                // error the student had no part in.
+                quotaGate.release(acquisition)
                 generating = false
                 _state.value = QuizSessionState.Failed(emptySubject = false)
                 return@launch
@@ -141,6 +191,7 @@ class QuizSessionViewModel @Inject constructor(
             if (!persisted) {
                 // Showing questions whose rows never landed would make the results screen (and
                 // the Vault ingest behind it) a dead end.
+                quotaGate.release(acquisition)
                 generating = false
                 _state.value = QuizSessionState.Failed(emptySubject = false)
                 return@launch
@@ -315,6 +366,12 @@ sealed interface QuizSessionState {
      * "the generator could not produce grounded questions" (offer retry).
      */
     data class Failed(val emptySubject: Boolean) : QuizSessionState
+
+    /** Today's free allowance is gone; nothing was generated and nothing was charged. */
+    data class QuotaBlocked(
+        val resetsAtEpochMillis: Long,
+        val limit: Int,
+    ) : QuizSessionState
 
     data class Playing(
         val questions: List<QuizQuestionUi>,

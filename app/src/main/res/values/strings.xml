@@ -71,6 +71,7 @@
     <string name="practice_subject_none">Nothing due yet</string>
     <string name="practice_start">Start session</string>
     <string name="practice_start_hint">Pick a subject first.</string>
+    <string name="practice_history">Past scores</string>
     <string name="practice_sources_title">Where the questions come from</string>
     <string name="practice_sources_body">Every question and card is built from your own material. Scan or paste a page in the Solver and file it under the subject.</string>
     <string name="practice_scan_cta">Scan a page</string>
@@ -174,6 +175,15 @@
     <string name="quiz_see_results">See results</string>
     <string name="quiz_retry">Try again</string>
     <string name="quiz_open_solver">Open the Solver</string>
+    <string name="quiz_quota_body">A quiz costs one of the same daily solves as the Solver. Bonus solves you earn on the dashboard count here too.</string>
+
+    <!-- Quiz history -->
+    <string name="quiz_history_title">Past quizzes</string>
+    <string name="quiz_history_empty">No finished quizzes for this subject yet. Take one and your scores will appear here.</string>
+    <string name="quiz_history_score">%1$d%%</string>
+    <string name="quiz_history_correct">%1$d of %2$d correct</string>
+    <string name="quiz_history_retake">Retake</string>
+    <string name="quiz_history_start">Start a new quiz</string>
 
     <!-- Review summary -->
     <string name="review_summary_title">Session complete</string>

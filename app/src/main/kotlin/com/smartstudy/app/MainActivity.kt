@@ -185,6 +185,9 @@ enum class Destination(val route: String, val tabRoute: String = route) {
     /** The last completed attempt plus the "send mistakes to the Vault" action. */
     QUIZ_RESULTS("quiz_results?subjectId={subjectId}"),
 
+    /** Every finished quiz run for one subject, each with its score and a retake. */
+    QUIZ_HISTORY("quiz_history?subjectId={subjectId}"),
+
     /**
      * Full-screen route, deliberately not a bottom-bar tab. Carries why it opened so the screen
      * can name the limit the student actually hit instead of showing one generic pitch.
@@ -426,6 +429,9 @@ private fun AppRootContent() {
             composable(Destination.PRACTICE.route) {
                 com.smartstudy.app.ui.practice.PracticeRoute(
                     onBack = { navController.popBackStack() },
+                    onHistory = { subjectId ->
+                        navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
+                    },
                     onStart = { subjectId, mode ->
                         // Quiz is a real multiple-choice run written from the subject's material.
                         // Exam and CBT keep the flashcard session: those modes describe pacing,
@@ -470,6 +476,31 @@ private fun AppRootContent() {
                     onOpenSolver = {
                         navController.navigateAsTabSwitch(Destination.SOLVER.route) {
                             launchSingleTop = true
+                        }
+                    },
+                    onUpgrade = {
+                        navController.navigateWithSlide(paywallRoute(PaywallReason.QUOTA_EXHAUSTED))
+                    },
+                )
+            }
+            composable(
+                route = Destination.QUIZ_HISTORY.route,
+                arguments = listOf(
+                    navArgument("subjectId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
+                val historySubjectId = entry.arguments?.getString("subjectId").orEmpty()
+                com.smartstudy.app.ui.quiz.QuizHistoryRoute(
+                    onBack = { navController.popBackStack() },
+                    onRetake = {
+                        if (historySubjectId.isBlank()) {
+                            navController.popBackStack()
+                        } else {
+                            navController.navigateWithSlide("quiz?subjectId=$historySubjectId")
                         }
                     },
                 )

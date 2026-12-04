@@ -13,28 +13,21 @@ import com.smartstudy.core.ai.FlashcardGenerationPipeline
 import com.smartstudy.core.ai.ProblemImage
 import com.smartstudy.core.ai.SolveRequest
 import com.smartstudy.core.ai.SolvedProblem
+import com.smartstudy.app.data.quota.GenerationQuotaGate
+import com.smartstudy.app.data.quota.QuotaAcquisition
 import com.smartstudy.core.common.AppError
 import com.smartstudy.core.common.Outcome
-import com.smartstudy.core.common.StudyDay
-import com.smartstudy.core.common.TimeProvider
-import com.smartstudy.core.common.onFailure
-import com.smartstudy.core.common.onSuccess
 import com.smartstudy.core.entitlement.EntitlementRepository
-import com.smartstudy.core.entitlement.QuotaDecision
 import com.smartstudy.core.entitlement.ResolvedEntitlement
-import com.smartstudy.core.entitlement.ScanQuotaPolicy
 import com.smartstudy.core.model.DeckId
 import com.smartstudy.core.model.Flashcard
 import com.smartstudy.core.model.MaterialId
 import com.smartstudy.core.model.PremiumFeature
 import com.smartstudy.core.model.RequestIds
-import com.smartstudy.core.model.ScanQuotaState
 import com.smartstudy.core.model.SubjectId
 import com.smartstudy.core.model.UserId
-import com.smartstudy.core.network.ServerPurchaseVerifier
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,10 +46,10 @@ import kotlinx.coroutines.launch
  * scan tools.
  *
  * Order of operations:
- *  1. **Reserve** locally (`ScanQuotaPolicy.reserve`) — a denial never reaches the network.
- *  2. **Consume** server-side (`POST /v1/usage/scan`), the same allowance every generation shares.
- *  3. **Solve** through [AiClient] — photo, typed question, or both.
- *  4. **Roll back** the local reservation when nothing usable came back, so a provider outage never
+ *  1. **Reserve + consume** through [GenerationQuotaGate] — the same allowance every generation
+ *     shares, including the Practice quiz, and a denial never reaches the network.
+ *  2. **Solve** through [AiClient] — photo, typed question, or both.
+ *  3. **Roll back** the local reservation when nothing usable came back, so a provider outage never
  *     costs the student a solve.
  */
 @HiltViewModel
@@ -65,11 +58,9 @@ class SolverViewModel @Inject constructor(
     private val aiClient: AiClient,
     private val flashcardsPipeline: FlashcardGenerationPipeline,
     private val practiseContent: com.smartstudy.app.data.repo.PractiseContentRepository,
-    private val server: ServerPurchaseVerifier,
+    private val quotaGate: GenerationQuotaGate,
     private val entitlementRepository: EntitlementRepository,
-    private val timeProvider: TimeProvider,
     private val onboardingStore: OnboardingStore,
-    private val zone: ZoneId,
 ) : ViewModel() {
 
     /** Local identity until sign-in lands; quota is enforced per server account either way. */
@@ -96,7 +87,6 @@ class SolverViewModel @Inject constructor(
     private val _state = MutableStateFlow<SolverUiState>(SolverUiState.Input(text = ""))
     val state: StateFlow<SolverUiState> = _state.asStateFlow()
 
-    private var quotaState: ScanQuotaState? = null
     private var lastRequest: PendingSolve? = null
 
     /** Kept outside the state so a quota/failure screen can return the question the student typed. */
@@ -132,24 +122,13 @@ class SolverViewModel @Inject constructor(
     /** Pulls the authoritative counter without consuming anything (also used after rewarded ads). */
     fun refreshQuota() {
         viewModelScope.launch {
-            server.fetchQuota(zone).onSuccess { snapshot ->
-                val base = quotaState
-                    ?: ScanQuotaPolicy.initial(timeProvider.now(), zone, limit = snapshot.limit)
-                quotaState = ScanQuotaPolicy.reconcile(
-                    local = ScanQuotaPolicy.rolloverIfNeeded(base, timeProvider.now(), zone),
-                    serverConsumed = snapshot.consumed,
-                    serverLimit = snapshot.limit,
-                    syncedAt = timeProvider.now(),
-                    inFlightReservations = if (busy) 1 else 0,
-                )
-                // A rewarded ad (or a fresh subscription) shows up here as a higher effective
-                // limit. Release the blocked screen the moment there is room again — otherwise
-                // a student who just earned a scan would still be looking at "that's all for
-                // today" until they left the tab and came back.
-                releaseQuotaBlock()
-                renderBanner()
-            }
-            // Silent on failure: the next successful call heals any drift.
+            quotaGate.refresh()
+            // A rewarded ad (or a fresh subscription) shows up here as a higher effective
+            // limit. Release the blocked screen the moment there is room again — otherwise
+            // a student who just earned a scan would still be looking at "that's all for
+            // today" until they left the tab and came back.
+            releaseQuotaBlock()
+            renderBanner()
         }
     }
 
@@ -287,9 +266,7 @@ class SolverViewModel @Inject constructor(
      */
     private fun releaseQuotaBlock() {
         if (_state.value !is SolverUiState.QuotaBlocked) return
-        val quota = quotaState ?: return
-        val remaining = quota.limit - quota.consumed - quota.pendingReservations
-        if (remaining > 0) {
+        if (quotaGate.remaining > 0) {
             _state.value = SolverUiState.Input(
                 text = currentText(),
                 subject = subject,
@@ -316,68 +293,25 @@ class SolverViewModel @Inject constructor(
 
     private suspend fun runSolve(pending: PendingSolve) {
         lastRequest = pending
-        val now = timeProvider.now()
-        val base = ScanQuotaPolicy.rolloverIfNeeded(
-            quotaState ?: ScanQuotaPolicy.initial(now, zone),
-            now,
-            zone,
-        )
         val requestId = RequestIds.new("solve")
 
-        // 1 — local reservation (advisory; the server is the authority)
-        val reservation = when (val decision = ScanQuotaPolicy.reserve(
-            state = base,
-            entitlement = entitlement,
-            now = now,
-            requestId = requestId,
-        )) {
-            is QuotaDecision.Deny -> {
-                busy = false
-                _state.value = SolverUiState.QuotaBlocked(
-                    resetsAtEpochMillis = decision.resetsAt.toEpochMilli(),
-                    limit = base.limit,
-                )
-                return
-            }
-
-            is QuotaDecision.Allow -> decision.reservation
-        }
-        quotaState = ScanQuotaPolicy.onReserved(base, reservation)
-
-        // 2 — consume server-side before spending the student's time
-        var consumedRemotely = false
-        server.consumeScan(
-            clientRequestId = requestId.value,
-            studyDayKey = StudyDay.key(base.studyDay.date),
-            zone = zone,
-        ).onSuccess { snapshot ->
-            consumedRemotely = true
-            quotaState = ScanQuotaPolicy.commit(quotaState ?: base, timeProvider.now())
-            quotaState = quotaState?.let {
-                ScanQuotaPolicy.reconcile(
-                    it,
-                    snapshot.consumed,
-                    snapshot.limit,
-                    timeProvider.now(),
-                    inFlightReservations = 1,
-                )
-            }
-        }.onFailure { error ->
-            if (error is AppError.QuotaExceeded) {
-                quotaState = ScanQuotaPolicy.rollback(quotaState ?: base)
+        // 1 — reserve locally, then consume server-side before spending the student's time.
+        // The quiz goes through this same gate, so both features share one daily allowance.
+        val acquisition = when (val decision = quotaGate.acquire(entitlement, requestId)) {
+            is QuotaAcquisition.Denied -> {
                 busy = false
                 refreshQuota()
                 _state.value = SolverUiState.QuotaBlocked(
-                    resetsAtEpochMillis = error.resetsAtEpochMillis,
-                    limit = base.limit,
+                    resetsAtEpochMillis = decision.resetsAtEpochMillis,
+                    limit = decision.limit,
                 )
                 return
             }
-            // Offline / server blip: proceed. The generation routes re-check quota server-side,
-            // so this can never grant anything the server refuses.
+
+            is QuotaAcquisition.Acquired -> decision
         }
 
-        // 3 — one multimodal request: the photo (if any) plus the typed question (if any)
+        // 2 — one multimodal request: the photo (if any) plus the typed question (if any)
         val outcome = aiClient.solveProblem(
             SolveRequest(
                 userId = userId,
@@ -394,7 +328,7 @@ class SolverViewModel @Inject constructor(
             is Outcome.Success -> {
                 val problems = outcome.value.problems
                 if (problems.isEmpty()) {
-                    rollbackUnlessConsumed(consumedRemotely)
+                    quotaGate.release(acquisition)
                     renderBanner()
                     _state.value = SolverUiState.Failed(retryable = true)
                     return
@@ -410,22 +344,16 @@ class SolverViewModel @Inject constructor(
             }
 
             is Outcome.Failure -> {
-                rollbackUnlessConsumed(consumedRemotely)
+                quotaGate.release(acquisition)
                 renderBanner()
                 _state.value = when (val error = outcome.error) {
                     is AppError.QuotaExceeded -> SolverUiState.QuotaBlocked(
                         resetsAtEpochMillis = error.resetsAtEpochMillis,
-                        limit = quotaState?.limit ?: base.limit,
+                        limit = quotaGate.limit.takeIf { it > 0 } ?: error.limit,
                     )
                     else -> SolverUiState.Failed(retryable = true)
                 }
             }
-        }
-    }
-
-    private fun rollbackUnlessConsumed(consumedRemotely: Boolean) {
-        if (!consumedRemotely) {
-            quotaState?.let { quotaState = ScanQuotaPolicy.rollback(it) }
         }
     }
 
@@ -438,11 +366,8 @@ class SolverViewModel @Inject constructor(
         }
     }
 
-    private fun quotaBannerText(): String? {
-        val state = quotaState ?: return null
-        val remaining = (state.limit - state.consumed - state.pendingReservations).coerceAtLeast(0)
-        return if (state.limit <= 0) null else "$remaining/${state.limit}"
-    }
+    private fun quotaBannerText(): String? =
+        if (quotaGate.limit <= 0) null else "${quotaGate.remaining}/${quotaGate.limit}"
 
     private data class PendingSolve(
         val question: String?,
