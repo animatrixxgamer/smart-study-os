@@ -424,6 +424,23 @@ data class MissedQuestionRow(
     val correctOptionId: String,
 )
 
+/**
+ * Every question of one attempt, joined with the student's answer.
+ *
+ * [selectedOptionId] is null when the question was never answered — a timed exam can end with
+ * questions still on screen — and [correct] is false for those, matching the exam score, which
+ * counts the whole paper as the denominator.
+ */
+data class AttemptQuestionRow(
+    val questionId: String,
+    val ordinal: Int,
+    /** JSON array of `{id,text}`, exactly as stored on [QuizQuestionEntity]. */
+    val options: String,
+    val correctOptionId: String,
+    val selectedOptionId: String?,
+    val correct: Boolean,
+)
+
 /** One finished attempt, as the per-subject quiz history list renders it. */
 data class QuizHistoryRow(
     val attemptId: String,
@@ -654,6 +671,29 @@ interface QuizDao {
 
     @Query("UPDATE quiz_attempts SET completed_at = :completedAt, score_percent = :scorePercent WHERE id = :attemptId")
     suspend fun finishAttempt(attemptId: String, completedAt: Long, scorePercent: Double)
+
+    /**
+     * The whole paper for the results breakdown, in the order it was sat.
+     *
+     * A LEFT JOIN, not an inner one: a timed run that hit zero has questions with no answer row,
+     * and the breakdown must still show them (marked as not answered) next to the ones that were.
+     */
+    @Query(
+        """
+        SELECT qq.id AS questionId,
+               qq.ordinal AS ordinal,
+               qq.options AS options,
+               qq.correct_option_id AS correctOptionId,
+               qa.selected_option_id AS selectedOptionId,
+               COALESCE(qa.correct, 0) AS correct
+        FROM quiz_questions qq
+        LEFT JOIN quiz_answers qa
+               ON qa.attempt_id = :attemptId AND qa.question_id = qq.id
+        WHERE qq.quiz_id = (SELECT quiz_id FROM quiz_attempts WHERE id = :attemptId)
+        ORDER BY qq.ordinal
+        """,
+    )
+    suspend fun attemptQuestions(attemptId: String): List<AttemptQuestionRow>
 
     /** The missed-question projection for the results screen ("Review missed questions"). */
     @Query(

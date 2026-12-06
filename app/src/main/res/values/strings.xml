@@ -171,6 +171,9 @@
     <string name="quiz_results_empty">No completed quiz yet. Take one from any material.</string>
     <string name="quiz_results_send_to_vault">Send mistakes to the Vault</string>
     <string name="quiz_results_sent_to_vault">Added %1$d cards to your Mistake Vault — they\'ll come up first in Review.</string>
+    <string name="quiz_results_breakdown_title">Your answers</string>
+    <string name="quiz_results_question">Question %1$d</string>
+    <string name="quiz_results_unanswered">Not answered</string>
 
     <!-- Quiz session -->
     <string name="quiz_session_title">Quiz</string>
