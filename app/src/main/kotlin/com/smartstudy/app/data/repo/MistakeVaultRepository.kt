@@ -66,7 +66,8 @@ class MistakeVaultRepository @Inject constructor(
      */
     suspend fun ingestWrongAnswers(attemptId: String): Int {
         val nowMs = timeProvider.now().toEpochMilli()
-        val missed = quizDao.missedQuestions(attemptId)
+        // Includes questions the clock closed unanswered: they are misses too.
+        val missed = quizDao.missedOrUnansweredQuestions(attemptId)
         if (missed.isEmpty()) return 0
 
         var created = 0
@@ -148,7 +149,7 @@ class MistakeVaultRepository @Inject constructor(
 
     /** The vault list screen: which attempt produced each miss, for a "from quiz X" label. */
     suspend fun missedQuestionsFor(attemptId: String): List<MissedQuestionRow> =
-        quizDao.missedQuestions(attemptId)
+        quizDao.missedOrUnansweredQuestions(attemptId)
 
     /**
      * Options are stored as a JSON array of `{id,text}` (see `QuizQuestionEntity`). Parsing

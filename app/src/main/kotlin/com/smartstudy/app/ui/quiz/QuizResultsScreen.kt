@@ -171,8 +171,17 @@ private fun QuizResultsContent(
                 if (state.scorePercent == 100 && state.totalQuestions > 0) {
                     successCheck(visible = true, size = 40.dp)
                 }
+                // Count correct from the loaded breakdown (not from total - missed): on a timed-out
+                // exam run the unanswered questions are never in missedQuestionIds, so subtracting
+                // would claim more correct than were actually answered. The breakdown's `correct`
+                // already excludes unanswered, so it matches the score.
+                val correctCount = if (state.items.isNotEmpty()) {
+                    state.items.count { it.correct }
+                } else {
+                    state.totalQuestions - state.missedQuestionIds.size
+                }
                 Text(
-                    text = stringResource(R.string.review_progress, state.totalQuestions - state.missedQuestionIds.size, state.totalQuestions),
+                    text = stringResource(R.string.review_progress, correctCount, state.totalQuestions),
                     style = MaterialTheme.typography.bodyMedium,
                 )
 

@@ -25,7 +25,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -46,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
+import com.smartstudy.app.ui.animation.SegmentedRunProgress
+import com.smartstudy.app.ui.animation.TimerRing
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.SmartStudyTheme
@@ -214,14 +215,12 @@ private fun PlayingStep(
             }
             if (state.isExam) {
                 // The clock is the point of an exam run, so it is the loudest thing on the row.
-                Text(
-                    text = formatClock(state.remainingSeconds),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (state.remainingSeconds <= 60) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
+                // Warning uses the streak/amber token; critical and expired come from the ring.
+                TimerRing(
+                    remainingSeconds = state.remainingSeconds,
+                    totalSeconds = state.totalSeconds,
+                    timedOut = state.timedOut,
+                    warningColor = SemanticTheme.colors.streak,
                 )
             } else {
                 Text(
@@ -238,8 +237,9 @@ private fun PlayingStep(
                 Text(stringResource(R.string.quiz_finish_exam))
             }
         }
-        LinearProgressIndicator(
-            progress = { (state.index + 1f) / state.questions.size },
+        SegmentedRunProgress(
+            filled = state.index + 1,
+            total = state.questions.size,
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -337,11 +337,6 @@ private fun PlayingStep(
 
         Spacer(Modifier.height(24.dp))
     }
-}
-
-private fun formatClock(seconds: Int): String {
-    val safe = seconds.coerceAtLeast(0)
-    return "%d:%02d".format(safe / 60, safe % 60)
 }
 
 /**

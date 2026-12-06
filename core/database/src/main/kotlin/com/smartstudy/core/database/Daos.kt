@@ -705,4 +705,23 @@ interface QuizDao {
         """,
     )
     suspend fun missedQuestions(attemptId: String): List<MissedQuestionRow>
+
+    /**
+     * Everything the student should review or vault: answered wrong **or** never answered.
+     *
+     * A timed run that hits zero closes with questions that have no `quiz_answers` row at all.
+     * Those are misses too — the exam score already counts them as wrong — so the review list and
+     * the Mistake Vault must include them. The LEFT JOIN keeps the unanswered questions in.
+     */
+    @Query(
+        """
+        SELECT DISTINCT qq.id AS questionId, qq.quiz_id AS quizId, qq.correct_option_id AS correctOptionId
+        FROM quiz_questions qq
+        LEFT JOIN quiz_answers qa
+               ON qa.attempt_id = :attemptId AND qa.question_id = qq.id
+        WHERE qq.quiz_id = (SELECT quiz_id FROM quiz_attempts WHERE id = :attemptId)
+          AND (qa.question_id IS NULL OR qa.correct = 0)
+        """,
+    )
+    suspend fun missedOrUnansweredQuestions(attemptId: String): List<MissedQuestionRow>
 }

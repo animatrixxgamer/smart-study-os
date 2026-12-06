@@ -66,7 +66,9 @@ class QuizResultsViewModel @Inject constructor(
                     explanation = claimText(ClaimOwner.QUIZ_EXPLANATION, row.questionId),
                 )
             }
-            val missed = quizDao.missedQuestions(attempt.id)
+            // Answer-wrong plus never-answered: a timed run that hit zero still has misses to
+            // review and to send to the Vault.
+            val missed = quizDao.missedOrUnansweredQuestions(attempt.id)
             _state.value = QuizResultsState.Content(
                 attemptId = attempt.id,
                 scorePercent = attempt.scorePercent?.toInt() ?: 0,
