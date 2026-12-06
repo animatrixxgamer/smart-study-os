@@ -19,17 +19,22 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,6 +48,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.R
+import com.smartstudy.app.data.exam.ExamTiming
+import com.smartstudy.app.data.exam.ExamTimings
+import com.smartstudy.app.data.region.RegionSelection
+import com.smartstudy.app.data.region.RegionStore
+import com.smartstudy.app.data.repo.PastPaper
+import com.smartstudy.app.data.repo.PastPaperRepository
 import com.smartstudy.app.data.study.StudyMode
 import com.smartstudy.app.data.study.StudyModeStore
 import com.smartstudy.app.data.subject.Subjects
@@ -53,23 +64,35 @@ import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.ReviewDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
  * Practice hub: quiz / CBT / exam runs, one subject at a time.
  *
- * The Review tab already offers these four modes over *everything* that is due. This screen
- * exists for the other question — "I have a Physics paper tomorrow, let me practise Physics" —
- * so the student picks the subject **before** a session starts and never has to fish a card out
- * of a mixed queue. Both entry points run the same scheduler and the same card set; only the
- * filter differs, so practising here cannot change what is due tomorrow.
+ * The Review tab already offers these modes over *everything* that is due. This screen exists
+ * for the other question — "I have a Physics paper tomorrow, let me practise Physics" — so the
+ * student picks the subject **before** a session starts and never has to fish a card out of a
+ * mixed queue.
+ *
+ * All three modes are now real multiple-choice runs. Exam and CBT additionally copy the real
+ * paper's pace: the student's board (from the country they chose) supplies minutes and question
+ * count, and the run is timed at that many seconds per question. Whether the board's paper is
+ * 180 questions in 2 hours (JAMB) or 98 in 134 minutes (SAT) changes how fast the timer moves,
+ * which is exactly the skill an exam rehearsal is for.
+ *
+ * Past questions are imported, not scraped: a paper the student already has is pasted in and
+ * saved as PAST_PAPER material, which exam runs read before general notes.
  */
 
 data class PracticeSubjectUi(val id: String, val name: String, val dueCount: Int)
@@ -79,21 +102,55 @@ data class PracticeUiState(
     val selectedSubjectId: String? = null,
     val mode: StudyMode = StudyMode.QUIZ,
     val starting: Boolean = false,
+    /** The paper this student actually sits, or the fallback when no country is set. */
+    val examTiming: ExamTiming = ExamTimings.FALLBACK,
+    /** Board name ("WAEC (SSCE)") or country name; null until the student picks one. */
+    val boardName: String? = null,
+    /** Past papers already added for the selected subject, newest first. */
+    val pastPapers: List<PastPaper> = emptyList(),
 ) {
     val selectedSubject: PracticeSubjectUi?
         get() = subjects.firstOrNull { it.id == selectedSubjectId }
+
+    /** Questions this run will ask: an exam-length paper is trimmed to what one generation can ground. */
+    val runQuestions: Int
+        get() = if (mode == StudyMode.QUIZ) QUIZ_QUESTIONS else minOf(examTiming.questions, EXAM_QUESTIONS)
+
+    val runMinutes: Int
+        get() = if (mode == StudyMode.QUIZ) 0 else examTiming.runMinutes(runQuestions)
+
+    companion object {
+        const val QUIZ_QUESTIONS = 8
+
+        /**
+         * An exam run is capped well below the real paper: every question must be written from
+         * the student's own material by the AI backend, and a 180-question JAMB paper would
+         * neither fit the quota nor the context window. The *pace* still comes from the real
+         * paper, so the run trains the same time pressure.
+         */
+        const val EXAM_QUESTIONS = 12
+    }
 }
 
 /**
  * One-shot signal that the student pressed Start; [token] makes a repeat tap a new event.
- * [mode] travels with it because Quiz is a real multiple-choice run, not a flashcard session.
+ * [mode] travels with it because every mode is a different run.
  */
-data class PracticeStart(val subjectId: String, val mode: StudyMode, val token: Long)
+data class PracticeStart(
+    val subjectId: String,
+    val mode: StudyMode,
+    val token: Long,
+    /** The board whose paper paces the run, so the session does not re-resolve it. */
+    val boardId: String? = null,
+)
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class PracticeViewModel @Inject constructor(
     reviewDao: ReviewDao,
     private val studyModeStore: StudyModeStore,
+    regionStore: RegionStore,
+    private val pastPaperRepository: PastPaperRepository,
     timeProvider: TimeProvider,
 ) : ViewModel() {
 
@@ -105,22 +162,50 @@ class PracticeViewModel @Inject constructor(
 
     private val selectedSubjectId = MutableStateFlow<String?>(null)
     private val starting = MutableStateFlow(false)
+    private val savingPaper = MutableStateFlow(false)
+    val isSavingPaper: StateFlow<Boolean> = savingPaper.asStateFlow()
+
     private val _startRequest = MutableStateFlow<PracticeStart?>(null)
     val startRequest: StateFlow<PracticeStart?> = _startRequest.asStateFlow()
 
-    val state: StateFlow<PracticeUiState> =
-        combine(selectedSubjectId, studyModeStore.mode, dueCounts, starting) { selected, mode, counts, isStarting ->
+    /** Papers follow the selected subject, so switching subject cannot list another's papers. */
+    private val pastPapers: Flow<List<PastPaper>> = selectedSubjectId.flatMapLatest { subjectId ->
+        if (subjectId == null) {
+            flowOf(emptyList())
+        } else {
+            pastPaperRepository.observe(subjectId)
+                .map { materials ->
+                    materials.map { PastPaper(it.id, it.title, it.createdAt) }
+                }
+                .catch { emit(emptyList()) }
+        }
+    }
+
+    private val base: Flow<PracticeUiState> =
+        combine(
+            selectedSubjectId,
+            studyModeStore.mode,
+            dueCounts,
+            starting,
+            regionStore.selection,
+        ) { selected, mode, counts, isStarting, region ->
             PracticeUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
                 mode = mode,
                 starting = isStarting,
+                examTiming = timingFor(region),
+                boardName = region?.board?.name ?: region?.country?.name,
             )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = PracticeUiState(subjects = subjectsWith(emptyMap())),
-        )
+        }
+
+    val state: StateFlow<PracticeUiState> =
+        combine(base, pastPapers) { current, papers -> current.copy(pastPapers = papers) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = PracticeUiState(subjects = subjectsWith(emptyMap())),
+            )
 
     fun selectSubject(subjectId: String) {
         selectedSubjectId.value = subjectId
@@ -131,23 +216,52 @@ class PracticeViewModel @Inject constructor(
     }
 
     /**
-     * Persists the mode first, then asks the route to open the session: the Review screen reads
-     * the mode from the same store, so writing it here is what makes the chosen pacing apply.
+     * Persists the mode first, then asks the route to open the session: the session reads the
+     * mode from the same store, so writing it here is what makes the chosen pacing apply.
      */
     fun start() {
         val subject = selectedSubjectId.value ?: return
         if (starting.value) return
         starting.value = true
         viewModelScope.launch {
-            val mode = state.value.mode
+            val current = state.value
+            val mode = current.mode
             studyModeStore.setMode(mode)
             starting.value = false
-            _startRequest.value = PracticeStart(subject, mode, System.currentTimeMillis())
+            _startRequest.value = PracticeStart(
+                subjectId = subject,
+                mode = mode,
+                token = System.currentTimeMillis(),
+                boardId = current.examTiming.boardId,
+            )
         }
     }
 
     fun acknowledgeStart() {
         _startRequest.value = null
+    }
+
+    /**
+     * Stores pasted past questions under the selected subject, tagged with the student's board
+     * and the year they typed. The next exam run for this subject will read this paper first.
+     */
+    fun addPastPaper(year: String, text: String) {
+        val subject = state.value.selectedSubject ?: return
+        if (savingPaper.value) return
+        savingPaper.value = true
+        viewModelScope.launch {
+            val board = state.value.boardName ?: "Past paper"
+            runCatching {
+                pastPaperRepository.save(
+                    subjectId = subject.id,
+                    subjectName = subject.name,
+                    boardName = board,
+                    year = year,
+                    text = text,
+                )
+            }
+            savingPaper.value = false
+        }
     }
 
     /**
@@ -162,29 +276,41 @@ class PracticeViewModel @Inject constructor(
             .filter { it.id != Subjects.GENERAL.id || (dueBySubject[it.id] ?: 0) > 0 }
             .map { PracticeSubjectUi(it.id, it.name, dueBySubject[it.id] ?: 0) }
             .sortedWith(compareByDescending<PracticeSubjectUi> { it.dueCount }.thenBy { it.name })
+
+    /**
+     * The student's own paper if they picked one; otherwise the first board of their country
+     * that has a timing row; otherwise the generic objective-paper fallback.
+     */
+    private fun timingFor(region: RegionSelection?): ExamTiming = when {
+        region?.board != null -> ExamTimings.forBoard(region.board.id)
+        region != null -> ExamTimings.forCountry(region.country.boards.map { it.id })
+        else -> ExamTimings.FALLBACK
+    }
 }
 
 @Composable
 fun PracticeRoute(
     onBack: () -> Unit,
-    onStart: (subjectId: String, mode: StudyMode) -> Unit,
+    onStart: (subjectId: String, mode: StudyMode, boardId: String) -> Unit,
     onHistory: (subjectId: String) -> Unit,
     onScan: () -> Unit,
     viewModel: PracticeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val request by viewModel.startRequest.collectAsStateWithLifecycle()
+    val savingPaper by viewModel.isSavingPaper.collectAsStateWithLifecycle()
 
     // Consume before navigating so a recomposition on return cannot reopen the same session.
     LaunchedEffect(request) {
         request?.let {
             viewModel.acknowledgeStart()
-            onStart(it.subjectId, it.mode)
+            onStart(it.subjectId, it.mode, it.boardId.orEmpty())
         }
     }
 
     PracticeScreen(
         state = state,
+        savingPaper = savingPaper,
         onBack = onBack,
         onSelectSubject = viewModel::selectSubject,
         onModeChange = viewModel::setMode,
@@ -193,6 +319,7 @@ fun PracticeRoute(
             state.selectedSubjectId?.let(onHistory)
         },
         onScan = onScan,
+        onAddPastPaper = viewModel::addPastPaper,
     )
 }
 
@@ -205,6 +332,8 @@ fun PracticeScreen(
     onStart: () -> Unit,
     onHistory: () -> Unit,
     onScan: () -> Unit,
+    onAddPastPaper: (year: String, text: String) -> Unit = { _, _ -> },
+    savingPaper: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -263,6 +392,12 @@ fun PracticeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.enterAnimation(1),
         )
+
+        // Exam pace is the student's own board's pace, so the numbers are worth showing: 180
+        // questions in two hours and 98 in 134 minutes are very different habits.
+        if (state.mode != StudyMode.QUIZ) {
+            ExamTimingCard(state = state)
+        }
 
         Text(
             text = stringResource(R.string.practice_subject_label),
@@ -351,6 +486,12 @@ fun PracticeScreen(
             Text(stringResource(R.string.practice_history))
         }
 
+        PastQuestionsCard(
+            state = state,
+            saving = savingPaper,
+            onAddPastPaper = onAddPastPaper,
+        )
+
         // Honesty about supply: a student who has not scanned anything sees why the list is
         // quiet, with the one action that fills it, instead of an unexplained all-zero screen.
         Card(
@@ -396,6 +537,172 @@ fun PracticeScreen(
     }
 }
 
+/** The student's real paper: how long it gives, how many questions, and what this run copies. */
+@Composable
+private fun ExamTimingCard(state: PracticeUiState) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .enterAnimation(2),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.practice_timing_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = state.boardName?.let { "$it · ${state.examTiming.paper}" }
+                    ?: state.examTiming.paper,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(
+                    R.string.practice_timing_detail,
+                    state.examTiming.questions,
+                    state.examTiming.minutes,
+                    state.examTiming.secondsPerQuestion,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(
+                    R.string.practice_timing_run,
+                    state.runQuestions,
+                    state.runMinutes,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = state.examTiming.source,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Past questions, imported by the student.
+ *
+ * Papers are copyrighted and board-specific, so the app does not fetch them. Pasting a paper the
+ * student already has is both the legal route and the more useful one: the questions are then
+ * grounded in the exact paper they will sit.
+ */
+@Composable
+private fun PastQuestionsCard(
+    state: PracticeUiState,
+    saving: Boolean,
+    onAddPastPaper: (year: String, text: String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var year by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+    val hasSubject = state.selectedSubjectId != null
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.practice_past_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.practice_past_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (state.pastPapers.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.practice_past_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                state.pastPapers.forEach { paper ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = paper.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            if (!expanded) {
+                TextButton(
+                    onClick = { expanded = true },
+                    enabled = hasSubject,
+                ) {
+                    Text(stringResource(R.string.practice_past_add))
+                }
+            } else {
+                OutlinedTextField(
+                    value = year,
+                    onValueChange = { year = it },
+                    label = { Text(stringResource(R.string.practice_past_year)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.practice_past_text)) },
+                    minLines = 5,
+                    maxLines = 12,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.practice_past_min),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            onAddPastPaper(year, text)
+                            year = ""
+                            text = ""
+                            expanded = false
+                        },
+                        enabled = !saving && text.trim().length >= 120,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (saving) R.string.practice_past_saving else R.string.practice_past_save,
+                            ),
+                        )
+                    }
+                    TextButton(onClick = { expanded = false }) {
+                        Text(stringResource(R.string.practice_past_cancel))
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun StudyMode.labelRes(): Int = when (this) {
     StudyMode.QUIZ -> R.string.review_mode_quiz
     StudyMode.READING -> R.string.review_mode_reading
@@ -422,6 +729,9 @@ private fun PracticePreview() {
                 ),
                 selectedSubjectId = "biology",
                 mode = StudyMode.CBT,
+                boardName = "JAMB (UTME)",
+                examTiming = ExamTimings.forBoard("jamb"),
+                pastPapers = listOf(PastPaper("p1", "JAMB (UTME) · Biology · 2023", 0L)),
             ),
             onBack = {},
             onSelectSubject = {},

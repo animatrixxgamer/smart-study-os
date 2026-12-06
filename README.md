@@ -2,8 +2,9 @@
 
 An Android study app: solve a problem from a photo, turn notes into grounded summaries,
 flashcards and quizzes, and review them on an SM-2 schedule. Practice sessions are subject-first —
-pick a subject, then Quiz, Exam or CBT — and every quiz attempt is scored and kept so the student
-can see past results and retake. Kotlin 2.1 · Jetpack Compose · Hilt · Room · Retrofit · ML Kit
+pick a subject, then Quiz, Exam or CBT — and all three are real multiple-choice runs; Exam and CBT
+are timed at the pace of the student's actual board paper. Every attempt is scored and kept so the
+student can see past results and retake. Kotlin 2.1 · Jetpack Compose · Hilt · Room · Retrofit · ML Kit
 (on-device OCR) · AdMob (rewarded + banner) · Ktor backend for AI proxying and AdMob reward
 verification. Min Android 8.0 (API 26), compiled and targeted at API 36.
 
@@ -17,11 +18,22 @@ verification. Min Android 8.0 (API 26), compiled and targeted at API 36.
 - **Review** — SM-2 spaced repetition with four modes: Quiz (grade with interval previews),
   Reading (answer always visible), Exam (3 min/card) and CBT (1 min/card). The mode changes the
   pacing, never what is scheduled.
-- **Practice hub** — pick a subject before a session. **Quiz** writes multiple-choice questions
-  from that subject's own material and grades each answer; **Exam** and **CBT** run the subject's
-  cards at exam/CBT pace. Empty subjects are refused honestly instead of generating a quiz with
-  nothing behind it.
-- **Past scores** — every finished quiz attempt per subject, with score, correct count and retake.
+- **Practice hub** — pick a subject before a session, then a mode. **Quiz** grades each answer as
+  it is tapped. **Exam** and **CBT** are timed multiple-choice runs: the clock copies the real
+  objective paper's seconds per question (see below) and nothing is revealed — no correct option,
+  no explanation — until the run is submitted. Empty subjects are refused honestly instead of
+  generating a quiz with nothing behind it.
+- **Exam timing by country** — `app/.../data/exam/ExamTiming.kt` carries the objective-paper length
+  for every board in the country picker: JAMB UTME (180 questions / 2 h), WAEC and NECO objective
+  papers (1 h), WASSCE, KCSE, NSC, CBSE/ICSE, JEE (Main) (75 / 3 h), NEET (180 / 3 h 20), GCSE,
+  A-Level, SAT (98 / 134 min), ACT (131 / 125 min), AP, Abitur, Bac, Gaokao, ENEM and more. Each row
+  says whether the length is the board's official figure or a typical paper, so the hub never shows
+  false precision.
+- **Past questions** — paste a past paper you already have (board and year are tagged) and it is
+  stored as `PAST_PAPER` material; exam and CBT runs read those chunks before general notes, so
+  "practise the 2023 paper" starts from that paper. The app does not download or scrape board
+  papers — those are the boards' copyrighted material — and the hub says so.
+- **Past scores** — every finished quiz/exam attempt per subject, with score, correct count and retake.
   Mistakes can be sent to the Mistake Vault; old attempts stay in the list.
 - **Tutor, Vault, Voice Notes, XP/levels, exam countdown, Settings** — subject-scoped grounded
   tutor chat (Premium), a lapsed-card Vault that comes up first in Review, on-device dictated notes
@@ -48,6 +60,7 @@ consume and the release-after-failure path.
 | `core/srs` | SM-2 scheduler + tests |
 | `core/ai` | Chunker, context selection, grounded generation pipelines (notes, cards, quizzes) + tests |
 | `core/progress` | XP/level maths |
+| `app/.../data/exam` | Exam countdown store + per-board objective-paper timings used to pace exam/CBT runs |
 | `core/entitlement` | ScanQuotaPolicy, EntitlementResolver, RewardConfirmation + tests |
 | `core/api` | Wire DTOs shared by client and server |
 | `core/network` | Retrofit API, server adapters |
@@ -137,12 +150,26 @@ the generated cards to the chosen subject, so Review and Practice pick them up i
 ### Practice quizzes
 
 `QuizGenerationPipeline` writes multiple-choice questions from the subject's newest material, so
-the grounding check applies exactly as it does to summaries and flashcards. The quiz run is a
-full-screen route (`quiz?subjectId=`), not a bottom-bar tab: it has a beginning, a score and an
-end. Finished attempts are stored per subject and listed under **Past scores**
-(`quiz_history?subjectId=`), where Retake starts a fresh quiz and leaves the old attempt in place.
-Quiz generation spends the shared daily allowance only after the subject is confirmed to have
-material.
+the grounding check applies exactly as it does to summaries and flashcards. Every mode uses the
+same pipeline and the same full-screen route
+(`quiz?subjectId=&mode=QUIZ|EXAM|CBT&board=<boardId>`), not a bottom-bar tab: a run has a
+beginning, a score and an end. Finished attempts are stored per subject and listed under **Past
+scores** (`quiz_history?subjectId=`), where Retake starts a fresh run and leaves the old attempt in
+place. Quiz generation spends the shared daily allowance only after the subject is confirmed to
+have material.
+
+Exam and CBT sessions differ in three ways, all driven by `ExamTiming`:
+
+1. **Pace.** The timer is `secondsPerQuestion` × the number of grounded questions, where
+   `secondsPerQuestion` comes from the board's real paper — 40 s for JAMB (180 questions in 2 h),
+   about 72 s for WAEC, 82 s for the SAT. The question count is capped at 12 because every
+   question must be written from the student's own material; the pace is what the run rehearses.
+2. **No feedback until the end.** A tap records the answer but reveals neither correctness nor
+   explanation; the attempt is scored against the full paper, so an unanswered question is wrong,
+   and the clock reaching zero closes the attempt with whatever was answered, as the real exam
+   would.
+3. **Past papers first.** If the subject has imported past questions, those chunks are used
+   instead of the newest general material, so the run is grounded in the paper being revised.
 
 Client-side grounding: the tutor retrieves the student's chunks on-device (`ContextSelector`),
 prompts Gemini to cite them as `[cN]`, and `GroundingValidator` drops any citation that does

@@ -29,6 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +80,7 @@ fun QuizSessionRoute(
         onBack = onBack,
         onAnswer = viewModel::answer,
         onNext = viewModel::next,
+        onFinish = viewModel::finish,
         onRetry = viewModel::start,
         onOpenSolver = onOpenSolver,
         onUpgrade = onUpgrade,
@@ -91,6 +93,7 @@ fun QuizSessionScreen(
     onBack: () -> Unit,
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
+    onFinish: () -> Unit = {},
     onRetry: () -> Unit,
     onOpenSolver: () -> Unit,
     onUpgrade: () -> Unit,
@@ -139,6 +142,7 @@ fun QuizSessionScreen(
                 state = state,
                 onAnswer = onAnswer,
                 onNext = onNext,
+                onFinish = onFinish,
             )
 
             // Transient: the route navigates on this state.
@@ -176,6 +180,7 @@ private fun PlayingStep(
     state: QuizSessionState.Playing,
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
+    onFinish: () -> Unit,
 ) {
     val question = state.current
     Column(
@@ -189,21 +194,49 @@ private fun PlayingStep(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(
-                    R.string.quiz_question_progress,
-                    state.index + 1,
-                    state.questions.size,
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${state.answers.count { it.correct }}/${state.answers.size}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        R.string.quiz_question_progress,
+                        state.index + 1,
+                        state.questions.size,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.paperLabel?.let { paper ->
+                    Text(
+                        text = paper,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (state.isExam) {
+                // The clock is the point of an exam run, so it is the loudest thing on the row.
+                Text(
+                    text = formatClock(state.remainingSeconds),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (state.remainingSeconds <= 60) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            } else {
+                Text(
+                    text = "${state.answers.count { it.correct }}/${state.answers.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (state.isExam) {
+            // Exams do not reveal answers one by one; a student who wants out submits.
+            TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.quiz_finish_exam))
+            }
         }
         LinearProgressIndicator(
             progress = { (state.index + 1f) / state.questions.size },
@@ -224,6 +257,8 @@ private fun PlayingStep(
                 option = option,
                 index = index,
                 revealed = state.revealed,
+                // In an exam the tap is recorded, not graded: colour would give the answer away.
+                showResult = state.revealed && !state.isExam,
                 selected = option.id == state.selectedOptionId,
                 correct = option.id == question.correctOptionId,
                 enabled = !state.revealed,
@@ -231,7 +266,18 @@ private fun PlayingStep(
             )
         }
 
-        if (state.revealed) {
+        // Exam runs show no correctness, no correct option and no explanation until the end.
+        if (state.revealed && state.isExam) {
+            GradientButton(
+                text = stringResource(
+                    if (state.isLast) R.string.quiz_finish_exam else R.string.quiz_next_question,
+                ),
+                onClick = onNext,
+                modifier = Modifier.enterAnimation(3),
+            )
+        }
+
+        if (state.revealed && !state.isExam) {
             val wasCorrect = state.selectedOptionId == question.correctOptionId
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -293,23 +339,31 @@ private fun PlayingStep(
     }
 }
 
+private fun formatClock(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    return "%d:%02d".format(safe / 60, safe % 60)
+}
+
 /**
  * One option. After the reveal the correct option is always shown green and the wrong pick red,
- * so a student who guessed right still sees which answer actually held.
+ * so a student who guessed right still sees which answer actually held. [showResult] is false
+ * during an exam, where only the chosen option is marked.
  */
 @Composable
 private fun OptionCard(
     option: QuizOption,
     index: Int,
     revealed: Boolean,
+    showResult: Boolean,
     selected: Boolean,
     correct: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val container = when {
-        revealed && correct -> SemanticTheme.colors.success.copy(alpha = 0.16f)
-        revealed && selected && !correct -> MaterialTheme.colorScheme.errorContainer
+        showResult && correct -> SemanticTheme.colors.success.copy(alpha = 0.16f)
+        showResult && selected && !correct -> MaterialTheme.colorScheme.errorContainer
+        selected -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainer
     }
     Card(
@@ -338,18 +392,25 @@ private fun OptionCard(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
-            if (revealed && correct) {
+            if (showResult && correct) {
                 Icon(
                     Icons.Outlined.CheckCircle,
                     contentDescription = null,
                     tint = SemanticTheme.colors.success,
                     modifier = Modifier.size(20.dp),
                 )
-            } else if (revealed && selected) {
+            } else if (showResult && selected) {
                 Icon(
                     Icons.Outlined.Close,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp),
+                )
+            } else if (revealed && selected) {
+                Icon(
+                    Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -490,6 +551,7 @@ private fun QuizSessionPreview() {
             onBack = {},
             onAnswer = {},
             onNext = {},
+            onFinish = {},
             onRetry = {},
             onOpenSolver = {},
             onUpgrade = {},

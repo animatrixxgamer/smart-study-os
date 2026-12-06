@@ -86,6 +86,31 @@ interface ContentDao {
     )
     suspend fun chunksForSubject(subjectId: String, limit: Int): List<SourceChunkEntity>
 
+    /**
+     * Chunks of the student's imported past papers for a subject, newest paper first.
+     *
+     * Exam and CBT runs read this before general material so "practise the 2023 paper" starts
+     * from the 2023 paper. A separate query (rather than a filter in the hub) keeps the
+     * material-kind rule in one place.
+     */
+    @Query(
+        """
+        SELECT c.* FROM source_chunks c
+        JOIN materials m ON m.id = c.material_id
+        WHERE m.subject_id = :subjectId AND m.kind = 'PAST_PAPER'
+        ORDER BY m.created_at DESC, c.ordinal ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun pastPaperChunksForSubject(subjectId: String, limit: Int): List<SourceChunkEntity>
+
+    /** Past papers added for a subject, newest first — what the Practice hub lists. */
+    @Query(
+        "SELECT * FROM materials WHERE subject_id = :subjectId AND kind = 'PAST_PAPER' " +
+            "ORDER BY created_at DESC",
+    )
+    fun observePastPapers(subjectId: String): Flow<List<MaterialEntity>>
+
     @Query("SELECT * FROM source_chunks WHERE id IN (:ids) ORDER BY ordinal")
     suspend fun chunksByIds(ids: List<String>): List<SourceChunkEntity>
 

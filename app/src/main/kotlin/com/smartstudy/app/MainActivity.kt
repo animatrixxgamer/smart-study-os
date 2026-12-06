@@ -177,10 +177,12 @@ enum class Destination(val route: String, val tabRoute: String = route) {
     PRACTICE("practice"),
 
     /**
-     * Multiple-choice quiz over one subject, generated from that subject's material. Full-screen
-     * rather than a tab: it is a run with a beginning, a score and an end.
+     * Multiple-choice run over one subject, generated from that subject's material. Full-screen
+     * rather than a tab: it is a run with a beginning, a score and an end. Carries the mode
+     * (QUIZ / EXAM / CBT) so the session knows whether to run a clock and hide the answers, and
+     * the board whose real paper supplies the pace.
      */
-    QUIZ_SESSION("quiz?subjectId={subjectId}"),
+    QUIZ_SESSION("quiz?subjectId={subjectId}&mode={mode}&board={board}"),
 
     /** The last completed attempt plus the "send mistakes to the Vault" action. */
     QUIZ_RESULTS("quiz_results?subjectId={subjectId}"),
@@ -432,17 +434,13 @@ private fun AppRootContent() {
                     onHistory = { subjectId ->
                         navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
                     },
-                    onStart = { subjectId, mode ->
-                        // Quiz is a real multiple-choice run written from the subject's material.
-                        // Exam and CBT keep the flashcard session: those modes describe pacing,
-                        // not a different question type.
-                        if (mode == StudyMode.QUIZ) {
-                            navController.navigateWithSlide("quiz?subjectId=$subjectId")
-                        } else {
-                            // Same tab, narrowed by subject: the bar keeps Review selected, and
-                            // back returns to the hub rather than to a mixed queue.
-                            navController.navigateWithSlide("review?subjectId=$subjectId")
-                        }
+                    onStart = { subjectId, mode, boardId ->
+                        // All three modes are real multiple-choice runs written from the
+                        // subject's own material. Exam and CBT additionally run at the student's
+                        // real paper pace and hide the answers until the clock ends.
+                        navController.navigateWithSlide(
+                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId",
+                        )
                     },
                     onScan = {
                         navController.navigateAsTabSwitch(Destination.SOLVER.route) {
@@ -458,6 +456,16 @@ private fun AppRootContent() {
                         type = NavType.StringType
                         nullable = true
                         defaultValue = null
+                    },
+                    navArgument("mode") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = StudyMode.QUIZ.name
+                    },
+                    navArgument("board") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = ""
                     },
                 ),
             ) { entry ->
@@ -500,7 +508,9 @@ private fun AppRootContent() {
                         if (historySubjectId.isBlank()) {
                             navController.popBackStack()
                         } else {
-                            navController.navigateWithSlide("quiz?subjectId=$historySubjectId")
+                            navController.navigateWithSlide(
+                                "quiz?subjectId=$historySubjectId&mode=${StudyMode.QUIZ.name}",
+                            )
                         }
                     },
                 )
@@ -521,7 +531,9 @@ private fun AppRootContent() {
                         if (quizSubjectId.isBlank()) {
                             navController.popBackStack()
                         } else {
-                            navController.navigate("quiz?subjectId=$quizSubjectId") {
+                            navController.navigate(
+                                "quiz?subjectId=$quizSubjectId&mode=${StudyMode.QUIZ.name}",
+                            ) {
                                 popUpTo(Destination.QUIZ_RESULTS.route) { inclusive = true }
                             }
                         }

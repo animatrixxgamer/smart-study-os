@@ -3,8 +3,11 @@ package com.smartstudy.app.ui.quiz
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.smartstudy.app.data.exam.ExamTiming
+import com.smartstudy.app.data.exam.ExamTimings
 import com.smartstudy.app.data.quota.GenerationQuotaGate
 import com.smartstudy.app.data.quota.QuotaAcquisition
+import com.smartstudy.app.data.study.StudyMode
 import com.smartstudy.core.ai.QuizGenerationPipeline
 import com.smartstudy.core.ai.QuizGenerationRequest
 import com.smartstudy.core.common.Outcome
@@ -30,41 +33,46 @@ import com.smartstudy.core.model.SourceChunk
 import com.smartstudy.core.model.UserId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * One multiple-choice quiz run over a subject.
+ * One multiple-choice run over a subject: a short quiz, a timed exam, or a CBT.
  *
  * The pipeline already existed ([QuizGenerationPipeline]) but nothing called it, so generated
  * quizzes were invisible. This is the missing half of that feature:
  *
  *  1. **Generate** from the subject's newest material — real source text, so the grounding check
- *     has something to verify against instead of quizzing invented facts.
+ *     has something to verify against instead of quizzing invented facts. Exam and CBT runs read
+ *     the student's imported past papers first, so "practise the 2023 paper" really does start
+ *     from that paper.
  *  2. **Persist before showing** the first question. The Mistake Vault reads the quiz, its
  *     questions and the stem claim by id, so an unpersisted quiz would produce a results screen
  *     that silently vaults nothing.
- *  3. **Grade on tap**, one answer at a time, with the explanation revealed only after a choice.
+ *  3. **Grade on tap** for a quiz; **answer and move on** for an exam, where the correct option
+ *     and the explanation stay hidden until the run ends.
  *  4. **Complete the attempt** as one transaction, then hand the finished run to the existing
  *     results screen — which is also where "Send mistakes to the Vault" lives.
  *
+ * Timing comes from the student's real paper ([ExamTiming]): a JAMB run moves at 40 seconds a
+ * question, a WAEC or GCSE run at roughly 1–1.5 minutes, a SAT run at 82 seconds. The number of
+ * questions is capped ([MAX_EXAM_QUESTIONS]) because every one is written from the student's own
+ * material, but the *pace* is the board's, so the run trains the same time pressure. When the
+ * clock reaches zero the attempt is closed with whatever has been answered — like the real thing.
+ *
  * Generation itself is not free: it goes through [GenerationQuotaGate], the same reserve →
- * `/v1/usage/scan` → release path the Solver uses, so a quiz costs the same daily allowance as
- * a solve. A denied run shows the reset time instead of generating; a run that produced nothing
+ * `/v1/usage/scan` → release path the Solver uses, so a run costs the same daily allowance as a
+ * solve. A denied run shows the reset time instead of generating; a run that produced nothing
  * usable releases its reservation so a provider outage never costs a scan.
- *
- * The quota is only spent once the subject is known to have material, so opening a quiz on an
- * empty subject is free.
- *
- * Grading is deliberately immediate rather than "answer all, then submit": an explanation shown
- * next to the choice the student just made is the teachable moment; a score list afterwards is
- * only a record of it.
  */
 @HiltViewModel
 class QuizSessionViewModel @Inject constructor(
@@ -81,8 +89,16 @@ class QuizSessionViewModel @Inject constructor(
     /** Seeded free, so a cold start can never grant unlimited generations. */
     private var entitlement: ResolvedEntitlement = ResolvedEntitlement.free(LOCAL_USER)
 
-    /** Also the retake token: the same subject is re-quizzed, not the same questions replayed. */
+    /** Also the retake token: the same subject is re-run, not the same questions replayed. */
     private val subjectId: String? = savedStateHandle.get<String>("subjectId")
+
+    /** QUIZ (practice), EXAM (timed, answers hidden) or CBT (timed, computer-based pace). */
+    private val mode: StudyMode = parseMode(savedStateHandle.get<String>("mode"))
+
+    /** The board's real paper, or the generic fallback when the student has no country set. */
+    private val timing: ExamTiming = ExamTimings.forBoard(savedStateHandle.get<String>("board"))
+
+    private val isExam: Boolean = mode != StudyMode.QUIZ
 
     private val _state = MutableStateFlow<QuizSessionState>(QuizSessionState.Generating)
     val state: StateFlow<QuizSessionState> = _state.asStateFlow()
@@ -94,8 +110,11 @@ class QuizSessionViewModel @Inject constructor(
     /** Guards re-entry: the initial state is already [QuizSessionState.Generating]. */
     private var generating = false
 
+    /** The exam clock; cancelled on finish so a tick cannot complete the attempt twice. */
+    private var timerJob: Job? = null
+
     init {
-        // Buying Premium while blocked must start the quiz the student just paid for, not leave
+        // Buying Premium while blocked must start the run the student just paid for, not leave
         // them on the "that's all for today" screen.
         viewModelScope.launch {
             entitlementRepository.observe().collect { resolved ->
@@ -110,7 +129,7 @@ class QuizSessionViewModel @Inject constructor(
         start()
     }
 
-    /** Generates a fresh quiz for the subject. Called on entry and by the error retry button. */
+    /** Generates a fresh run for the subject. Called on entry and by the error retry button. */
     fun start() {
         val subject = subjectId
         if (subject.isNullOrBlank()) {
@@ -121,9 +140,17 @@ class QuizSessionViewModel @Inject constructor(
         generating = true
         _state.value = QuizSessionState.Generating
         viewModelScope.launch {
-            val chunks = runCatching { contentDao.chunksForSubject(subject, MAX_CHUNKS) }
+            val generalChunks = runCatching { contentDao.chunksForSubject(subject, MAX_CHUNKS) }
                 .getOrDefault(emptyList())
-            // One material per quiz: source chunks from two documents would let the model blend
+            // Exam/CBT first look for a paper the student imported themselves.
+            val pastPaperChunks = if (isExam) {
+                runCatching { contentDao.pastPaperChunksForSubject(subject, MAX_CHUNKS) }
+                    .getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            val chunks = pastPaperChunks.ifEmpty { generalChunks }
+            // One material per run: source chunks from two documents would let the model blend
             // them into questions that quote neither page.
             val materialId = chunks.firstOrNull()?.materialId
             val materialChunks = chunks.filter { it.materialId == materialId }
@@ -171,7 +198,7 @@ class QuizSessionViewModel @Inject constructor(
                     materialId = MaterialId(materialId),
                     quizId = quizId,
                     languageTag = java.util.Locale.getDefault().toLanguageTag(),
-                    requestedQuestionCount = REQUESTED_QUESTIONS,
+                    requestedQuestionCount = requestedQuestions(),
                     difficulty = QuizGenerationRequest.Difficulty.MIXED,
                     candidates = candidates,
                 ),
@@ -200,6 +227,12 @@ class QuizSessionViewModel @Inject constructor(
             val now = timeProvider.now().toEpochMilli()
             questionShownAt = now
             generating = false
+            // Real pace, adapted to how many questions the generator could ground.
+            val totalSeconds = if (isExam) {
+                timing.secondsPerQuestion * quiz.questions.size
+            } else {
+                0
+            }
             _state.value = QuizSessionState.Playing(
                 questions = quiz.questions.map { question ->
                     QuizQuestionUi(
@@ -210,11 +243,16 @@ class QuizSessionViewModel @Inject constructor(
                         explanation = question.explanation.plainText,
                     )
                 },
+                isExam = isExam,
+                paperLabel = if (isExam) timing.paper else null,
+                totalSeconds = totalSeconds,
+                remainingSeconds = totalSeconds,
             )
+            if (isExam) startClock(totalSeconds)
         }
     }
 
-    /** Records one tap. Ignored once the question is revealed, so a double tap cannot flip it. */
+    /** Records one tap. Ignored once the question is answered, so a double tap cannot flip it. */
     fun answer(optionId: String) {
         val current = _state.value as? QuizSessionState.Playing ?: return
         if (current.revealed) return
@@ -228,6 +266,8 @@ class QuizSessionViewModel @Inject constructor(
             answeredAt = nowMs,
             durationMs = (nowMs - questionShownAt).coerceAtLeast(0),
         )
+        // In an exam the tap is an answer, not a reveal: the screen shows no correctness until
+        // the run is submitted.
         _state.value = current.copy(
             selectedOptionId = optionId,
             revealed = true,
@@ -244,15 +284,29 @@ class QuizSessionViewModel @Inject constructor(
             _state.value = current.copy(index = current.index + 1, selectedOptionId = null, revealed = false)
             return
         }
-        val attempt = attemptId ?: return
+        finish()
+    }
+
+    /** "End exam" or the clock reaching zero: close with whatever has been answered. */
+    fun finish() {
+        val current = _state.value as? QuizSessionState.Playing ?: return
+        timerJob?.cancel()
+        timerJob = null
+        val attempt = attemptId
         val answers = current.answers
-        // Nothing answered (a back press mid-question) is not a score of 0% worth recording.
-        if (answers.isEmpty()) {
+        // Nothing answered in a *quiz* (a back press mid-question) is not a 0% worth recording.
+        // An exam that timed out, on the other hand, really did score what it scored.
+        if (answers.isEmpty() && !current.isExam) {
             _state.value = QuizSessionState.Finished
             return
         }
+        if (attempt == null) {
+            _state.value = QuizSessionState.Finished
+            return
+        }
+        val denominator = if (current.isExam) current.questions.size else answers.size
+        val score = if (denominator == 0) 0.0 else answers.count { it.correct } * 100.0 / denominator
         viewModelScope.launch {
-            val score = answers.count { it.correct } * 100.0 / answers.size
             runCatching {
                 quizDao.completeAttempt(
                     attemptId = attempt,
@@ -261,12 +315,47 @@ class QuizSessionViewModel @Inject constructor(
                     answers = answers,
                 )
             }
-            // Even if the write failed, leaving the student on a finished quiz with no way
+            // Even if the write failed, leaving the student on a finished run with no way
             // forward would be worse than a results screen with a 0 score; the DAO call is
             // transactional, so a partial attempt cannot exist.
             _state.value = QuizSessionState.Finished
         }
     }
+
+    /**
+     * One-shot countdown for exam and CBT runs.
+     *
+     * The deadline is recomputed from the wall clock each tick rather than decremented, so a
+     * device that sleeps mid-exam comes back to the right time left instead of a frozen one.
+     */
+    private fun startClock(totalSeconds: Int) {
+        timerJob?.cancel()
+        if (totalSeconds <= 0) return
+        val endAt = timeProvider.now().toEpochMilli() + totalSeconds * 1_000L
+        timerJob = viewModelScope.launch {
+            while (isActive) {
+                val current = _state.value as? QuizSessionState.Playing ?: break
+                val remaining = ((endAt - timeProvider.now().toEpochMilli()) / 1_000).toInt()
+                if (remaining <= 0) {
+                    _state.value = current.copy(remainingSeconds = 0)
+                    finish()
+                    break
+                }
+                _state.value = current.copy(remainingSeconds = remaining)
+                delay(1_000)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        timerJob?.cancel()
+        timerJob = null
+        super.onCleared()
+    }
+
+    /** A quiz is short; exam and CBT runs are capped by what one generation can ground. */
+    private fun requestedQuestions(): Int =
+        if (isExam) minOf(timing.questions, MAX_EXAM_QUESTIONS) else QUIZ_QUESTIONS
 
     private suspend fun persist(
         quiz: QuizGenerationPipeline.GeneratedQuiz,
@@ -280,7 +369,7 @@ class QuizSessionViewModel @Inject constructor(
                 id = quiz.quizId.value,
                 subjectId = subjectId,
                 materialId = materialId,
-                title = "$subjectName quiz",
+                title = if (isExam) "${timing.paper} — $subjectName" else "$subjectName quiz",
                 createdAt = now,
             ),
         )
@@ -343,8 +432,22 @@ class QuizSessionViewModel @Inject constructor(
 
         /** Matches the Solver's batched-context size; larger contexts get trimmed downstream. */
         const val MAX_CHUNKS = 12
-        const val REQUESTED_QUESTIONS = 8
+        const val QUIZ_QUESTIONS = 8
+
+        /**
+         * Bounded by what one grounded generation can produce; the real paper's *pace* still
+         * applies, so a 12-question JAMB run takes 8 minutes at 40 seconds a question.
+         */
+        const val MAX_EXAM_QUESTIONS = 12
         const val SUPPORT_VERIFIED = "VERIFIED_QUOTE"
+
+        fun parseMode(raw: String?): StudyMode {
+            val parsed = raw?.let { value ->
+                StudyMode.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+            } ?: StudyMode.QUIZ
+            // READING is the Review tab's pacing, not a question type: never run it here.
+            return if (parsed == StudyMode.READING) StudyMode.QUIZ else parsed
+        }
     }
 }
 
@@ -379,9 +482,17 @@ sealed interface QuizSessionState {
         val selectedOptionId: String? = null,
         val revealed: Boolean = false,
         val answers: List<QuizAnswerEntity> = emptyList(),
+        /** Exam and CBT runs hide correctness and truth until the end. */
+        val isExam: Boolean = false,
+        /** The board's paper name, e.g. "JAMB UTME"; null for a plain quiz. */
+        val paperLabel: String? = null,
+        /** 0 for a quiz (no clock); the real paper's pace × question count otherwise. */
+        val totalSeconds: Int = 0,
+        val remainingSeconds: Int = 0,
     ) : QuizSessionState {
         val current: QuizQuestionUi get() = questions[index]
         val isLast: Boolean get() = index == questions.lastIndex
+        val timedOut: Boolean get() = isExam && remainingSeconds <= 0
     }
 
     /** Attempt closed; the route opens the results screen. */
