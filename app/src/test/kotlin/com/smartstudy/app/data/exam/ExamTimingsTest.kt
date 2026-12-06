@@ -31,6 +31,38 @@ class ExamTimingsTest {
     }
 
     @Test
+    fun `verified rows cite the official document they came from`() {
+        val uncited = ExamTimings.BY_BOARD.values
+            .filter { it.verified }
+            .filter { it.source == ExamTiming.SOURCE_OFFICIAL || !it.source.startsWith(ExamTiming.SOURCE_OFFICIAL) }
+            .map { it.boardId }
+
+        assertThat(uncited).isEmpty()
+    }
+
+    @Test
+    fun `rows checked against an official timetable keep its numbers`() {
+        // Question count to minutes, as printed on the board's own timetable or syllabus.
+        val checked = mapOf(
+            "qudurat" to (120 to 125),
+            "enem" to (90 to 330),
+            "suneung" to (30 to 100),
+            "zimsec" to (30 to 150),
+            "spm" to (40 to 90),
+            "csec" to (60 to 90),
+            "neet" to (180 to 180),
+            "wassce" to (50 to 60),
+        )
+
+        checked.forEach { (boardId, numbers) ->
+            val timing = ExamTimings.BY_BOARD.getValue(boardId)
+            assertThat(timing.questions).isEqualTo(numbers.first)
+            assertThat(timing.minutes).isEqualTo(numbers.second)
+            assertThat(timing.verified).isTrue()
+        }
+    }
+
+    @Test
     fun `timings are sane and pace a trimmed run honestly`() {
         val timings = ExamTimings.BY_BOARD.values + ExamTimings.FALLBACK
 

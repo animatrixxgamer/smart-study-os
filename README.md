@@ -25,13 +25,18 @@ verification. Min Android 8.0 (API 26), compiled and targeted at API 36.
   generating a quiz with nothing behind it.
 - **Exam timing by country** — `app/.../data/exam/ExamTiming.kt` carries the objective-paper length
   for every board in the country picker: JAMB UTME (180 questions / 2 h), WAEC and NECO objective
-  papers (1 h), WASSCE, KCSE, NSC, CBSE/ICSE, JEE (Main) (75 / 3 h), NEET (180 / 3 h 20), GCSE,
+  papers (1 h), WASSCE, KCSE, NSC, CBSE/ICSE, JEE (Main) (75 / 3 h), NEET (180 / 3 h), GCSE,
   A-Level, SAT (98 / 134 min), ACT (131 / 125 min), AP, Abitur, Bac, Gaokao, ENEM, TYT (120 / 2 h 45),
-  CSEC (60 / 1 h), ZIMSEC, ECZ, Grade 12 National Exam (Ethiopia), GCE (Cameroon), Baccalauréat
-  (Morocco), Qudurat, EmSAT, UPCAT, UTBK, SPM, O-Level (Singapore), SSC/HSC (Bangladesh), SEE,
-  ATAR, Leaving Certificate, ЕГЭ, Common Test (Japan) and Suneung. Each row says whether the length
-  is the board's official figure or a typical paper, so the hub never shows false precision, and
-  `ExamTimingsTest` fails if any board in the country picker loses its row.
+  CSEC English A Paper 01 (60 MCQ / 1 h 30), ZIMSEC O-Level Mathematics Paper 1 (30 / 2 h 30), ECZ,
+  Grade 12 National Exam (Ethiopia), GCE (Cameroon), Baccalauréat (Morocco), Qudurat (120 / 2 h 5),
+  EmSAT, UPCAT, UTBK, SPM Mathematics Paper 1 (40 / 1 h 30), O-Level (Singapore), SSC/HSC
+  (Bangladesh), SEE, ATAR, Leaving Certificate, ЕГЭ, Common Test (Japan) and Suneung mathematics
+  (30 / 1 h 40). Each row says whether the length is the board's official figure or a typical paper,
+  and an official row names the board document it was checked against — the JAMB manual, the WAEC
+  and NECO timetables, the NTA bulletins, the CXC syllabus, the KICE and ÖSYM timetables and so on —
+  so the hub never shows false precision. `ExamTimingsTest` fails if any board in the country picker
+  loses its row, or if an official row loses its citation or drifts from the paper it was checked
+  against.
 - **Past questions** — paste a past paper you already have (board and year are tagged) and it is
   stored as `PAST_PAPER` material; exam and CBT runs read those chunks before general notes, so
   "practise the 2023 paper" starts from that paper. The app does not download or scrape board
