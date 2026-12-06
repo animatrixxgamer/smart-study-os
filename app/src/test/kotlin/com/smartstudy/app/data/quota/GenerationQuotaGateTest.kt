@@ -8,6 +8,10 @@ import com.smartstudy.core.common.StudyDay
 import com.smartstudy.core.entitlement.QuotaSnapshot
 import com.smartstudy.core.entitlement.ResolvedEntitlement
 import com.smartstudy.core.model.ClientRequestId
+import com.smartstudy.core.model.EntitlementSource
+import com.smartstudy.core.model.PremiumFeature
+import com.smartstudy.core.model.ScanQuotaState
+import com.smartstudy.core.model.SubscriptionTier
 import com.smartstudy.core.model.UserId
 import com.smartstudy.core.network.ServerPurchaseVerifier
 import io.mockk.coEvery
@@ -47,10 +51,11 @@ class GenerationQuotaGateTest {
         time = MutableTimeProvider(now)
         gate = GenerationQuotaGate(server, time, zone)
         // Every test starts from a known, server-confirmed allowance.
-        coEvery { server.fetchQuota(zone) } returns Outcome.Success(snapshot(consumed = 0, limit = 10))
+        coEvery { server.fetchQuota(zone) } returns Outcome.Success(quota(consumed = 0, limit = 10))
     }
 
-    private fun snapshot(consumed: Int, limit: Int) = QuotaSnapshot(
+    /** The read-only usage poll (`/v1/usage`). */
+    private fun quota(consumed: Int, limit: Int) = QuotaSnapshot(
         studyDay = StudyDay.of(now, zone),
         limit = limit,
         consumed = consumed,
@@ -60,23 +65,28 @@ class GenerationQuotaGateTest {
         resetsAt = StudyDay.of(now, zone).endOfDayExclusive(),
     )
 
-    private fun acquire(id: String) = runTest {
-        gate.acquire(free, ClientRequestId(id))
-    }
+    /** The atomic consume reply (`/v1/usage/scan`), the server's authoritative counter. */
+    private fun scanState(consumed: Int, limit: Int) = ScanQuotaState(
+        studyDay = StudyDay.of(now, zone),
+        limit = limit,
+        consumed = consumed,
+        pendingReservations = 0,
+        syncedAtEpochMillis = now.toEpochMilli(),
+    )
 
     // ---- local denial -------------------------------------------------------------------
 
     @Test
-    fun `a local denial never calls the server`() {
-        coEvery { server.fetchQuota(zone) } returns Outcome.Success(snapshot(consumed = 0, limit = 1))
+    fun `a local denial never calls the server`() = runTest {
+        coEvery { server.fetchQuota(zone) } returns Outcome.Success(quota(consumed = 0, limit = 1))
         coEvery { server.consumeScan(any(), any(), any()) } returns
-            Outcome.Success(snapshot(consumed = 1, limit = 1))
+            Outcome.Success(scanState(consumed = 1, limit = 1))
         gate.refresh()
 
-        val first = acquire("req-1")
+        val first = gate.acquire(free, ClientRequestId("req-1"))
         assertThat(first).isInstanceOf(QuotaAcquisition.Acquired::class.java)
 
-        val second = acquire("req-2")
+        val second = gate.acquire(free, ClientRequestId("req-2"))
         assertThat(second).isInstanceOf(QuotaAcquisition.Denied::class.java)
         second as QuotaAcquisition.Denied
 
@@ -91,12 +101,12 @@ class GenerationQuotaGateTest {
     // ---- successful server consume ------------------------------------------------------
 
     @Test
-    fun `a confirmed consume adopts the server count as authoritative`() {
+    fun `a confirmed consume adopts the server count as authoritative`() = runTest {
         // Another device already spent scans today; the server is the authority.
         coEvery { server.consumeScan(any(), any(), any()) } returns
-            Outcome.Success(snapshot(consumed = 4, limit = 10))
+            Outcome.Success(scanState(consumed = 4, limit = 10))
 
-        val acquisition = acquire("req-1") as QuotaAcquisition.Acquired
+        val acquisition = gate.acquire(free, ClientRequestId("req-1")) as QuotaAcquisition.Acquired
 
         assertThat(acquisition.consumedRemotely).isTrue()
         assertThat(gate.remaining).isEqualTo(6)
@@ -148,7 +158,7 @@ class GenerationQuotaGateTest {
     @Test
     fun `release does not refund a scan the server already counted`() = runTest {
         coEvery { server.consumeScan(any(), any(), any()) } returns
-            Outcome.Success(snapshot(consumed = 1, limit = 10))
+            Outcome.Success(scanState(consumed = 1, limit = 10))
 
         val acquisition = gate.acquire(free, ClientRequestId("req-1")) as QuotaAcquisition.Acquired
         assertThat(gate.remaining).isEqualTo(9)
@@ -164,13 +174,13 @@ class GenerationQuotaGateTest {
     fun `premium never spends the free allowance`() = runTest {
         val premium = ResolvedEntitlement(
             userId = userId,
-            tier = com.smartstudy.core.model.SubscriptionTier.PREMIUM_MONTHLY,
-            features = setOf(com.smartstudy.core.model.PremiumFeature.UNLIMITED_SCANS),
-            source = com.smartstudy.core.model.EntitlementSource.ACTIVE_SUBSCRIPTION,
+            tier = SubscriptionTier.PREMIUM_MONTHLY,
+            features = setOf(PremiumFeature.UNLIMITED_SCANS),
+            source = EntitlementSource.ACTIVE_SUBSCRIPTION,
             validUntil = now.plusSeconds(86_400),
         )
         coEvery { server.consumeScan(any(), any(), any()) } returns
-            Outcome.Success(snapshot(consumed = 500, limit = 10))
+            Outcome.Success(scanState(consumed = 500, limit = 10))
 
         val acquisition = gate.acquire(premium, ClientRequestId("req-1"))
 
