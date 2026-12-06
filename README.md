@@ -26,9 +26,12 @@ verification. Min Android 8.0 (API 26), compiled and targeted at API 36.
 - **Exam timing by country** — `app/.../data/exam/ExamTiming.kt` carries the objective-paper length
   for every board in the country picker: JAMB UTME (180 questions / 2 h), WAEC and NECO objective
   papers (1 h), WASSCE, KCSE, NSC, CBSE/ICSE, JEE (Main) (75 / 3 h), NEET (180 / 3 h 20), GCSE,
-  A-Level, SAT (98 / 134 min), ACT (131 / 125 min), AP, Abitur, Bac, Gaokao, ENEM and more. Each row
-  says whether the length is the board's official figure or a typical paper, so the hub never shows
-  false precision.
+  A-Level, SAT (98 / 134 min), ACT (131 / 125 min), AP, Abitur, Bac, Gaokao, ENEM, TYT (120 / 2 h 45),
+  CSEC (60 / 1 h), ZIMSEC, ECZ, Grade 12 National Exam (Ethiopia), GCE (Cameroon), Baccalauréat
+  (Morocco), Qudurat, EmSAT, UPCAT, UTBK, SPM, O-Level (Singapore), SSC/HSC (Bangladesh), SEE,
+  ATAR, Leaving Certificate, ЕГЭ, Common Test (Japan) and Suneung. Each row says whether the length
+  is the board's official figure or a typical paper, so the hub never shows false precision, and
+  `ExamTimingsTest` fails if any board in the country picker loses its row.
 - **Past questions** — paste a past paper you already have (board and year are tagged) and it is
   stored as `PAST_PAPER` material; exam and CBT runs read those chunks before general notes, so
   "practise the 2023 paper" starts from that paper. The app does not download or scrape board

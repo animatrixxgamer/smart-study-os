@@ -95,6 +95,36 @@ object ExamTimings {
         typical("bac", "Baccalauréat paper", 240, 60),
         typical("gaokao", "Gaokao paper", 120, 60),
         typical("enem", "ENEM day", 330, 90),
+
+        // Southern Africa, East Africa and Central Africa
+        typical("zimsec", "ZIMSEC O-Level Paper 1", 90, 40),
+        typical("ecz", "ECZ Grade 12 paper", 120, 50),
+        typical("esslce", "Grade 12 National Exam paper", 120, 60),
+        typical("gce", "GCE O-Level paper", 150, 60),
+
+        // Morocco and the Gulf
+        typical("bac-maroc", "Baccalauréat (Morocco) paper", 180, 60),
+        typical("qudurat", "Qudurat (GAT)", 125, 120),
+        typical("emsat", "EmSAT subject test", 90, 40),
+
+        // Türkiye, South and South-East Asia
+        official("tyt", "TYT (YKS)", 165, 120),
+        typical("upcat", "UPCAT", 180, 80),
+        typical("utbk", "UTBK subtest set", 90, 60),
+        typical("spm", "SPM objective paper", 90, 50),
+        typical("olevel-sg", "O-Level objective paper", 90, 50),
+        typical("ssc-bd", "SSC / HSC multiple-choice paper", 30, 30),
+        typical("see", "SEE paper", 120, 50),
+
+        // Caribbean, Oceania and Europe
+        official("csec", "CSEC Paper 1", 60, 60),
+        typical("atar", "ATAR state exam paper", 180, 60),
+        typical("leaving-cert", "Leaving Certificate paper", 150, 60),
+        typical("ege", "ЕГЭ (EGE) paper", 210, 30),
+
+        // East Asia
+        typical("common-test", "Common Test paper", 60, 40),
+        typical("suneung", "Suneung (CSAT) section", 100, 30),
     ).associateBy { it.boardId }
 
     /** Fallback for a board or country with no published objective-paper length in the table. */
