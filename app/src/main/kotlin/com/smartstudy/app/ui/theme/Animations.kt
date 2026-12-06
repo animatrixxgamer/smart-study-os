@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.smartstudy.app.ui.animation.LocalMotionEnabled
 import kotlinx.coroutines.delay
 
 /**
@@ -64,13 +65,17 @@ fun Modifier.enterAnimation(index: Int = 0): Modifier = composed {
  * Animated count-up for dashboard numbers. Counts 0 → target with a decelerating curve, so a
  * big due-count feels like it lands. Screens expose the target to TalkBack as text — the
  * animation itself is hidden from semantics.
+ *
+ * Returns [target] immediately when motion is reduced (system animator scale off or the app's
+ * reduce-motion setting on); the number is information, not decoration.
  */
 @Composable
 fun rememberCountUpValue(target: Int, durationMillis: Int = 700): Int {
-    var progress by remember(target) { mutableFloatStateOf(0f) }
-    LaunchedEffect(target) {
-        if (target == 0) {
-            progress = 0f
+    val motion = LocalMotionEnabled.current
+    var progress by remember(target, motion) { mutableFloatStateOf(if (motion) 0f else 1f) }
+    LaunchedEffect(target, motion) {
+        if (!motion || target == 0) {
+            progress = if (motion) 0f else 1f
             return@LaunchedEffect
         }
         val startTime = withFrameMillisSafe()
