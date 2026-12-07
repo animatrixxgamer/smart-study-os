@@ -507,6 +507,10 @@
     <string name="exam_past_scores_empty">No exam attempts yet.</string>
     <string name="exam_past_score_row">%1$d%% · %2$d/%3$d correct</string>
     <string name="exam_retake">Retake</string>
+    <string name="exam_flag">Flag for review</string>
+    <string name="exam_unflag">Unflag</string>
+    <string name="exam_time_warning_five">You have 5 minutes remaining. Pace yourself.</string>
+    <string name="exam_time_warning_one">You have 1 minute remaining. Finish up.</string>
     <string name="exam_sources_title">Exam sources</string>
     <string name="exam_sources_body">The app never downloads or scrapes board papers. Import a paper you own or practise board-style questions from your notes; timing figures come from official board documents.</string>
     <string name="exam_change_board">Change board</string>

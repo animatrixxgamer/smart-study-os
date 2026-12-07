@@ -21,8 +21,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,7 +89,10 @@ fun QuizSessionRoute(
         onAnswer = viewModel::answer,
         onNext = viewModel::next,
         onFinish = viewModel::finish,
-        onRetry = viewModel::start,
+        onRetry = viewModel::restart,
+        onToggleFlag = viewModel::toggleFlag,
+        onGoTo = viewModel::goTo,
+        onAcknowledgeTimeWarning = viewModel::acknowledgeTimeWarning,
         onOpenSolver = onOpenSolver,
         onUpgrade = onUpgrade,
     )
@@ -100,6 +106,9 @@ fun QuizSessionScreen(
     onNext: () -> Unit,
     onFinish: () -> Unit = {},
     onRetry: () -> Unit,
+    onToggleFlag: (String) -> Unit = {},
+    onGoTo: (Int) -> Unit = {},
+    onAcknowledgeTimeWarning: () -> Unit = {},
     onOpenSolver: () -> Unit,
     onUpgrade: () -> Unit,
 ) {
@@ -148,6 +157,9 @@ fun QuizSessionScreen(
                 onAnswer = onAnswer,
                 onNext = onNext,
                 onFinish = onFinish,
+                onToggleFlag = onToggleFlag,
+                onGoTo = onGoTo,
+                onAcknowledgeTimeWarning = onAcknowledgeTimeWarning,
             )
 
             // Transient: the route navigates on this state.
@@ -186,8 +198,35 @@ private fun PlayingStep(
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
+    onToggleFlag: (String) -> Unit = {},
+    onGoTo: (Int) -> Unit = {},
+    onAcknowledgeTimeWarning: () -> Unit = {},
 ) {
     val question = state.current
+    if (state.timeWarning != TimeWarning.NONE) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onAcknowledgeTimeWarning,
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = onAcknowledgeTimeWarning) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            title = {
+                Text(
+                    stringResource(
+                        if (state.timeWarning == TimeWarning.FIVE_MIN) R.string.exam_time_low else R.string.exam_time_almost_up,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (state.timeWarning == TimeWarning.FIVE_MIN) R.string.exam_time_warning_five else R.string.exam_time_warning_one,
+                    ),
+                )
+            },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -243,9 +282,23 @@ private fun PlayingStep(
         }
 
         if (state.isExam) {
-            // Exams do not reveal answers one by one; a student who wants out submits.
-            TextButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.quiz_finish_exam))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    onClick = { onToggleFlag(question.id) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        stringResource(
+                            if (question.id in state.flagged) R.string.exam_unflag else R.string.exam_flag,
+                        ),
+                    )
+                }
+                TextButton(onClick = onFinish, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.quiz_finish_exam))
+                }
             }
         }
         SegmentedRunProgress(
@@ -253,6 +306,33 @@ private fun PlayingStep(
             total = state.questions.size,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        // Question palette: tap a number to jump; colour shows answered/flagged/current.
+        if (state.isExam) {
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                state.questions.forEachIndexed { i, q ->
+                    val answered = state.answers.any { it.questionId == q.id }
+                    val flagged = q.id in state.flagged
+                    val isCurrent = i == state.index
+                    androidx.compose.material3.FilterChip(
+                        selected = isCurrent,
+                        onClick = { onGoTo(i) },
+                        label = { Text((i + 1).toString()) },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            containerColor = if (flagged) MaterialTheme.colorScheme.tertiaryContainer
+                            else if (answered) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                    )
+                }
+            }
+        }
 
         Text(
             text = question.stem,

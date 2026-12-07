@@ -82,8 +82,8 @@ class QuizSessionViewModel @Inject constructor(
     private val generatedContentDao: GeneratedContentDao,
     private val quotaGate: GenerationQuotaGate,
     private val entitlementRepository: EntitlementRepository,
-    private val timeProvider: TimeProvider,
-    savedStateHandle: SavedStateHandle,
+    private val     timeProvider: TimeProvider,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     /** Seeded free, so a cold start can never grant unlimited generations. */
@@ -112,6 +112,8 @@ class QuizSessionViewModel @Inject constructor(
 
     /** The exam clock; cancelled on finish so a tick cannot complete the attempt twice. */
     private var timerJob: Job? = null
+    private var warnedFive: Boolean = false
+    private var warnedOne: Boolean = false
 
     init {
         // Buying Premium while blocked must start the run the student just paid for, not leave
@@ -135,6 +137,15 @@ class QuizSessionViewModel @Inject constructor(
         if (subject.isNullOrBlank()) {
             _state.value = QuizSessionState.Failed(emptySubject = true)
             return
+        }
+        // Resume an interrupted run if one was saved for this subject/mode.
+        val savedJson = savedStateHandle.get<String>(PROGRESS_KEY)
+        if (!savedJson.isNullOrBlank()) {
+            val restored = runCatching { Json.decodeFromString<SavedProgress>(savedJson) }.getOrNull()
+            if (restored != null && restored.subjectId == subject && restored.mode.equals(mode.name, ignoreCase = true)) {
+                restoreProgress(restored)
+                return
+            }
         }
         if (generating) return
         generating = true
@@ -248,8 +259,86 @@ class QuizSessionViewModel @Inject constructor(
                 totalSeconds = totalSeconds,
                 remainingSeconds = totalSeconds,
             )
+            saveProgress()
             if (isExam) startClock(totalSeconds)
         }
+    }
+
+    private fun restoreProgress(saved: SavedProgress) {
+        val questions = saved.questions.map { q ->
+            QuizQuestionUi(
+                id = q.id,
+                stem = q.stem,
+                options = q.options.map { QuizOption(it.id, it.text) },
+                correctOptionId = q.correctOptionId,
+                explanation = q.explanation,
+            )
+        }
+        val answers = saved.answers.map { a ->
+            QuizAnswerEntity(
+                attemptId = saved.attemptId ?: "",
+                questionId = a.questionId,
+                selectedOptionId = a.selectedOptionId,
+                correct = a.correct,
+                answeredAt = a.answeredAt,
+                durationMs = a.durationMs,
+            )
+        }
+        attemptId = saved.attemptId
+        questionShownAt = timeProvider.now().toEpochMilli()
+        _state.value = QuizSessionState.Playing(
+            questions = questions,
+            index = saved.index.coerceIn(0, (questions.size - 1).coerceAtLeast(0)),
+            selectedOptionId = saved.selectedOptionId,
+            revealed = saved.revealed,
+            answers = answers,
+            isExam = saved.isExam,
+            paperLabel = saved.paperLabel,
+            totalSeconds = saved.totalSeconds,
+            remainingSeconds = saved.remainingSeconds,
+            flagged = saved.flagged.toSet(),
+            timeWarning = TimeWarning.NONE,
+        )
+        if (saved.isExam && saved.remainingSeconds > 0) {
+            startClock(saved.remainingSeconds)
+        }
+    }
+
+    private fun saveProgress() {
+        val current = _state.value as? QuizSessionState.Playing ?: return
+        val subject = subjectId ?: return
+        val progress = SavedProgress(
+            subjectId = subject,
+            mode = mode.name,
+            questions = current.questions.map { q ->
+                SavedQuestion(
+                    id = q.id,
+                    stem = q.stem,
+                    options = q.options.map { SavedOption(it.id, it.text) },
+                    correctOptionId = q.correctOptionId,
+                    explanation = q.explanation,
+                )
+            },
+            index = current.index,
+            selectedOptionId = current.selectedOptionId,
+            revealed = current.revealed,
+            answers = current.answers.map { a ->
+                SavedAnswer(
+                    questionId = a.questionId,
+                    selectedOptionId = a.selectedOptionId,
+                    correct = a.correct,
+                    answeredAt = a.answeredAt,
+                    durationMs = a.durationMs,
+                )
+            },
+            flagged = current.flagged.toList(),
+            totalSeconds = current.totalSeconds,
+            remainingSeconds = current.remainingSeconds,
+            paperLabel = current.paperLabel,
+            isExam = current.isExam,
+            attemptId = attemptId,
+        )
+        runCatching { savedStateHandle[PROGRESS_KEY] = Json.encodeToString(progress) }
     }
 
     /** Records one tap. Ignored once the question is answered, so a double tap cannot flip it. */
@@ -273,6 +362,7 @@ class QuizSessionViewModel @Inject constructor(
             revealed = true,
             answers = current.answers + answer,
         )
+        saveProgress()
     }
 
     /** Moves on, or closes the attempt and lets the route open the results screen. */
@@ -282,9 +372,46 @@ class QuizSessionViewModel @Inject constructor(
         if (!current.isLast) {
             questionShownAt = timeProvider.now().toEpochMilli()
             _state.value = current.copy(index = current.index + 1, selectedOptionId = null, revealed = false)
+            saveProgress()
             return
         }
         finish()
+    }
+
+    /** Toggle the flag-for-review state of a question. */
+    fun toggleFlag(questionId: String) {
+        val current = _state.value as? QuizSessionState.Playing ?: return
+        val flagged = current.flagged.toMutableSet()
+        if (questionId in flagged) flagged.remove(questionId) else flagged.add(questionId)
+        _state.value = current.copy(flagged = flagged)
+        saveProgress()
+    }
+
+    /** Jump to a question in the palette. */
+    fun goTo(index: Int) {
+        val current = _state.value as? QuizSessionState.Playing ?: return
+        if (index !in current.questions.indices) return
+        val target = current.questions[index]
+        val answer = current.answers.firstOrNull { it.questionId == target.id }
+        _state.value = current.copy(
+            index = index,
+            selectedOptionId = answer?.selectedOptionId,
+            revealed = answer != null,
+        )
+        questionShownAt = timeProvider.now().toEpochMilli()
+        saveProgress()
+    }
+
+    fun acknowledgeTimeWarning() {
+        val current = _state.value as? QuizSessionState.Playing ?: return
+        _state.value = current.copy(timeWarning = TimeWarning.NONE)
+        saveProgress()
+    }
+
+    /** Start fresh: discard any saved in-progress run. */
+    fun restart() {
+        savedStateHandle.remove<String>(PROGRESS_KEY)
+        start()
     }
 
     /** "End exam" or the clock reaching zero: close with whatever has been answered. */
@@ -292,6 +419,7 @@ class QuizSessionViewModel @Inject constructor(
         val current = _state.value as? QuizSessionState.Playing ?: return
         timerJob?.cancel()
         timerJob = null
+        savedStateHandle.remove<String>(PROGRESS_KEY)
         val attempt = attemptId
         val answers = current.answers
         // Nothing answered in a *quiz* (a back press mid-question) is not a 0% worth recording.
@@ -330,6 +458,8 @@ class QuizSessionViewModel @Inject constructor(
      */
     private fun startClock(totalSeconds: Int) {
         timerJob?.cancel()
+        warnedFive = false
+        warnedOne = false
         if (totalSeconds <= 0) return
         val endAt = timeProvider.now().toEpochMilli() + totalSeconds * 1_000L
         timerJob = viewModelScope.launch {
@@ -341,7 +471,17 @@ class QuizSessionViewModel @Inject constructor(
                     finish()
                     break
                 }
-                _state.value = current.copy(remainingSeconds = remaining)
+                var warning = current.timeWarning
+                if (!warnedFive && remaining <= 300 && remaining > 60) {
+                    warning = TimeWarning.FIVE_MIN
+                    warnedFive = true
+                }
+                if (!warnedOne && remaining <= 60) {
+                    warning = TimeWarning.ONE_MIN
+                    warnedOne = true
+                }
+                _state.value = current.copy(remainingSeconds = remaining, timeWarning = warning)
+                if (warning != current.timeWarning) saveProgress()
                 delay(1_000)
             }
         }
@@ -440,6 +580,7 @@ class QuizSessionViewModel @Inject constructor(
          * applies, so a 12-question JAMB run takes 8 minutes at 40 seconds a question.
          */
         const val MAX_EXAM_QUESTIONS = 12
+        const val PROGRESS_KEY = "exam_progress"
         const val SUPPORT_VERIFIED = "VERIFIED_QUOTE"
 
         fun parseMode(raw: String?): StudyMode {
@@ -451,6 +592,8 @@ class QuizSessionViewModel @Inject constructor(
         }
     }
 }
+
+enum class TimeWarning { NONE, FIVE_MIN, ONE_MIN }
 
 /** One question as the screen needs it; storage stays in the DAO. */
 data class QuizQuestionUi(
@@ -490,6 +633,10 @@ sealed interface QuizSessionState {
         /** 0 for a quiz (no clock); the real paper's pace × question count otherwise. */
         val totalSeconds: Int = 0,
         val remainingSeconds: Int = 0,
+        /** Question ids the student flagged for review. */
+        val flagged: Set<String> = emptySet(),
+        /** One-shot time warning to acknowledge; NONE when none pending. */
+        val timeWarning: TimeWarning = TimeWarning.NONE,
     ) : QuizSessionState {
         val current: QuizQuestionUi get() = questions[index]
         val isLast: Boolean get() = index == questions.lastIndex
@@ -499,6 +646,44 @@ sealed interface QuizSessionState {
     /** Attempt closed; the route opens the results screen. */
     data object Finished : QuizSessionState
 }
+
+@Serializable
+private data class SavedOption(val id: String, val text: String)
+
+@Serializable
+private data class SavedQuestion(
+    val id: String,
+    val stem: String,
+    val options: List<SavedOption>,
+    val correctOptionId: String,
+    val explanation: String,
+)
+
+@Serializable
+private data class SavedAnswer(
+    val questionId: String,
+    val selectedOptionId: String?,
+    val correct: Boolean,
+    val answeredAt: Long,
+    val durationMs: Long?,
+)
+
+@Serializable
+private data class SavedProgress(
+    val subjectId: String,
+    val mode: String,
+    val questions: List<SavedQuestion>,
+    val index: Int,
+    val selectedOptionId: String?,
+    val revealed: Boolean,
+    val answers: List<SavedAnswer>,
+    val flagged: List<String>,
+    val totalSeconds: Int,
+    val remainingSeconds: Int,
+    val paperLabel: String?,
+    val isExam: Boolean,
+    val attemptId: String?,
+)
 
 /** Stored option shape — mirrors what [com.smartstudy.app.data.repo.MistakeVaultRepository] decodes. */
 @Serializable
