@@ -202,6 +202,11 @@ private fun PlayingStep(
     onGoTo: (Int) -> Unit = {},
     onAcknowledgeTimeWarning: () -> Unit = {},
 ) {
+    if (state.questions.isEmpty()) {
+        // Transient: an expired run being closed has no questions to render.
+        Spacer(Modifier.height(1.dp))
+        return
+    }
     val question = state.current
     if (state.timeWarning != TimeWarning.NONE) {
         androidx.compose.material3.AlertDialog(

@@ -244,6 +244,7 @@ class QuizSessionViewModel @Inject constructor(
             } else {
                 0
             }
+            val deadline = if (isExam && totalSeconds > 0) now + totalSeconds * 1_000L else 0L
             _state.value = QuizSessionState.Playing(
                 questions = quiz.questions.map { question ->
                     QuizQuestionUi(
@@ -258,9 +259,12 @@ class QuizSessionViewModel @Inject constructor(
                 paperLabel = if (isExam) timing.paper else null,
                 totalSeconds = totalSeconds,
                 remainingSeconds = totalSeconds,
+                deadlineEpochMillis = deadline,
             )
+            warnedFive = false
+            warnedOne = false
             saveProgress()
-            if (isExam) startClock(totalSeconds)
+            if (isExam) startClock(deadline)
         }
     }
 
@@ -285,7 +289,24 @@ class QuizSessionViewModel @Inject constructor(
             )
         }
         attemptId = saved.attemptId
-        questionShownAt = timeProvider.now().toEpochMilli()
+        // Prefer the persisted absolute deadline so a process death or a clock change cannot
+        // hand the student more (or less) time than the run actually had left.
+        val now = timeProvider.now().toEpochMilli()
+        val deadline = if (saved.deadlineEpochMillis > 0) {
+            saved.deadlineEpochMillis
+        } else if (saved.remainingSeconds > 0) {
+            now + saved.remainingSeconds * 1_000L
+        } else {
+            0L
+        }
+        val remaining = if (deadline > 0) {
+            ((deadline - now) / 1_000).toInt().coerceAtLeast(0)
+        } else {
+            saved.remainingSeconds.coerceAtLeast(0)
+        }
+        warnedFive = saved.warnedFive
+        warnedOne = saved.warnedOne
+        questionShownAt = now
         _state.value = QuizSessionState.Playing(
             questions = questions,
             index = saved.index.coerceIn(0, (questions.size - 1).coerceAtLeast(0)),
@@ -295,15 +316,18 @@ class QuizSessionViewModel @Inject constructor(
             isExam = saved.isExam,
             paperLabel = saved.paperLabel,
             totalSeconds = saved.totalSeconds,
-            remainingSeconds = saved.remainingSeconds.coerceAtLeast(0),
+            remainingSeconds = remaining,
             flagged = saved.flagged.toSet(),
             timeWarning = TimeWarning.NONE,
+            deadlineEpochMillis = deadline,
         )
-        if (saved.isExam && saved.remainingSeconds > 0) {
-            startClock(saved.remainingSeconds)
-        } else if (saved.isExam) {
-            // Timer already expired while backgrounded: close the attempt with what was answered.
-            viewModelScope.launch { finish() }
+        if (saved.isExam) {
+            if (remaining > 0 && deadline > 0) {
+                startClock(deadline)
+            } else {
+                // Timer already expired while backgrounded: close the attempt with what was answered.
+                viewModelScope.launch { finish() }
+            }
         }
     }
 
@@ -340,6 +364,9 @@ class QuizSessionViewModel @Inject constructor(
             paperLabel = current.paperLabel,
             isExam = current.isExam,
             attemptId = attemptId,
+            deadlineEpochMillis = current.deadlineEpochMillis,
+            warnedFive = warnedFive,
+            warnedOne = warnedOne,
         )
         runCatching { savedStateHandle[PROGRESS_KEY] = Json.encodeToString(progress) }
     }
@@ -413,6 +440,8 @@ class QuizSessionViewModel @Inject constructor(
 
     /** Start fresh: discard any saved in-progress run. */
     fun restart() {
+        warnedFive = false
+        warnedOne = false
         savedStateHandle.remove<String>(PROGRESS_KEY)
         start()
     }
@@ -459,12 +488,10 @@ class QuizSessionViewModel @Inject constructor(
      * The deadline is recomputed from the wall clock each tick rather than decremented, so a
      * device that sleeps mid-exam comes back to the right time left instead of a frozen one.
      */
-    private fun startClock(totalSeconds: Int) {
+    private fun startClock(deadlineEpochMillis: Long) {
         timerJob?.cancel()
-        warnedFive = false
-        warnedOne = false
-        if (totalSeconds <= 0) return
-        val endAt = timeProvider.now().toEpochMilli() + totalSeconds * 1_000L
+        if (deadlineEpochMillis <= 0) return
+        val endAt = deadlineEpochMillis
         timerJob = viewModelScope.launch {
             while (isActive) {
                 val current = _state.value as? QuizSessionState.Playing ?: break
@@ -640,6 +667,8 @@ sealed interface QuizSessionState {
         val flagged: Set<String> = emptySet(),
         /** One-shot time warning to acknowledge; NONE when none pending. */
         val timeWarning: TimeWarning = TimeWarning.NONE,
+        /** Absolute wall-clock deadline for an exam run; 0 for a quiz or an unset timer. */
+        val deadlineEpochMillis: Long = 0L,
     ) : QuizSessionState {
         val current: QuizQuestionUi get() = questions[index]
         val isLast: Boolean get() = index == questions.lastIndex
@@ -686,6 +715,9 @@ internal data class SavedProgress(
     val paperLabel: String?,
     val isExam: Boolean,
     val attemptId: String?,
+    val deadlineEpochMillis: Long = 0L,
+    val warnedFive: Boolean = false,
+    val warnedOne: Boolean = false,
 )
 
 /** Stored option shape — mirrors what [com.smartstudy.app.data.repo.MistakeVaultRepository] decodes. */

@@ -39,25 +39,24 @@ object PastPaperTextExtractor {
         try {
             for (i in 0 until renderer.pageCount) {
                 val page = renderer.openPage(i)
+                var bitmap: Bitmap? = null
                 try {
                     val scale = 2 // 2x for OCR quality
                     val width = page.width * scale
                     val height = page.height * scale
-                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val text = try {
-                        recognizer.process(InputImage.fromBitmap(bitmap, 0)).await().text
-                    } finally {
-                        bitmap.recycle()
-                    }
-                    page.close()
+                    val text = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await().text
                     if (text.isNotBlank()) {
                         if (sb.isNotEmpty()) sb.append("\n\n")
                         sb.append("--- Page ${i + 1} ---\n")
                         sb.append(text.trim())
                     }
                 } catch (e: Exception) {
-                    page.close()
+                    // Drop the failed page and keep going; a single bad page must not kill the import.
+                } finally {
+                    bitmap?.recycle()
+                    runCatching { page.close() }
                 }
             }
         } catch (e: Exception) {
