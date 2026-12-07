@@ -80,7 +80,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TutorMessageEntity::class,
         PastQuestionEntity::class,
     ],
-    version = 6,
+    version = 7,
     // See the migration policy above: export raced between variants in CI ("Empty schema
     // file"). Re-enable only with committed schemas + serial variant execution.
     exportSchema = false,
@@ -216,7 +216,20 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        /**
+         * v6 → v7: internationalise the past-question bank.
+         *
+         * Adds country_code and board columns (defaulting to NG / empty) so existing rows stay
+         * valid and new country/exam rows can be stored.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE past_questions ADD COLUMN country_code TEXT NOT NULL DEFAULT 'NG'")
+                db.execSQL("ALTER TABLE past_questions ADD COLUMN board TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }
 

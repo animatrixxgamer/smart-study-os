@@ -19,12 +19,16 @@ import kotlinx.coroutines.flow.Flow
  */
 @Entity(
     tableName = "past_questions",
-    indices = [Index("exam"), Index("subject"), Index("year")],
+    indices = [Index("country_code"), Index("exam"), Index("board"), Index("subject"), Index("year")],
 )
 data class PastQuestionEntity(
     @PrimaryKey val id: String,
-    /** Exam/board family, e.g. JAMB, WAEC, NECO. */
+    /** ISO country code, e.g. NG, GB, US, GH, KE, ZA, IN, AU. */
+    @ColumnInfo(name = "country_code", defaultValue = "NG") val countryCode: String = "NG",
+    /** Exam family, e.g. JAMB, WAEC, SAT, GCSE. */
     val exam: String,
+    /** Awarding board, e.g. Cambridge, College Board, WAEC. */
+    @ColumnInfo(name = "board", defaultValue = "") val board: String = "",
     /** Subject id matching [com.smartstudy.app.data.subject.Subjects]. */
     val subject: String,
     /** Paper year, e.g. 2023. */
@@ -56,6 +60,12 @@ interface PastQuestionDao {
 
     @Query("SELECT * FROM past_questions WHERE subject = :subject ORDER BY exam, year DESC, id")
     fun observeForSubject(subject: String): Flow<List<PastQuestionEntity>>
+
+    @Query("SELECT DISTINCT country_code FROM past_questions ORDER BY country_code")
+    suspend fun countries(): List<String>
+
+    @Query("SELECT DISTINCT exam FROM past_questions WHERE country_code = :country ORDER BY exam")
+    suspend fun examsForCountry(country: String): List<String>
 
     @Query("SELECT DISTINCT exam FROM past_questions ORDER BY exam")
     fun observeExams(): Flow<List<String>>

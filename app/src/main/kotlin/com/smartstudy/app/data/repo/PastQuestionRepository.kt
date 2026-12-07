@@ -34,7 +34,9 @@ class PastQuestionRepository @Inject constructor(
             val o = arr.getJSONObject(i)
             PastQuestionEntity(
                 id = o.getString("id"),
+                countryCode = o.optString("country_code", "NG"),
                 exam = o.getString("exam"),
+                board = o.optString("board", ""),
                 subject = o.getString("subject"),
                 year = o.getInt("year"),
                 questionText = o.getString("question_text"),

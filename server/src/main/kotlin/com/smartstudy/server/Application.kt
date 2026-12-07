@@ -16,6 +16,7 @@ import com.smartstudy.server.ads.UserZoneLookup
 import com.smartstudy.server.ads.adRoutes
 import com.smartstudy.server.ai.aiProxyRoutes
 import com.smartstudy.server.auth.authRoutes
+import com.smartstudy.server.question.questionBankRoutes
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.get
@@ -188,6 +189,8 @@ fun Application.module(
             clock = clock,
             authService = authService,
         )
+
+        questionBankRoutes()
 
         // Server-controlled dashboard messages: content lives in the ANNOUNCEMENTS env var,
         // so ops can change what users see without an app update or a code deploy.

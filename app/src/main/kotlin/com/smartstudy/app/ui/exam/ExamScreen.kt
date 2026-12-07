@@ -126,8 +126,14 @@ data class ExamUiState(
     val pastPapers: List<PastPaper> = emptyList(),
     val examCountdown: ExamTarget? = null,
     val pastExamAttempts: List<QuizHistoryRow> = emptyList(),
-    /** Offline past-question bank exam family for the selected subject (JAMB/WAEC/NECO). */
+    /** ISO country code for the offline past-question bank. */
+    val selectedCountry: String = "NG",
+    /** Available countries in the offline bank. */
+    val availableCountries: List<String> = listOf("NG"),
+    /** Offline past-question bank exam family for the selected subject. */
     val offlineExam: String = "JAMB",
+    /** Available exams for the selected country. */
+    val availableExams: List<String> = emptyList(),
     /** Number of offline past questions available for the selected subject + exam. */
     val offlinePastQuestionCount: Int = 0,
 ) {
@@ -177,6 +183,7 @@ class ExamViewModel @Inject constructor(
     regionStore: RegionStore,
     private val pastPaperRepository: PastPaperRepository,
     private val pastQuestionRepository: com.smartstudy.app.data.repo.PastQuestionRepository,
+    private val pastQuestionDao: com.smartstudy.core.database.PastQuestionDao,
     timeProvider: TimeProvider,
     private val quizDao: QuizDao,
     private val examCountdownStore: ExamCountdownStore,
@@ -191,11 +198,19 @@ class ExamViewModel @Inject constructor(
     private val selectedSubjectId = MutableStateFlow<String?>(null)
     private val starting = MutableStateFlow(false)
     private val savingPaper = MutableStateFlow(false)
+    private val selectedCountry = MutableStateFlow("NG")
     private val offlineExam = MutableStateFlow("JAMB")
     private val offlineCount = MutableStateFlow(0)
+    private val availableCountries = MutableStateFlow<List<String>>(emptyList())
+    private val availableExams = MutableStateFlow<List<String>>(emptyList())
 
     init {
-        viewModelScope.launch { pastQuestionRepository.seedIfEmpty() }
+        viewModelScope.launch {
+            pastQuestionRepository.seedIfEmpty()
+            availableCountries.value = runCatching { pastQuestionDao.countries() }.getOrDefault(listOf("NG"))
+            if (availableCountries.value.isEmpty()) availableCountries.value = listOf("NG")
+            availableExams.value = runCatching { pastQuestionDao.examsForCountry(selectedCountry.value) }.getOrDefault(emptyList())
+        }
     }
     val isSavingPaper: StateFlow<Boolean> = savingPaper.asStateFlow()
 
@@ -232,7 +247,10 @@ class ExamViewModel @Inject constructor(
             dueCounts,
             starting,
             regionStore.selection,
+            selectedCountry,
+            availableCountries,
             offlineExam,
+            availableExams,
             offlineCount,
         ) { arr ->
             val selected = arr[0] as String?
@@ -240,8 +258,11 @@ class ExamViewModel @Inject constructor(
             val counts = arr[2] as List<SubjectDueRow>
             val isStarting = arr[3] as Boolean
             val region = arr[4] as RegionSelection?
-            val oExam = arr[5] as String
-            val oCount = arr[6] as Int
+            val country = arr[5] as String
+            val countries = arr[6] as List<String>
+            val oExam = arr[7] as String
+            val exams = arr[8] as List<String>
+            val oCount = arr[9] as Int
             ExamUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
@@ -249,7 +270,10 @@ class ExamViewModel @Inject constructor(
                 starting = isStarting,
                 examTiming = timingFor(region),
                 boardName = region?.board?.name ?: region?.country?.name,
+                selectedCountry = country,
+                availableCountries = countries,
                 offlineExam = oExam,
+                availableExams = exams,
                 offlinePastQuestionCount = oCount,
             )
         }
@@ -264,6 +288,30 @@ class ExamViewModel @Inject constructor(
                 initialValue = ExamUiState(subjects = subjectsWith(emptyMap())),
             )
 
+    fun selectCountry(country: String) {
+        selectedCountry.value = country
+        viewModelScope.launch {
+            availableExams.value = runCatching { pastQuestionDao.examsForCountry(country) }.getOrDefault(emptyList())
+            val exam = availableExams.value.firstOrNull() ?: offlineExam.value
+            offlineExam.value = exam
+            refreshOfflineCount()
+        }
+    }
+
+    fun selectExam(exam: String) {
+        offlineExam.value = exam
+        refreshOfflineCount()
+    }
+
+    private fun refreshOfflineCount() {
+        val subject = selectedSubjectId.value ?: return
+        viewModelScope.launch {
+            offlineCount.value = runCatching {
+                pastQuestionRepository.countFor(offlineExam.value, subject)
+            }.getOrDefault(0)
+        }
+    }
+
     fun selectSubject(subjectId: String) {
         selectedSubjectId.value = subjectId
         viewModelScope.launch {
@@ -271,11 +319,11 @@ class ExamViewModel @Inject constructor(
             val exam = when {
                 state.value.boardName?.contains("WAEC", ignoreCase = true) == true -> "WAEC"
                 state.value.boardName?.contains("NECO", ignoreCase = true) == true -> "NECO"
-                else -> "JAMB"
+                else -> offlineExam.value
             }
-            offlineExam.value = exam
+            if (availableExams.value.contains(exam)) offlineExam.value = exam
             val subject = Subjects.ALL.firstOrNull { it.id == subjectId }?.id ?: subjectId
-            offlineCount.value = runCatching { pastQuestionRepository.countFor(exam, subject) }.getOrDefault(0)
+            offlineCount.value = runCatching { pastQuestionRepository.countFor(offlineExam.value, subject) }.getOrDefault(0)
         }
     }
 
@@ -434,6 +482,8 @@ fun ExamRoute(
         onAddPastPaper = viewModel::addPastPaper,
         onRetake = viewModel::retake,
         onOfflinePractice = viewModel::startOfflinePractice,
+        onSelectCountry = viewModel::selectCountry,
+        onSelectExam = viewModel::selectExam,
     )
 }
 
@@ -449,6 +499,8 @@ fun ExamScreen(
     onAddPastPaper: (year: String, text: String) -> Unit = { _, _ -> },
     onRetake: (QuizHistoryRow) -> Unit = {},
     onOfflinePractice: () -> Unit = {},
+    onSelectCountry: (String) -> Unit = {},
+    onSelectExam: (String) -> Unit = {},
     savingPaper: Boolean = false,
 ) {
     Column(
@@ -627,6 +679,28 @@ fun ExamScreen(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (state.availableCountries.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.availableCountries.forEach { c ->
+                            FilterChip(
+                                selected = c == state.selectedCountry,
+                                onClick = { onSelectCountry(c) },
+                                label = { Text(c) },
+                            )
+                        }
+                    }
+                }
+                if (state.availableExams.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.availableExams.forEach { e ->
+                            FilterChip(
+                                selected = e == state.offlineExam,
+                                onClick = { onSelectExam(e) },
+                                label = { Text(e) },
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "${state.offlinePastQuestionCount} questions available for ${state.offlineExam} · ${state.selectedSubject?.name ?: ""}",
                     style = MaterialTheme.typography.bodySmall,
