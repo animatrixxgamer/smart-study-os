@@ -41,7 +41,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.data.subject.StudySubject
 import com.smartstudy.app.data.subject.Subjects
+import com.smartstudy.app.ui.animation.FollowStreamAtBottom
 import com.smartstudy.app.ui.animation.floatIn
 import com.smartstudy.app.ui.animation.pressable
 import com.smartstudy.app.ui.theme.GradientButton
@@ -269,11 +272,14 @@ private fun ChatView(
     val listState = rememberLazyListState()
     val messages = state.messages
     val busy = state.busy
+    // Bumped for every revealed word so the list can follow the streaming bubble as it grows.
+    var streamTick by remember { mutableIntStateOf(0) }
 
-    // Stick to the newest message as the conversation grows.
-    LaunchedEffect(messages.size, busy) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
-    }
+    // Stay pinned to the newest message, but stop following as soon as the student scrolls away.
+    FollowStreamAtBottom(
+        listState = listState,
+        streamKey = messages.size * 10_000 + streamTick + if (busy) 1 else 0,
+    )
 
     Column(
         modifier = Modifier
@@ -343,7 +349,11 @@ private fun ChatView(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(messages, key = { it.id }) { message ->
-                    MessageBubble(message, onRetry = onRetryMessage)
+                    MessageBubble(
+                        message = message,
+                        onRetry = onRetryMessage,
+                        onRevealTick = { streamTick++ },
+                    )
                 }
                 if (busy) {
                     item {
@@ -517,6 +527,7 @@ private fun formatDay(epochMillis: Long): String =
 private fun MessageBubble(
     message: TutorViewModel.Message,
     onRetry: () -> Unit,
+    onRevealTick: () -> Unit = {},
 ) {
     val corner = RoundedCornerShape(
         topStart = 18.dp,
@@ -580,6 +591,7 @@ private fun MessageBubble(
                         text = message.text,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        onRevealTick = onRevealTick,
                     )
                 } else {
                     Text(

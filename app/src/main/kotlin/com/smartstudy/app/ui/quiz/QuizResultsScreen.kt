@@ -37,12 +37,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.ui.ads.AdSlot
+import com.smartstudy.app.ui.animation.AccuracyRing
+import com.smartstudy.app.ui.animation.CelebrationOnce
+import com.smartstudy.app.ui.animation.ResultBeats
 import com.smartstudy.app.ui.animation.floatIn
 import com.smartstudy.app.ui.animation.successCheck
 import com.smartstudy.app.ui.theme.SemanticTheme
@@ -109,13 +113,23 @@ fun QuizResultsScreen(
             onSendToVault = onSendToVault,
             onRetry = onRetry,
         )
-        // A perfect score bursts confetti over the results (keyed on the score so a
-        // retake that lands on 100 again replays it).
-        val celebrateSeed = (state as? QuizResultsState.Content)
-            ?.takeIf { it.scorePercent == 100 && it.totalQuestions > 0 }
-            ?.let { it.scorePercent + it.totalQuestions }
-        if (celebrateSeed != null) {
-            com.smartstudy.app.ui.animation.confettiBurst(seed = celebrateSeed)
+        // A perfect score bursts confetti once per attempt (the attempt id is the seed, so a
+        // retake that lands on 100 again replays it). Reduced motion draws nothing.
+        val content = state as? QuizResultsState.Content
+        if (content != null) {
+            val seed = content.attemptId.hashCode()
+            CelebrationOnce(
+                seed = seed.toLong(),
+                eligible = ResultBeats.shouldCelebrate(
+                    timedOut = false,
+                    failed = false,
+                    newBest = false,
+                    streakMilestone = false,
+                    firstPerfect = content.scorePercent == 100 && content.totalQuestions > 0,
+                ),
+            ) {
+                com.smartstudy.app.ui.animation.confettiBurst(seed = seed)
+            }
         }
     }
 }
@@ -163,12 +177,20 @@ private fun QuizResultsContent(
             }
 
             is QuizResultsState.Content -> {
-                Text(
-                    text = stringResource(R.string.quiz_results_score, state.scorePercent),
-                    style = MaterialTheme.typography.displaySmall,
+                val perfect = state.scorePercent == 100 && state.totalQuestions > 0
+                AccuracyRing(
+                    fraction = state.scorePercent / 100f,
                     modifier = Modifier.floatIn(index = 0),
-                )
-                if (state.scorePercent == 100 && state.totalQuestions > 0) {
+                    size = 160.dp,
+                    color = if (perfect) SemanticTheme.colors.success else MaterialTheme.colorScheme.primary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.quiz_results_score, state.scorePercent),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (perfect) {
                     successCheck(visible = true, size = 40.dp)
                 }
                 // Count correct from the loaded breakdown (not from total - missed): on a timed-out

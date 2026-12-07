@@ -1,5 +1,6 @@
 package com.smartstudy.app.ui.quiz
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,9 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
+import com.smartstudy.app.ui.animation.OptionFeedback
 import com.smartstudy.app.ui.animation.SegmentedRunProgress
 import com.smartstudy.app.ui.animation.TimerAnnouncements
 import com.smartstudy.app.ui.animation.TimerRing
+import com.smartstudy.app.ui.animation.animateOptionColors
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
 import com.smartstudy.app.ui.theme.SmartStudyTheme
@@ -363,19 +366,25 @@ private fun OptionCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val container = when {
-        showResult && correct -> SemanticTheme.colors.success.copy(alpha = 0.16f)
-        showResult && selected && !correct -> MaterialTheme.colorScheme.errorContainer
-        selected -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainer
+    val feedback = when {
+        showResult && correct -> OptionFeedback.Correct
+        showResult && selected && !correct -> OptionFeedback.Wrong
+        selected -> OptionFeedback.Selected
+        else -> OptionFeedback.Idle
     }
+    val colors = animateOptionColors(
+        feedback = feedback,
+        correct = SemanticTheme.colors.success,
+        surface = MaterialTheme.colorScheme.surfaceContainer,
+    )
     Card(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .enterAnimation(1 + index % 3),
-        colors = CardDefaults.cardColors(containerColor = container),
+        colors = CardDefaults.cardColors(containerColor = colors.container),
+        border = BorderStroke(1.dp, colors.border),
     ) {
         Row(
             modifier = Modifier
