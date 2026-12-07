@@ -264,7 +264,7 @@ class QuizSessionViewModel @Inject constructor(
         }
     }
 
-    private fun restoreProgress(saved: SavedProgress) {
+    internal fun restoreProgress(saved: SavedProgress) {
         val questions = saved.questions.map { q ->
             QuizQuestionUi(
                 id = q.id,
@@ -295,12 +295,15 @@ class QuizSessionViewModel @Inject constructor(
             isExam = saved.isExam,
             paperLabel = saved.paperLabel,
             totalSeconds = saved.totalSeconds,
-            remainingSeconds = saved.remainingSeconds,
+            remainingSeconds = saved.remainingSeconds.coerceAtLeast(0),
             flagged = saved.flagged.toSet(),
             timeWarning = TimeWarning.NONE,
         )
         if (saved.isExam && saved.remainingSeconds > 0) {
             startClock(saved.remainingSeconds)
+        } else if (saved.isExam) {
+            // Timer already expired while backgrounded: close the attempt with what was answered.
+            viewModelScope.launch { finish() }
         }
     }
 
@@ -648,10 +651,10 @@ sealed interface QuizSessionState {
 }
 
 @Serializable
-private data class SavedOption(val id: String, val text: String)
+internal data class SavedOption(val id: String, val text: String)
 
 @Serializable
-private data class SavedQuestion(
+internal data class SavedQuestion(
     val id: String,
     val stem: String,
     val options: List<SavedOption>,
@@ -660,7 +663,7 @@ private data class SavedQuestion(
 )
 
 @Serializable
-private data class SavedAnswer(
+internal data class SavedAnswer(
     val questionId: String,
     val selectedOptionId: String?,
     val correct: Boolean,
@@ -669,7 +672,7 @@ private data class SavedAnswer(
 )
 
 @Serializable
-private data class SavedProgress(
+internal data class SavedProgress(
     val subjectId: String,
     val mode: String,
     val questions: List<SavedQuestion>,
@@ -688,3 +691,7 @@ private data class SavedProgress(
 /** Stored option shape — mirrors what [com.smartstudy.app.data.repo.MistakeVaultRepository] decodes. */
 @Serializable
 private data class StoredOption(val id: String, val text: String)
+
+/** Decodes a saved in-progress run, or null when the payload is missing/corrupt. */
+internal fun decodeSavedProgress(json: String?): SavedProgress? =
+    if (json.isNullOrBlank()) null else runCatching { Json.decodeFromString<SavedProgress>(json) }.getOrNull()
