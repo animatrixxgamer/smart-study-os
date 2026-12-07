@@ -8,6 +8,20 @@ student can see past results and retake. Kotlin 2.1 · Jetpack Compose · Hilt �
 (on-device OCR) · AdMob (rewarded + banner) · Ktor backend for AI proxying and AdMob reward
 verification. Min Android 8.0 (API 26), compiled and targeted at API 36.
 
+## Download the app
+
+CI builds and publishes an installable debug APK on every push to `main`:
+
+**[⬇ Download app-debug.apk (latest)](https://github.com/animatrixxgamer/smart-study-os/releases/download/debug-latest/app-debug.apk)**
+
+That link is stable and needs no GitHub account — it always resolves to the newest
+`debug-latest` release. On the phone, tap it, allow *install unknown apps* for the browser
+when prompted, and install. Android 8.0 (API 26) or newer is required.
+
+Ad unit ids are Google's official **test** ids unless release secrets were provided, and AI
+generation needs `API_BASE_URL` pointed at a deployed backend; the app installs and runs
+either way. Prefer building it yourself? See [Run it locally](#run-it-locally).
+
 ## What's in the app
 
 - **Solver** — photograph a problem or type it, get a worked, step-by-step solution. The photo goes
