@@ -46,6 +46,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartstudy.app.R
 import com.smartstudy.app.ui.animation.SegmentedRunProgress
+import com.smartstudy.app.ui.animation.TimerAnnouncements
 import com.smartstudy.app.ui.animation.TimerRing
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SemanticTheme
@@ -221,6 +222,13 @@ private fun PlayingStep(
                     totalSeconds = state.totalSeconds,
                     timedOut = state.timedOut,
                     warningColor = SemanticTheme.colors.streak,
+                    announcements = TimerAnnouncements(
+                        running = stringResource(R.string.exam_time_remaining),
+                        low = stringResource(R.string.exam_time_low),
+                        almostUp = stringResource(R.string.exam_time_almost_up),
+                        expired = stringResource(R.string.exam_time_up),
+                        minutesShort = stringResource(R.string.exam_time_minutes_short),
+                    ),
                 )
             } else {
                 Text(

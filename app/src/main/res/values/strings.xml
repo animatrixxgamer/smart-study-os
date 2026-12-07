@@ -195,6 +195,13 @@
     <string name="quiz_open_solver">Open the Solver</string>
     <string name="quiz_quota_body">A quiz costs one of the same daily solves as the Solver. Bonus solves you earn on the dashboard count here too.</string>
 
+    <!-- Exam countdown: spoken by TalkBack once per phase, never every second -->
+    <string name="exam_time_remaining">Time remaining</string>
+    <string name="exam_time_low">Time is running low</string>
+    <string name="exam_time_almost_up">Time is almost up</string>
+    <string name="exam_time_up">Time is up</string>
+    <string name="exam_time_minutes_short">min</string>
+
     <!-- Quiz history -->
     <string name="quiz_history_title">Past quizzes</string>
     <string name="quiz_history_empty">No finished quizzes for this subject yet. Take one and your scores will appear here.</string>
@@ -368,6 +375,8 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_accent">Accent colour</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_body">Turns off looping animations, count-ups and reveal effects. The exam clock still ticks.</string>
     <string name="settings_preview">Preview</string>
     <string name="settings_preview_body">Your accent updates buttons, highlights and the dashboard glow — instantly, no restart.</string>
     <string name="settings_preview_cta">This is how a button looks</string>

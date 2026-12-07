@@ -1,6 +1,7 @@
 package com.smartstudy.app.data.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +25,11 @@ enum class AppPalette { VIOLET, AQUA, SUNSET, FOREST, ROSE }
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val palette: AppPalette = AppPalette.VIOLET,
+    /**
+     * The student's own "reduce motion" preference. OR'd with the system animator scale by
+     * `ProvideMotion`, so either one turning motion off is enough.
+     */
+    val reduceMotion: Boolean = false,
 )
 
 /**
@@ -38,11 +44,13 @@ class AppSettingsStore @Inject constructor(
 ) {
     private val themeKey = stringPreferencesKey("theme_mode")
     private val paletteKey = stringPreferencesKey("palette")
+    private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
 
     val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
         AppSettings(
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[themeKey] } ?: ThemeMode.SYSTEM,
             palette = AppPalette.entries.firstOrNull { it.name == prefs[paletteKey] } ?: AppPalette.VIOLET,
+            reduceMotion = prefs[reduceMotionKey] ?: false,
         )
     }
 
@@ -52,5 +60,9 @@ class AppSettingsStore @Inject constructor(
 
     suspend fun setPalette(palette: AppPalette) {
         context.appSettingsDataStore.edit { prefs -> prefs[paletteKey] = palette.name }
+    }
+
+    suspend fun setReduceMotion(enabled: Boolean) {
+        context.appSettingsDataStore.edit { prefs -> prefs[reduceMotionKey] = enabled }
     }
 }

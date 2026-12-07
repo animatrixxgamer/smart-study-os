@@ -27,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -80,6 +81,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
         onBack = onBack,
         onThemeModeChange = viewModel::setThemeMode,
         onPaletteChange = viewModel::setPalette,
+        onReduceMotionChange = viewModel::setReduceMotion,
         onCountryChange = viewModel::setCountry,
         onExamBoardChange = viewModel::setExamBoard,
     )
@@ -99,6 +101,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     onPaletteChange: (AppPalette) -> Unit,
+    onReduceMotionChange: (Boolean) -> Unit,
     onCountryChange: (String) -> Unit,
     onExamBoardChange: (String?) -> Unit,
 ) {
@@ -197,6 +200,33 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+
+            Spacer(Modifier.size(6.dp))
+            // The whole row toggles, so the label is the switch's accessible name.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onReduceMotionChange(!settings.reduceMotion) }
+                    .testTag("reduce_motion"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_reduce_motion),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_reduce_motion_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.reduceMotion,
+                    onCheckedChange = onReduceMotionChange,
+                )
             }
 
             Spacer(Modifier.size(6.dp))

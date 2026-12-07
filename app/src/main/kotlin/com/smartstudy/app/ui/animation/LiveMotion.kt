@@ -290,6 +290,8 @@ data class TimerAnnouncements(
     val low: String = "Time is running low",
     val almostUp: String = "Time is almost up",
     val expired: String = "Time is up",
+    /** Short minutes unit for the ring's state description, e.g. `"12 min"`. */
+    val minutesShort: String = "min",
 )
 
 /**
@@ -437,7 +439,8 @@ fun TimerRing(
             softWrap = false,
             modifier = Modifier.clearAndSetSemantics {
                 contentDescription = announcements.running
-                stateDescription = if (phase == TimerPhase.Expired) announcements.expired else "$minutesLeft min"
+                stateDescription = if (phase == TimerPhase.Expired) announcements.expired
+                else "$minutesLeft ${announcements.minutesShort}"
             },
         )
         announcement?.let { message ->

@@ -231,9 +231,9 @@ fun AppRoot() {
     val settingsViewModel: com.smartstudy.app.ui.settings.SettingsViewModel = hiltViewModel()
     val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
     // Live motion is gated once here: LocalMotionEnabled follows the system animator scale
-    // (and, when the app grows a "reduce motion" setting, that preference too), and the loop
-    // arbiter keeps at most one looping animation running across the app.
-    com.smartstudy.app.ui.animation.ProvideMotion {
+    // and the student's own "reduce motion" setting, and the loop arbiter keeps at most one
+    // looping animation running across the app.
+    com.smartstudy.app.ui.animation.ProvideMotion(inAppReduceMotion = settings.reduceMotion) {
         SmartStudyTheme(themeMode = settings.themeMode, palette = settings.palette) {
             AppRootContent()
         }
