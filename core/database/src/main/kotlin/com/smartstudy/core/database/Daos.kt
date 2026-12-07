@@ -665,6 +665,24 @@ interface QuizDao {
         LIMIT :limit
         """,
     )
+    fun observeCompletedExamAttempts(subjectId: String, limit: Int): Flow<List<QuizHistoryRow>>
+
+    @Query(
+        """
+        SELECT a.id AS attemptId,
+               a.quiz_id AS quizId,
+               COALESCE(a.score_percent, 0.0) AS scorePercent,
+               a.completed_at AS completedAt,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id) AS totalQuestions,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers,
+               a.mode AS mode
+        FROM quiz_attempts a
+        WHERE a.subject_id = :subjectId AND a.completed_at IS NOT NULL
+          AND a.mode IN ('EXAM','CBT')
+        ORDER BY a.completed_at DESC
+        LIMIT :limit
+        """,
+    )
     suspend fun completedExamAttempts(subjectId: String, limit: Int): List<QuizHistoryRow>
 
     @Query("SELECT COUNT(*) FROM quiz_answers WHERE attempt_id = :attemptId")

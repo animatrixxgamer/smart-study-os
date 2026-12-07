@@ -505,7 +505,7 @@
     <string name="exam_start_hint">Pick a subject to start.</string>
     <string name="exam_past_scores_title">Past exam scores</string>
     <string name="exam_past_scores_empty">No exam attempts yet.</string>
-    <string name="exam_past_score_row">%1$s · %2$d%% · %3$d/%4$d · %5$s</string>
+    <string name="exam_past_score_row">%1$d%% · %2$d/%3$d correct</string>
     <string name="exam_retake">Retake</string>
     <string name="exam_sources_title">Exam sources</string>
     <string name="exam_sources_body">The app never downloads or scrapes board papers. Import a paper you own or practise board-style questions from your notes; timing figures come from official board documents.</string>

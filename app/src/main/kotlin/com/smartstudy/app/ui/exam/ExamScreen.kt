@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -204,9 +205,8 @@ class ExamViewModel @Inject constructor(
         if (subjectId == null) {
             flowOf(emptyList())
         } else {
-            kotlinx.coroutines.flow.flow {
-                emit(runCatching { quizDao.completedExamAttempts(subjectId, 20) }.getOrDefault(emptyList()))
-            }
+            quizDao.observeCompletedExamAttempts(subjectId, 20)
+                .catch { emit(emptyList()) }
         }
     }
 
@@ -573,23 +573,46 @@ fun ExamScreen(
                     )
                 } else {
                     state.pastExamAttempts.forEach { attempt ->
+                        val completedAt = java.time.Instant.ofEpochMilli(attempt.completedAt)
+                            .atZone(java.time.ZoneId.systemDefault())
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            // Mode badge
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = attempt.mode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = stringResource(
                                         R.string.exam_past_score_row,
-                                        attempt.mode,
                                         attempt.scorePercent.toInt(),
                                         attempt.correctAnswers,
                                         attempt.totalQuestions,
-                                        java.time.Instant.ofEpochMilli(attempt.completedAt)
-                                            .atZone(java.time.ZoneId.systemDefault())
-                                            .toLocalDate().toString(),
                                     ),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = completedAt.format(
+                                        java.time.format.DateTimeFormatter.ofLocalizedDate(
+                                            java.time.format.FormatStyle.MEDIUM,
+                                        ),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             TextButton(onClick = { onRetake(attempt) }) {
