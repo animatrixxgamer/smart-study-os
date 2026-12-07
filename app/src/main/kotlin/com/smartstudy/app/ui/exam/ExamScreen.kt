@@ -1,4 +1,4 @@
-package com.smartstudy.app.ui.practice
+package com.smartstudy.app.ui.exam
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,21 +35,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smartstudy.app.R
+import com.smartstudy.app.data.exam.ExamTarget
 import com.smartstudy.app.data.exam.ExamTiming
 import com.smartstudy.app.data.exam.ExamTimings
+import com.smartstudy.app.data.exam.ExamCountdownStore
 import com.smartstudy.app.data.region.RegionSelection
 import com.smartstudy.app.data.region.RegionStore
 import com.smartstudy.app.data.repo.PastPaper
@@ -59,8 +66,14 @@ import com.smartstudy.app.data.study.StudyModeStore
 import com.smartstudy.app.data.subject.Subjects
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.SmartStudyTheme
+import android.net.Uri
+import java.io.File
+import androidx.core.content.FileProvider
+import com.smartstudy.app.data.extract.PastPaperTextExtractor
 import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.common.TimeProvider
+import com.smartstudy.core.database.QuizDao
+import com.smartstudy.core.database.QuizHistoryRow
 import com.smartstudy.core.database.ReviewDao
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -74,6 +87,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -95,10 +109,10 @@ import kotlinx.coroutines.launch
  * saved as PAST_PAPER material, which exam runs read before general notes.
  */
 
-data class PracticeSubjectUi(val id: String, val name: String, val dueCount: Int)
+data class ExamSubjectUi(val id: String, val name: String, val dueCount: Int)
 
-data class PracticeUiState(
-    val subjects: List<PracticeSubjectUi> = emptyList(),
+data class ExamUiState(
+    val subjects: List<ExamSubjectUi> = emptyList(),
     val selectedSubjectId: String? = null,
     val mode: StudyMode = StudyMode.QUIZ,
     val starting: Boolean = false,
@@ -108,8 +122,10 @@ data class PracticeUiState(
     val boardName: String? = null,
     /** Past papers already added for the selected subject, newest first. */
     val pastPapers: List<PastPaper> = emptyList(),
+    val examCountdown: ExamTarget? = null,
+    val pastExamAttempts: List<QuizHistoryRow> = emptyList(),
 ) {
-    val selectedSubject: PracticeSubjectUi?
+    val selectedSubject: ExamSubjectUi?
         get() = subjects.firstOrNull { it.id == selectedSubjectId }
 
     /** Questions this run will ask: an exam-length paper is trimmed to what one generation can ground. */
@@ -136,7 +152,7 @@ data class PracticeUiState(
  * One-shot signal that the student pressed Start; [token] makes a repeat tap a new event.
  * [mode] travels with it because every mode is a different run.
  */
-data class PracticeStart(
+data class ExamStart(
     val subjectId: String,
     val mode: StudyMode,
     val token: Long,
@@ -146,12 +162,14 @@ data class PracticeStart(
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class PracticeViewModel @Inject constructor(
+class ExamViewModel @Inject constructor(
     reviewDao: ReviewDao,
     private val studyModeStore: StudyModeStore,
     regionStore: RegionStore,
     private val pastPaperRepository: PastPaperRepository,
     timeProvider: TimeProvider,
+    private val quizDao: QuizDao,
+    private val examCountdownStore: ExamCountdownStore,
 ) : ViewModel() {
 
     // Pinned to "now" when the hub opens: the count is a snapshot for choosing a subject, not a
@@ -165,8 +183,8 @@ class PracticeViewModel @Inject constructor(
     private val savingPaper = MutableStateFlow(false)
     val isSavingPaper: StateFlow<Boolean> = savingPaper.asStateFlow()
 
-    private val _startRequest = MutableStateFlow<PracticeStart?>(null)
-    val startRequest: StateFlow<PracticeStart?> = _startRequest.asStateFlow()
+    private val _startRequest = MutableStateFlow<ExamStart?>(null)
+    val startRequest: StateFlow<ExamStart?> = _startRequest.asStateFlow()
 
     /** Papers follow the selected subject, so switching subject cannot list another's papers. */
     private val pastPapers: Flow<List<PastPaper>> = selectedSubjectId.flatMapLatest { subjectId ->
@@ -181,7 +199,18 @@ class PracticeViewModel @Inject constructor(
         }
     }
 
-    private val base: Flow<PracticeUiState> =
+    /** Past exam/CBT attempts for the selected subject, newest first. */
+    private val pastExamAttempts: Flow<List<QuizHistoryRow>> = selectedSubjectId.flatMapLatest { subjectId ->
+        if (subjectId == null) {
+            flowOf(emptyList())
+        } else {
+            kotlinx.coroutines.flow.flow {
+                emit(runCatching { quizDao.completedExamAttempts(subjectId, 20) }.getOrDefault(emptyList()))
+            }
+        }
+    }
+
+    private val base: Flow<ExamUiState> =
         combine(
             selectedSubjectId,
             studyModeStore.mode,
@@ -189,7 +218,7 @@ class PracticeViewModel @Inject constructor(
             starting,
             regionStore.selection,
         ) { selected, mode, counts, isStarting, region ->
-            PracticeUiState(
+            ExamUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
                 mode = mode,
@@ -199,12 +228,14 @@ class PracticeViewModel @Inject constructor(
             )
         }
 
-    val state: StateFlow<PracticeUiState> =
-        combine(base, pastPapers) { current, papers -> current.copy(pastPapers = papers) }
+    val state: StateFlow<ExamUiState> =
+        combine(base, examCountdownStore.exam, pastPapers, pastExamAttempts) { current, countdown, papers, attempts ->
+            current.copy(examCountdown = countdown, pastPapers = papers, pastExamAttempts = attempts)
+        }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
-                initialValue = PracticeUiState(subjects = subjectsWith(emptyMap())),
+                initialValue = ExamUiState(subjects = subjectsWith(emptyMap())),
             )
 
     fun selectSubject(subjectId: String) {
@@ -228,7 +259,7 @@ class PracticeViewModel @Inject constructor(
             val mode = current.mode
             studyModeStore.setMode(mode)
             starting.value = false
-            _startRequest.value = PracticeStart(
+            _startRequest.value = ExamStart(
                 subjectId = subject,
                 mode = mode,
                 token = System.currentTimeMillis(),
@@ -239,6 +270,26 @@ class PracticeViewModel @Inject constructor(
 
     fun acknowledgeStart() {
         _startRequest.value = null
+    }
+
+    /**
+     * Retakes a past exam attempt, carrying its mode (EXAM/CBT) rather than defaulting to QUIZ.
+     */
+    fun retake(attempt: QuizHistoryRow) {
+        val subject = selectedSubjectId.value ?: return
+        if (starting.value) return
+        starting.value = true
+        viewModelScope.launch {
+            val mode = StudyMode.entries.firstOrNull { it.name == attempt.mode } ?: StudyMode.EXAM
+            studyModeStore.setMode(mode)
+            starting.value = false
+            _startRequest.value = ExamStart(
+                subjectId = subject,
+                mode = mode,
+                token = System.currentTimeMillis(),
+                boardId = state.value.examTiming.boardId,
+            )
+        }
     }
 
     /**
@@ -271,11 +322,11 @@ class PracticeViewModel @Inject constructor(
      * to the top; the rest stay alphabetical so the list is learnable rather than re-ordered by
      * yesterday's activity.
      */
-    private fun subjectsWith(dueBySubject: Map<String, Int>): List<PracticeSubjectUi> =
+    private fun subjectsWith(dueBySubject: Map<String, Int>): List<ExamSubjectUi> =
         Subjects.ALL
             .filter { it.id != Subjects.GENERAL.id || (dueBySubject[it.id] ?: 0) > 0 }
-            .map { PracticeSubjectUi(it.id, it.name, dueBySubject[it.id] ?: 0) }
-            .sortedWith(compareByDescending<PracticeSubjectUi> { it.dueCount }.thenBy { it.name })
+            .map { ExamSubjectUi(it.id, it.name, dueBySubject[it.id] ?: 0) }
+            .sortedWith(compareByDescending<ExamSubjectUi> { it.dueCount }.thenBy { it.name })
 
     /**
      * The student's own paper if they picked one; otherwise the first board of their country
@@ -289,12 +340,12 @@ class PracticeViewModel @Inject constructor(
 }
 
 @Composable
-fun PracticeRoute(
+fun ExamRoute(
     onBack: () -> Unit,
     onStart: (subjectId: String, mode: StudyMode, boardId: String) -> Unit,
     onHistory: (subjectId: String) -> Unit,
     onScan: () -> Unit,
-    viewModel: PracticeViewModel = hiltViewModel(),
+    viewModel: ExamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val request by viewModel.startRequest.collectAsStateWithLifecycle()
@@ -308,7 +359,7 @@ fun PracticeRoute(
         }
     }
 
-    PracticeScreen(
+    ExamScreen(
         state = state,
         savingPaper = savingPaper,
         onBack = onBack,
@@ -320,12 +371,13 @@ fun PracticeRoute(
         },
         onScan = onScan,
         onAddPastPaper = viewModel::addPastPaper,
+        onRetake = viewModel::retake,
     )
 }
 
 @Composable
-fun PracticeScreen(
-    state: PracticeUiState,
+fun ExamScreen(
+    state: ExamUiState,
     onBack: () -> Unit,
     onSelectSubject: (String) -> Unit,
     onModeChange: (StudyMode) -> Unit,
@@ -333,6 +385,7 @@ fun PracticeScreen(
     onHistory: () -> Unit,
     onScan: () -> Unit,
     onAddPastPaper: (year: String, text: String) -> Unit = { _, _ -> },
+    onRetake: (QuizHistoryRow) -> Unit = {},
     savingPaper: Boolean = false,
 ) {
     Column(
@@ -357,15 +410,22 @@ fun PracticeScreen(
             }
             Column {
                 Text(
-                    text = stringResource(R.string.practice_title),
+                    text = stringResource(R.string.exam_title),
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.practice_subtitle),
+                    text = stringResource(R.string.exam_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                state.examCountdown?.let { target ->
+                    Text(
+                        text = stringResource(R.string.exam_countdown_line) + ": " + target.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
 
@@ -378,7 +438,7 @@ fun PracticeScreen(
             modifier = Modifier.enterAnimation(0),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(StudyMode.QUIZ, StudyMode.EXAM, StudyMode.CBT).forEach { candidate ->
+            listOf(StudyMode.EXAM, StudyMode.CBT).forEach { candidate ->
                 FilterChip(
                     selected = candidate == state.mode,
                     onClick = { onModeChange(candidate) },
@@ -492,6 +552,55 @@ fun PracticeScreen(
             onAddPastPaper = onAddPastPaper,
         )
 
+        // Past exam/CBT scores for the selected subject, newest first.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.exam_past_scores_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (state.pastExamAttempts.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.exam_past_scores_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    state.pastExamAttempts.forEach { attempt ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.exam_past_score_row,
+                                        attempt.mode,
+                                        attempt.scorePercent.toInt(),
+                                        attempt.correctAnswers,
+                                        attempt.totalQuestions,
+                                        java.time.Instant.ofEpochMilli(attempt.completedAt)
+                                            .atZone(java.time.ZoneId.systemDefault())
+                                            .toLocalDate().toString(),
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            TextButton(onClick = { onRetake(attempt) }) {
+                                Text(stringResource(R.string.exam_retake))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Honesty about supply: a student who has not scanned anything sees why the list is
         // quiet, with the one action that fills it, instead of an unexplained all-zero screen.
         Card(
@@ -504,11 +613,11 @@ fun PracticeScreen(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = stringResource(R.string.practice_sources_title),
+                    text = stringResource(R.string.exam_sources_title),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = stringResource(R.string.practice_sources_body),
+                    text = stringResource(R.string.exam_sources_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -539,7 +648,7 @@ fun PracticeScreen(
 
 /** The student's real paper: how long it gives, how many questions, and what this run copies. */
 @Composable
-private fun ExamTimingCard(state: PracticeUiState) {
+private fun ExamTimingCard(state: ExamUiState) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -596,7 +705,7 @@ private fun ExamTimingCard(state: PracticeUiState) {
  */
 @Composable
 private fun PastQuestionsCard(
-    state: PracticeUiState,
+    state: ExamUiState,
     saving: Boolean,
     onAddPastPaper: (year: String, text: String) -> Unit,
 ) {
@@ -604,6 +713,57 @@ private fun PastQuestionsCard(
     var year by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
     val hasSubject = state.selectedSubjectId != null
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf(false) }
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    text = PastPaperTextExtractor.fromImage(context, uri)
+                    if (text.isNotBlank()) expanded = true
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
+    val pdfPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    text = PastPaperTextExtractor.fromPdf(context, uri)
+                    if (text.isNotBlank()) expanded = true
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val uri = cameraUri
+        if (success && uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    text = PastPaperTextExtractor.fromImage(context, uri)
+                    if (text.isNotBlank()) expanded = true
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -650,6 +810,43 @@ private fun PastQuestionsCard(
                 }
             }
 
+            if (importing) {
+                androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = {
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    enabled = hasSubject && !importing,
+                ) {
+                    Text("From photo")
+                }
+                TextButton(
+                    onClick = { pdfPicker.launch("application/pdf") },
+                    enabled = hasSubject && !importing,
+                ) {
+                    Text("From PDF")
+                }
+                TextButton(
+                    onClick = {
+                        val dir = File(context.cacheDir, "captured").apply { mkdirs() }
+                        val file = File(dir, "past_paper_${System.currentTimeMillis()}.jpg")
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file,
+                        )
+                        cameraUri = uri
+                        cameraLauncher.launch(uri)
+                    },
+                    enabled = hasSubject && !importing,
+                ) {
+                    Text("Take photo")
+                }
+            }
             if (!expanded) {
                 TextButton(
                     onClick = { expanded = true },
@@ -718,14 +915,14 @@ private fun StudyMode.bodyRes(): Int = when (this) {
 
 @Preview(showBackground = true)
 @Composable
-private fun PracticePreview() {
+private fun ExamPreview() {
     SmartStudyTheme {
-        PracticeScreen(
-            state = PracticeUiState(
+        ExamScreen(
+            state = ExamUiState(
                 subjects = listOf(
-                    PracticeSubjectUi("biology", "Biology", 24),
-                    PracticeSubjectUi("physics", "Physics", 6),
-                    PracticeSubjectUi("chemistry", "Chemistry", 0),
+                    ExamSubjectUi("biology", "Biology", 24),
+                    ExamSubjectUi("physics", "Physics", 6),
+                    ExamSubjectUi("chemistry", "Chemistry", 0),
                 ),
                 selectedSubjectId = "biology",
                 mode = StudyMode.CBT,

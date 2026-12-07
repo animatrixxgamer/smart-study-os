@@ -269,6 +269,8 @@ data class QuizAttemptEntity(
     @ColumnInfo(name = "started_at") val startedAt: Long,
     @ColumnInfo(name = "completed_at") val completedAt: Long? = null,
     @ColumnInfo(name = "score_percent") val scorePercent: Double? = null,
+    /** QUIZ / EXAM / CBT — which pacing the attempt ran under. Added in v5. */
+    @ColumnInfo(name = "mode", defaultValue = "QUIZ") val mode: String = "QUIZ",
 )
 
 @Entity(tableName = "quiz_answers", indices = [Index("attempt_id")])

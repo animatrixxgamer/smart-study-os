@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Calculate
@@ -176,6 +177,9 @@ enum class Destination(val route: String, val tabRoute: String = route) {
     /** Practice hub: pick a subject, pick Quiz / Exam / CBT, start a session. */
     PRACTICE("practice"),
 
+    /** Real exam practice: board timing, imported past papers, board-paced runs. */
+    EXAM("exam"),
+
     /**
      * Multiple-choice run over one subject, generated from that subject's material. Full-screen
      * rather than a tab: it is a run with a beginning, a score and an end. Carries the mode
@@ -214,7 +218,7 @@ private fun paywallRoute(reason: PaywallReason): String =
     Destination.PAYWALL.route.replace("{reason}", reason.name)
 
 /** Bottom-bar tabs only: full-screen destinations are navigated to, never tabbed. */
-private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SOLVER, Destination.REVIEW, Destination.TUTOR)
+private val bottomTabs = listOf(Destination.DASHBOARD, Destination.SOLVER, Destination.REVIEW, Destination.EXAM, Destination.TUTOR)
 
 private data class TabVisual(val filled: ImageVector, val outlined: ImageVector, val labelRes: Int)
 
@@ -322,6 +326,7 @@ private fun AppRootContent() {
                             Destination.DASHBOARD -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
                             Destination.SOLVER -> TabVisual(Icons.Filled.Calculate, Icons.Outlined.Calculate, R.string.nav_solver)
                             Destination.REVIEW -> TabVisual(Icons.Filled.Style, Icons.Outlined.Style, R.string.nav_review)
+                            Destination.EXAM -> TabVisual(Icons.Filled.Timer, Icons.Outlined.Timer, R.string.nav_exam)
                             Destination.TUTOR -> TabVisual(Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, R.string.nav_tutor)
                             else -> TabVisual(Icons.Filled.Dashboard, Icons.Outlined.Dashboard, R.string.nav_dashboard)
                         }
@@ -433,11 +438,11 @@ private fun AppRootContent() {
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
                     onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
                     onOpenSettings = { navController.navigateWithSlide(Destination.SETTINGS.route) },
-                    onOpenPractice = { navController.navigateWithSlide(Destination.PRACTICE.route) },
+                    onOpenPractice = { navController.navigateWithSlide(Destination.EXAM.route) },
                 )
             }
             composable(Destination.PRACTICE.route) {
-                com.smartstudy.app.ui.practice.PracticeRoute(
+                com.smartstudy.app.ui.exam.ExamRoute(
                     onBack = { navController.popBackStack() },
                     onHistory = { subjectId ->
                         navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
@@ -446,6 +451,24 @@ private fun AppRootContent() {
                         // All three modes are real multiple-choice runs written from the
                         // subject's own material. Exam and CBT additionally run at the student's
                         // real paper pace and hide the answers until the clock ends.
+                        navController.navigateWithSlide(
+                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId",
+                        )
+                    },
+                    onScan = {
+                        navController.navigateAsTabSwitch(Destination.SOLVER.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                )
+            }
+            composable(Destination.EXAM.route) {
+                com.smartstudy.app.ui.exam.ExamRoute(
+                    onBack = { navController.popBackStack() },
+                    onHistory = { subjectId ->
+                        navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
+                    },
+                    onStart = { subjectId, mode, boardId ->
                         navController.navigateWithSlide(
                             "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId",
                         )
@@ -512,12 +535,12 @@ private fun AppRootContent() {
                 val historySubjectId = entry.arguments?.getString("subjectId").orEmpty()
                 com.smartstudy.app.ui.quiz.QuizHistoryRoute(
                     onBack = { navController.popBackStack() },
-                    onRetake = {
+                    onRetake = { mode ->
                         if (historySubjectId.isBlank()) {
                             navController.popBackStack()
                         } else {
                             navController.navigateWithSlide(
-                                "quiz?subjectId=$historySubjectId&mode=${StudyMode.QUIZ.name}",
+                                "quiz?subjectId=$historySubjectId&mode=${mode.name}",
                             )
                         }
                     },

@@ -18,6 +18,7 @@
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_solver">Solver</string>
     <string name="nav_review">Review</string>
+    <string name="nav_exam">Exam</string>
     <string name="nav_tutor">Tutor</string>
     <string name="nav_planner">Planner</string>
 
@@ -494,4 +495,19 @@
     <string name="cd_back">Back</string>
     <string name="cd_citation_verified">Citation verified against your source</string>
     <string name="cd_citation_unsupported">No source found for this statement</string>
+
+    <!-- Real Exam section -->
+    <string name="exam_title">Exam</string>
+    <string name="exam_subtitle">Real papers, real pace.</string>
+    <string name="exam_countdown_line">Days until your exam</string>
+    <string name="exam_run_source">Questions from: %1$s</string>
+    <string name="exam_start">Start exam run</string>
+    <string name="exam_start_hint">Pick a subject to start.</string>
+    <string name="exam_past_scores_title">Past exam scores</string>
+    <string name="exam_past_scores_empty">No exam attempts yet.</string>
+    <string name="exam_past_score_row">%1$s · %2$d%% · %3$d/%4$d · %5$s</string>
+    <string name="exam_retake">Retake</string>
+    <string name="exam_sources_title">Exam sources</string>
+    <string name="exam_sources_body">The app never downloads or scrapes board papers. Import a paper you own or practise board-style questions from your notes; timing figures come from official board documents.</string>
+    <string name="exam_change_board">Change board</string>
 </resources>

@@ -421,6 +421,7 @@ class QuizSessionViewModel @Inject constructor(
                 quizId = quiz.quizId.value,
                 subjectId = subjectId,
                 startedAt = now,
+                mode = mode.name,
             ),
         )
         attemptId = attempt

@@ -555,7 +555,10 @@ private fun ModeSelector(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        com.smartstudy.app.data.study.StudyMode.entries.forEach { candidate ->
+        listOf(
+            com.smartstudy.app.data.study.StudyMode.QUIZ,
+            com.smartstudy.app.data.study.StudyMode.READING,
+        ).forEach { candidate ->
             FilterChip(
                 selected = candidate == mode,
                 onClick = { onModeChange(candidate) },

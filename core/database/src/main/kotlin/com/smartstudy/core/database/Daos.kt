@@ -449,6 +449,7 @@ data class QuizHistoryRow(
     val totalQuestions: Int,
     val correctAnswers: Int,
     val completedAt: Long,
+    val mode: String = "QUIZ",
 )
 
 @Dao
@@ -634,7 +635,8 @@ interface QuizDao {
                COALESCE(a.score_percent, 0.0) AS scorePercent,
                a.completed_at AS completedAt,
                (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id) AS totalQuestions,
-               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers,
+               a.mode AS mode
         FROM quiz_attempts a
         WHERE a.subject_id = :subjectId AND a.completed_at IS NOT NULL
         ORDER BY a.completed_at DESC
@@ -642,6 +644,28 @@ interface QuizDao {
         """,
     )
     suspend fun completedAttempts(subjectId: String, limit: Int): List<QuizHistoryRow>
+
+    /**
+     * Finished exam/CBT attempts for one subject, newest first — what the Exam home's past
+     * scores card lists. A dedicated query keeps the read surface small.
+     */
+    @Query(
+        """
+        SELECT a.id AS attemptId,
+               a.quiz_id AS quizId,
+               COALESCE(a.score_percent, 0.0) AS scorePercent,
+               a.completed_at AS completedAt,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id) AS totalQuestions,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers,
+               a.mode AS mode
+        FROM quiz_attempts a
+        WHERE a.subject_id = :subjectId AND a.completed_at IS NOT NULL
+          AND a.mode IN ('EXAM','CBT')
+        ORDER BY a.completed_at DESC
+        LIMIT :limit
+        """,
+    )
+    suspend fun completedExamAttempts(subjectId: String, limit: Int): List<QuizHistoryRow>
 
     @Query("SELECT COUNT(*) FROM quiz_answers WHERE attempt_id = :attemptId")
     suspend fun answerCount(attemptId: String): Int

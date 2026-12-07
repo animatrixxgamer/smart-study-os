@@ -79,7 +79,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncQueueEntity::class,
         TutorMessageEntity::class,
     ],
-    version = 4,
+    version = 5,
     // See the migration policy above: export raced between variants in CI ("Empty schema
     // file"). Re-enable only with committed schemas + serial variant execution.
     exportSchema = false,
@@ -167,7 +167,19 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /**
+         * v4 → v5: add `mode` to quiz_attempts so past exam/CBT scores can be filtered.
+         *
+         * Pure column addition with a default; existing rows read as QUIZ (which is what every
+         * attempt was before this column existed).
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE quiz_attempts ADD COLUMN mode TEXT NOT NULL DEFAULT 'QUIZ'")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }
 

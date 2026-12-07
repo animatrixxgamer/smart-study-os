@@ -52,7 +52,7 @@ import java.util.Locale
 @Composable
 fun QuizHistoryRoute(
     onBack: () -> Unit,
-    onRetake: () -> Unit,
+    onRetake: (com.smartstudy.app.data.study.StudyMode) -> Unit,
     viewModel: QuizHistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -69,7 +69,7 @@ fun QuizHistoryRoute(
 fun QuizHistoryScreen(
     state: QuizHistoryState,
     onBack: () -> Unit,
-    onRetake: () -> Unit,
+    onRetake: (com.smartstudy.app.data.study.StudyMode) -> Unit,
     onRetry: () -> Unit = {},
 ) {
     Column(
@@ -124,7 +124,7 @@ fun QuizHistoryScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onRetake(com.smartstudy.app.data.study.StudyMode.QUIZ) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.quiz_history_start))
                     }
                 } else {
@@ -139,7 +139,7 @@ fun QuizHistoryScreen(
                             // Also available from the list header area: one tap to a fresh
                             // quiz, not only from an individual row.
                             OutlinedButton(
-                                onClick = onRetake,
+                                onClick = { onRetake(com.smartstudy.app.data.study.StudyMode.QUIZ) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 8.dp),
@@ -155,7 +155,7 @@ fun QuizHistoryScreen(
 }
 
 @Composable
-private fun AttemptCard(attempt: QuizHistoryRow, onRetake: () -> Unit) {
+private fun AttemptCard(attempt: QuizHistoryRow, onRetake: (com.smartstudy.app.data.study.StudyMode) -> Unit) {
     val completedAt = remember(attempt.completedAt) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
             .withLocale(Locale.getDefault())
@@ -200,7 +200,11 @@ private fun AttemptCard(attempt: QuizHistoryRow, onRetake: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = onRetake) {
+            OutlinedButton(onClick = {
+                val mode = com.smartstudy.app.data.study.StudyMode.entries.firstOrNull { it.name == attempt.mode }
+                    ?: com.smartstudy.app.data.study.StudyMode.QUIZ
+                onRetake(mode)
+            }) {
                 Text(stringResource(R.string.quiz_history_retake))
             }
         }

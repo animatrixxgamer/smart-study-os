@@ -251,6 +251,8 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
+    // On-device OCR for camera/PDF past-paper import (text never leaves the device).
+    implementation(libs.mlkit.text.recognition)
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.hilt.android)

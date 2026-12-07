@@ -3,4 +3,5 @@
      while the student is actively sharing. Nothing else of the app is reachable. -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="captured" path="captured/" />
 </paths>
