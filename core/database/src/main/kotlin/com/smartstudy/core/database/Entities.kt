@@ -256,6 +256,10 @@ data class QuizQuestionEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "quiz_id") val quizId: String,
     val ordinal: Int,
+    /** Question stem text. Added in v6 so offline bank questions carry their text. */
+    val stem: String = "",
+    /** Explanation text. Added in v6. */
+    val explanation: String = "",
     /** JSON array of `{id,text}`; options are only ever read as a whole. */
     val options: String,
     @ColumnInfo(name = "correct_option_id") val correctOptionId: String,

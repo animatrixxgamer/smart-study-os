@@ -118,6 +118,16 @@ object AppModule {
     @Provides fun syncQueueDao(db: StudyDatabase): SyncQueueDao = db.syncQueueDao()
     @Provides fun quizDao(db: StudyDatabase): com.smartstudy.core.database.QuizDao = db.quizDao()
     @Provides fun tutorChatDao(db: StudyDatabase): com.smartstudy.core.database.TutorChatDao = db.tutorChatDao()
+    @Provides fun pastQuestionDao(db: StudyDatabase): com.smartstudy.core.database.PastQuestionDao = db.pastQuestionDao()
+
+    @Provides
+    @Singleton
+    fun pastQuestionRepository(
+        @ApplicationContext context: Context,
+        dao: com.smartstudy.core.database.PastQuestionDao,
+        quizDao: com.smartstudy.core.database.QuizDao,
+    ): com.smartstudy.app.data.repo.PastQuestionRepository =
+        com.smartstudy.app.data.repo.PastQuestionRepository(context, dao, quizDao)
 
     // ---- network -----------------------------------------------------------------------
 

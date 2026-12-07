@@ -447,12 +447,13 @@ private fun AppRootContent() {
                     onHistory = { subjectId ->
                         navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
                     },
-                    onStart = { subjectId, mode, boardId ->
+                    onStart = { subjectId, mode, boardId, quizId, attemptId ->
                         // All three modes are real multiple-choice runs written from the
                         // subject's own material. Exam and CBT additionally run at the student's
                         // real paper pace and hide the answers until the clock ends.
                         navController.navigateWithSlide(
-                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId",
+                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId" +
+                                "&quizId=${quizId.orEmpty()}&attemptId=${attemptId.orEmpty()}",
                         )
                     },
                     onScan = {
@@ -468,9 +469,10 @@ private fun AppRootContent() {
                     onHistory = { subjectId ->
                         navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
                     },
-                    onStart = { subjectId, mode, boardId ->
+                    onStart = { subjectId, mode, boardId, quizId, attemptId ->
                         navController.navigateWithSlide(
-                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId",
+                            "quiz?subjectId=$subjectId&mode=${mode.name}&board=$boardId" +
+                                "&quizId=${quizId.orEmpty()}&attemptId=${attemptId.orEmpty()}",
                         )
                     },
                     onScan = {
@@ -497,6 +499,16 @@ private fun AppRootContent() {
                         type = NavType.StringType
                         nullable = true
                         defaultValue = ""
+                    },
+                    navArgument("quizId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument("attemptId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     },
                 ),
             ) { entry ->

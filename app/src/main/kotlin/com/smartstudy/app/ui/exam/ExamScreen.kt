@@ -74,6 +74,7 @@ import com.smartstudy.app.data.extract.PastPaperTextExtractor
 import com.smartstudy.app.ui.theme.enterAnimation
 import com.smartstudy.core.common.TimeProvider
 import com.smartstudy.core.database.QuizDao
+import com.smartstudy.core.database.SubjectDueRow
 import com.smartstudy.core.database.QuizHistoryRow
 import com.smartstudy.core.database.ReviewDao
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -125,6 +126,10 @@ data class ExamUiState(
     val pastPapers: List<PastPaper> = emptyList(),
     val examCountdown: ExamTarget? = null,
     val pastExamAttempts: List<QuizHistoryRow> = emptyList(),
+    /** Offline past-question bank exam family for the selected subject (JAMB/WAEC/NECO). */
+    val offlineExam: String = "JAMB",
+    /** Number of offline past questions available for the selected subject + exam. */
+    val offlinePastQuestionCount: Int = 0,
 ) {
     val selectedSubject: ExamSubjectUi?
         get() = subjects.firstOrNull { it.id == selectedSubjectId }
@@ -159,6 +164,9 @@ data class ExamStart(
     val token: Long,
     /** The board whose paper paces the run, so the session does not re-resolve it. */
     val boardId: String? = null,
+    /** Offline quiz materialised from the past-question bank; null for generated runs. */
+    val quizId: String? = null,
+    val attemptId: String? = null,
 )
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -168,6 +176,7 @@ class ExamViewModel @Inject constructor(
     private val studyModeStore: StudyModeStore,
     regionStore: RegionStore,
     private val pastPaperRepository: PastPaperRepository,
+    private val pastQuestionRepository: com.smartstudy.app.data.repo.PastQuestionRepository,
     timeProvider: TimeProvider,
     private val quizDao: QuizDao,
     private val examCountdownStore: ExamCountdownStore,
@@ -182,6 +191,12 @@ class ExamViewModel @Inject constructor(
     private val selectedSubjectId = MutableStateFlow<String?>(null)
     private val starting = MutableStateFlow(false)
     private val savingPaper = MutableStateFlow(false)
+    private val offlineExam = MutableStateFlow("JAMB")
+    private val offlineCount = MutableStateFlow(0)
+
+    init {
+        viewModelScope.launch { pastQuestionRepository.seedIfEmpty() }
+    }
     val isSavingPaper: StateFlow<Boolean> = savingPaper.asStateFlow()
 
     private val _startRequest = MutableStateFlow<ExamStart?>(null)
@@ -217,7 +232,16 @@ class ExamViewModel @Inject constructor(
             dueCounts,
             starting,
             regionStore.selection,
-        ) { selected, mode, counts, isStarting, region ->
+            offlineExam,
+            offlineCount,
+        ) { arr ->
+            val selected = arr[0] as String?
+            val mode = arr[1] as StudyMode
+            val counts = arr[2] as List<SubjectDueRow>
+            val isStarting = arr[3] as Boolean
+            val region = arr[4] as RegionSelection?
+            val oExam = arr[5] as String
+            val oCount = arr[6] as Int
             ExamUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
@@ -225,6 +249,8 @@ class ExamViewModel @Inject constructor(
                 starting = isStarting,
                 examTiming = timingFor(region),
                 boardName = region?.board?.name ?: region?.country?.name,
+                offlineExam = oExam,
+                offlinePastQuestionCount = oCount,
             )
         }
 
@@ -240,6 +266,17 @@ class ExamViewModel @Inject constructor(
 
     fun selectSubject(subjectId: String) {
         selectedSubjectId.value = subjectId
+        viewModelScope.launch {
+            // Map the student's board to an offline bank exam family when possible.
+            val exam = when {
+                state.value.boardName?.contains("WAEC", ignoreCase = true) == true -> "WAEC"
+                state.value.boardName?.contains("NECO", ignoreCase = true) == true -> "NECO"
+                else -> "JAMB"
+            }
+            offlineExam.value = exam
+            val subject = Subjects.ALL.firstOrNull { it.id == subjectId }?.id ?: subjectId
+            offlineCount.value = runCatching { pastQuestionRepository.countFor(exam, subject) }.getOrDefault(0)
+        }
     }
 
     fun setMode(mode: StudyMode) {
@@ -264,6 +301,30 @@ class ExamViewModel @Inject constructor(
                 mode = mode,
                 token = System.currentTimeMillis(),
                 boardId = current.examTiming.boardId,
+            )
+        }
+    }
+
+    fun startOfflinePractice(count: Int = 8) {
+        val subject = selectedSubjectId.value ?: return
+        if (starting.value) return
+        starting.value = true
+        viewModelScope.launch {
+            val exam = offlineExam.value
+            val result = runCatching {
+                pastQuestionRepository.materializeQuiz(subject, exam, count)
+            }.getOrNull()
+            starting.value = false
+            if (result == null) return@launch
+            val (quizId, attemptId) = result
+            studyModeStore.setMode(StudyMode.QUIZ)
+            _startRequest.value = ExamStart(
+                subjectId = subject,
+                mode = StudyMode.QUIZ,
+                token = System.currentTimeMillis(),
+                boardId = state.value.examTiming.boardId,
+                quizId = quizId,
+                attemptId = attemptId,
             )
         }
     }
@@ -342,7 +403,7 @@ class ExamViewModel @Inject constructor(
 @Composable
 fun ExamRoute(
     onBack: () -> Unit,
-    onStart: (subjectId: String, mode: StudyMode, boardId: String) -> Unit,
+    onStart: (subjectId: String, mode: StudyMode, boardId: String, quizId: String?, attemptId: String?) -> Unit,
     onHistory: (subjectId: String) -> Unit,
     onScan: () -> Unit,
     viewModel: ExamViewModel = hiltViewModel(),
@@ -355,7 +416,7 @@ fun ExamRoute(
     LaunchedEffect(request) {
         request?.let {
             viewModel.acknowledgeStart()
-            onStart(it.subjectId, it.mode, it.boardId.orEmpty())
+            onStart(it.subjectId, it.mode, it.boardId.orEmpty(), it.quizId, it.attemptId)
         }
     }
 
@@ -372,6 +433,7 @@ fun ExamRoute(
         onScan = onScan,
         onAddPastPaper = viewModel::addPastPaper,
         onRetake = viewModel::retake,
+        onOfflinePractice = viewModel::startOfflinePractice,
     )
 }
 
@@ -386,6 +448,7 @@ fun ExamScreen(
     onScan: () -> Unit,
     onAddPastPaper: (year: String, text: String) -> Unit = { _, _ -> },
     onRetake: (QuizHistoryRow) -> Unit = {},
+    onOfflinePractice: () -> Unit = {},
     savingPaper: Boolean = false,
 ) {
     Column(
@@ -551,6 +614,33 @@ fun ExamScreen(
             saving = savingPaper,
             onAddPastPaper = onAddPastPaper,
         )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Past questions (offline)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = "${state.offlinePastQuestionCount} questions available for ${state.offlineExam} · ${state.selectedSubject?.name ?: ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = onOfflinePractice,
+                    enabled = state.selectedSubjectId != null && state.offlinePastQuestionCount > 0 && !state.starting,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Practice offline")
+                }
+            }
+        }
 
         // Past exam/CBT scores for the selected subject, newest first.
         Card(

@@ -1,0 +1,104 @@
+package com.smartstudy.app.data.repo
+
+import android.content.Context
+import com.smartstudy.core.database.PastQuestionDao
+import com.smartstudy.core.database.PastQuestionEntity
+import com.smartstudy.core.database.QuizAnswerEntity
+import com.smartstudy.core.database.QuizAttemptEntity
+import com.smartstudy.core.database.QuizDao
+import com.smartstudy.core.database.QuizEntity
+import com.smartstudy.core.database.QuizQuestionEntity
+import com.smartstudy.core.model.RequestIds
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import org.json.JSONArray
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class PastQuestionRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dao: PastQuestionDao,
+    private val quizDao: QuizDao,
+) {
+    /** Seeds the bank from the bundled asset on first run. Idempotent. */
+    suspend fun seedIfEmpty() = withContext(Dispatchers.IO) {
+        if (dao.count() > 0) return@withContext
+        val text = runCatching {
+            context.assets.open("past_questions.json").bufferedReader().use { it.readText() }
+        }.getOrNull() ?: return@withContext
+        val arr = JSONArray(text)
+        val entities = (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PastQuestionEntity(
+                id = o.getString("id"),
+                exam = o.getString("exam"),
+                subject = o.getString("subject"),
+                year = o.getInt("year"),
+                questionText = o.getString("question_text"),
+                options = o.getString("options"),
+                correctOptionId = o.getString("correct_option_id"),
+                explanation = o.optString("explanation", ""),
+                topic = o.optString("topic", ""),
+                difficulty = o.optString("difficulty", "MIXED"),
+            )
+        }
+        dao.insertAll(entities)
+    }
+
+    suspend fun count(): Int = dao.count()
+
+    suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)
+
+    /**
+     * Materialises a practice quiz from the offline bank and returns its id + attempt id so the
+     * existing quiz session can run it without generation or network.
+     */
+    suspend fun materializeQuiz(
+        subjectId: String,
+        exam: String,
+        count: Int,
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val questions = dao.sample(exam, subjectId, count.coerceAtLeast(1))
+        if (questions.isEmpty()) return@withContext null
+        val now = System.currentTimeMillis()
+        val quizId = RequestIds.new("quiz").value
+        quizDao.upsertQuiz(
+            QuizEntity(
+                id = quizId,
+                subjectId = subjectId,
+                materialId = "offline-past-questions",
+                title = "$exam past questions — $subjectId",
+                createdAt = now,
+            ),
+        )
+        quizDao.upsertQuestions(
+            questions.mapIndexed { idx, q ->
+                QuizQuestionEntity(
+                    id = q.id,
+                    quizId = quizId,
+                    ordinal = idx,
+                    stem = q.questionText,
+                    explanation = q.explanation,
+                    options = q.options,
+                    correctOptionId = q.correctOptionId,
+                )
+            },
+        )
+        val attemptId = RequestIds.new("attempt").value
+        quizDao.insertAttempt(
+            QuizAttemptEntity(
+                id = attemptId,
+                quizId = quizId,
+                subjectId = subjectId,
+                startedAt = now,
+                mode = "QUIZ",
+            ),
+        )
+        // Persist stem claims so "Send mistakes to the Vault" has question text.
+        // (Optional; skip to keep scope small.)
+        quizId to attemptId
+    }
+}

@@ -78,8 +78,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ScanQuotaEntity::class,
         SyncQueueEntity::class,
         TutorMessageEntity::class,
+        PastQuestionEntity::class,
     ],
-    version = 5,
+    version = 6,
     // See the migration policy above: export raced between variants in CI ("Empty schema
     // file"). Re-enable only with committed schemas + serial variant execution.
     exportSchema = false,
@@ -94,6 +95,7 @@ abstract class StudyDatabase : RoomDatabase() {
     abstract fun syncQueueDao(): SyncQueueDao
     abstract fun quizDao(): QuizDao
     abstract fun tutorChatDao(): TutorChatDao
+    abstract fun pastQuestionDao(): PastQuestionDao
 
     companion object {
         const val NAME = "smartstudy.db"
@@ -179,7 +181,42 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /**
+         * v5 → v6: offline past-question bank.
+         *
+         * Pure `CREATE TABLE` — no data moves, existing rows untouched.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `past_questions` (
+                        `id` TEXT NOT NULL,
+                        `exam` TEXT NOT NULL,
+                        `subject` TEXT NOT NULL,
+                        `year` INTEGER NOT NULL,
+                        `question_text` TEXT NOT NULL,
+                        `options` TEXT NOT NULL,
+                        `correct_option_id` TEXT NOT NULL,
+                        `explanation` TEXT NOT NULL,
+                        `topic` TEXT NOT NULL,
+                        `difficulty` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_past_questions_exam` ON `past_questions` (`exam`)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_past_questions_subject` ON `past_questions` (`subject`)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_past_questions_year` ON `past_questions` (`year`)"
+                )
+                db.execSQL("ALTER TABLE quiz_questions ADD COLUMN stem TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE quiz_questions ADD COLUMN explanation TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }
 

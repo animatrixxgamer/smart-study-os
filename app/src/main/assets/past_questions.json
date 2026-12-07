@@ -1,0 +1,98 @@
+[
+  {
+    "id": "jamb-math-2023-001",
+    "exam": "JAMB",
+    "subject": "mathematics",
+    "year": 2023,
+    "question_text": "Simplify: 2log 3 + log 27 - log 9.",
+    "options": "[{\"id\":\"a\",\"text\":\"log 3\"},{\"id\":\"b\",\"text\":\"log 9\"},{\"id\":\"c\",\"text\":\"log 27\"},{\"id\":\"d\",\"text\":\"log 81\"}]",
+    "correct_option_id": "c",
+    "explanation": "2log3 = log9, so log9 + log27 - log9 = log27.",
+    "topic": "Logarithms",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "jamb-math-2023-002",
+    "exam": "JAMB",
+    "subject": "mathematics",
+    "year": 2023,
+    "question_text": "If x + y = 5 and xy = 6, find x^2 + y^2.",
+    "options": "[{\"id\":\"a\",\"text\":\"13\"},{\"id\":\"b\",\"text\":\"25\"},{\"id\":\"c\",\"text\":\"11\"},{\"id\":\"d\",\"text\":\"36\"}]",
+    "correct_option_id": "a",
+    "explanation": "x^2+y^2 = (x+y)^2 - 2xy = 25 - 12 = 13.",
+    "topic": "Algebra",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "jamb-eng-2023-001",
+    "exam": "JAMB",
+    "subject": "english",
+    "year": 2023,
+    "question_text": "Choose the word that best completes the sentence: The committee _____ divided on the issue.",
+    "options": "[{\"id\":\"a\",\"text\":\"were\"},{\"id\":\"b\",\"text\":\"was\"},{\"id\":\"c\",\"text\":\"are\"},{\"id\":\"d\",\"text\":\"is\"}]",
+    "correct_option_id": "b",
+    "explanation": "'Committee' as a collective noun takes singular verb when acting as a unit: was.",
+    "topic": "Grammar",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "jamb-phy-2023-001",
+    "exam": "JAMB",
+    "subject": "physics",
+    "year": 2023,
+    "question_text": "The SI unit of force is:",
+    "options": "[{\"id\":\"a\",\"text\":\"Joule\"},{\"id\":\"b\",\"text\":\"Newton\"},{\"id\":\"c\",\"text\":\"Watt\"},{\"id\":\"d\",\"text\":\"Pascal\"}]",
+    "correct_option_id": "b",
+    "explanation": "Force is measured in Newtons.",
+    "topic": "Units",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "jamb-chem-2023-001",
+    "exam": "JAMB",
+    "subject": "chemistry",
+    "year": 2023,
+    "question_text": "The atomic number of carbon is:",
+    "options": "[{\"id\":\"a\",\"text\":\"4\"},{\"id\":\"b\",\"text\":\"6\"},{\"id\":\"c\",\"text\":\"8\"},{\"id\":\"d\",\"text\":\"12\"}]",
+    "correct_option_id": "b",
+    "explanation": "Carbon has 6 protons.",
+    "topic": "Atomic structure",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "waec-math-2023-001",
+    "exam": "WAEC",
+    "subject": "mathematics",
+    "year": 2023,
+    "question_text": "Evaluate 3^2 x 2^3.",
+    "options": "[{\"id\":\"a\",\"text\":\"54\"},{\"id\":\"b\",\"text\":\"72\"},{\"id\":\"c\",\"text\":\"48\"},{\"id\":\"d\",\"text\":\"36\"}]",
+    "correct_option_id": "b",
+    "explanation": "9 x 8 = 72.",
+    "topic": "Indices",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "waec-eng-2023-001",
+    "exam": "WAEC",
+    "subject": "english",
+    "year": 2023,
+    "question_text": "Which of these is a synonym of 'rapid'?",
+    "options": "[{\"id\":\"a\",\"text\":\"slow\"},{\"id\":\"b\",\"text\":\"quick\"},{\"id\":\"c\",\"text\":\"late\"},{\"id\":\"d\",\"text\":\"weak\"}]",
+    "correct_option_id": "b",
+    "explanation": "Rapid means quick/fast.",
+    "topic": "Vocabulary",
+    "difficulty": "MIXED"
+  },
+  {
+    "id": "neko-math-2023-001",
+    "exam": "NECO",
+    "subject": "mathematics",
+    "year": 2023,
+    "question_text": "What is 15% of 200?",
+    "options": "[{\"id\":\"a\",\"text\":\"20\"},{\"id\":\"b\",\"text\":\"25\"},{\"id\":\"c\",\"text\":\"30\"},{\"id\":\"d\",\"text\":\"35\"}]",
+    "correct_option_id": "c",
+    "explanation": "0.15 x 200 = 30.",
+    "topic": "Percentages",
+    "difficulty": "MIXED"
+  }
+]

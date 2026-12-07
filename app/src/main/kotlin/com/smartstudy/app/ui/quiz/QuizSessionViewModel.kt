@@ -92,6 +92,10 @@ class QuizSessionViewModel @Inject constructor(
     /** Also the retake token: the same subject is re-run, not the same questions replayed. */
     private val subjectId: String? = savedStateHandle.get<String>("subjectId")
 
+    /** Offline past-question quiz materialised from the bank; when set, skip generation. */
+    private val offlineQuizId: String? = savedStateHandle.get<String>("quizId")?.takeIf { it.isNotBlank() }
+    private val offlineAttemptId: String? = savedStateHandle.get<String>("attemptId")?.takeIf { it.isNotBlank() }
+
     /** QUIZ (practice), EXAM (timed, answers hidden) or CBT (timed, computer-based pace). */
     private val mode: StudyMode = parseMode(savedStateHandle.get<String>("mode"))
 
@@ -136,6 +140,11 @@ class QuizSessionViewModel @Inject constructor(
         val subject = subjectId
         if (subject.isNullOrBlank()) {
             _state.value = QuizSessionState.Failed(emptySubject = true)
+            return
+        }
+        // Offline past-question run: load a materialised quiz instead of generating.
+        if (!offlineQuizId.isNullOrBlank()) {
+            startOffline()
             return
         }
         // Resume an interrupted run if one was saved for this subject/mode.
@@ -265,6 +274,57 @@ class QuizSessionViewModel @Inject constructor(
             warnedOne = false
             saveProgress()
             if (isExam) startClock(deadline)
+        }
+    }
+
+    private fun startOffline() {
+        val subject = subjectId ?: return
+        if (generating) return
+        generating = true
+        _state.value = QuizSessionState.Generating
+        viewModelScope.launch {
+            val qid = offlineQuizId ?: return@launch
+            val qs = runCatching { quizDao.questionsFor(qid) }.getOrDefault(emptyList())
+            if (qs.isEmpty()) {
+                generating = false
+                _state.value = QuizSessionState.Failed(emptySubject = false)
+                return@launch
+            }
+            var aid = offlineAttemptId
+            if (aid.isNullOrBlank()) {
+                aid = com.smartstudy.core.model.RequestIds.new("attempt").value
+                runCatching {
+                    quizDao.insertAttempt(
+                        QuizAttemptEntity(
+                            id = aid,
+                            quizId = qid,
+                            subjectId = subject,
+                            startedAt = timeProvider.now().toEpochMilli(),
+                            mode = StudyMode.QUIZ.name,
+                        ),
+                    )
+                }
+            }
+            attemptId = aid
+            val now = timeProvider.now().toEpochMilli()
+            questionShownAt = now
+            generating = false
+            _state.value = QuizSessionState.Playing(
+                questions = qs.map { q ->
+                    val opts = runCatching {
+                        kotlinx.serialization.json.Json.decodeFromString<List<StoredOption>>(q.options)
+                    }.getOrDefault(emptyList())
+                    QuizQuestionUi(
+                        id = q.id,
+                        stem = q.stem,
+                        options = opts.map { QuizOption(it.id, it.text) },
+                        correctOptionId = q.correctOptionId,
+                        explanation = q.explanation,
+                    )
+                },
+                isExam = false,
+            )
+            saveProgress()
         }
     }
 
@@ -549,6 +609,8 @@ class QuizSessionViewModel @Inject constructor(
                     id = question.id.value,
                     quizId = quiz.quizId.value,
                     ordinal = question.ordinal,
+                    stem = question.stem.plainText,
+                    explanation = question.explanation.plainText,
                     options = Json.encodeToString(
                         question.options.map { StoredOption(it.id, it.text) },
                     ),
