@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Card
@@ -29,6 +30,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,6 +59,8 @@ import com.smartstudy.app.data.region.RegionSelection
 import com.smartstudy.app.data.settings.AppPalette
 import com.smartstudy.app.data.settings.AppSettings
 import com.smartstudy.app.data.settings.ThemeMode
+import com.smartstudy.app.ui.animation.LocalMotionEnabled
+import com.smartstudy.app.ui.animation.rememberSystemAnimationsEnabled
 import com.smartstudy.app.ui.theme.GradientButton
 import com.smartstudy.app.ui.theme.enterAnimation
 
@@ -82,6 +92,7 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
         onThemeModeChange = viewModel::setThemeMode,
         onPaletteChange = viewModel::setPalette,
         onReduceMotionChange = viewModel::setReduceMotion,
+        onForceMotionChange = viewModel::setForceMotion,
         onCountryChange = viewModel::setCountry,
         onExamBoardChange = viewModel::setExamBoard,
     )
@@ -102,6 +113,7 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onPaletteChange: (AppPalette) -> Unit,
     onReduceMotionChange: (Boolean) -> Unit,
+    onForceMotionChange: (Boolean) -> Unit,
     onCountryChange: (String) -> Unit,
     onExamBoardChange: (String?) -> Unit,
 ) {
@@ -230,6 +242,109 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.size(6.dp))
+            // System animation status: read-only, from the phone's Developer options.
+            val systemAnimationsOn = rememberSystemAnimationsEnabled()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_motion_system),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (systemAnimationsOn)
+                            stringResource(R.string.settings_motion_system_on)
+                        else
+                            stringResource(R.string.settings_motion_system_off),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (systemAnimationsOn)
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        else
+                            MaterialTheme.colorScheme.error,
+                    )
+                    if (!systemAnimationsOn) {
+                        Text(
+                            text = stringResource(R.string.settings_motion_system_off_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.size(6.dp))
+            // In-app override: animate even when the system scale is 0.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !settings.reduceMotion) {
+                        onForceMotionChange(!settings.forceMotion)
+                    }
+                    .testTag("force_motion"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_motion_override),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (settings.reduceMotion)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        else
+                            MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_motion_override_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.forceMotion,
+                    onCheckedChange = onForceMotionChange,
+                    enabled = !settings.reduceMotion,
+                )
+            }
+
+            Spacer(Modifier.size(6.dp))
+            // Motion preview: visibly pulses only when motion is enabled, so the student can
+            // tell at a glance whether animations are actually running on this device.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_motion_preview),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_motion_preview_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        MotionPreviewIcon()
+                        GradientButton(
+                            text = stringResource(R.string.settings_preview_cta),
+                            onClick = {},
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.size(6.dp))
             // Live preview with real components, so "accent colour" is not an abstract promise.
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -304,6 +419,29 @@ fun SettingsScreen(
             onExamBoardChanged = onExamBoardChange,
         )
     }
+}
+
+@Composable
+private fun MotionPreviewIcon() {
+    val motion = LocalMotionEnabled.current
+    val transition = if (motion) rememberInfiniteTransition(label = "motionPreview") else null
+    val scale by (transition?.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(
+            tween(700, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "motionPreviewScale",
+    ) ?: remember { mutableStateOf(1f) })
+    Icon(
+        imageVector = Icons.Outlined.AutoAwesome,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .size(36.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale },
+    )
 }
 
 @Composable

@@ -377,6 +377,14 @@
     <string name="settings_accent">Accent colour</string>
     <string name="settings_reduce_motion">Reduce motion</string>
     <string name="settings_reduce_motion_body">Turns off looping animations, count-ups and reveal effects. The exam clock still ticks.</string>
+    <string name="settings_motion_system">System animations</string>
+    <string name="settings_motion_system_on">On — your phone allows motion.</string>
+    <string name="settings_motion_system_off">Off — animations are disabled in your phone\'s Developer options.</string>
+    <string name="settings_motion_system_off_hint">Turn them on in Settings → Developer options → Window/transition/animator animation scale, or use the override below.</string>
+    <string name="settings_motion_override">Animate in this app anyway</string>
+    <string name="settings_motion_override_body">Keeps Retain\'s animations running even when the phone\'s system animations are off. Has no effect if Reduce motion is on.</string>
+    <string name="settings_motion_preview">Motion preview</string>
+    <string name="settings_motion_preview_body">This icon should gently pulse when motion is on. If it stays still, motion is off on this device.</string>
     <string name="settings_preview">Preview</string>
     <string name="settings_preview_body">Your accent updates buttons, highlights and the dashboard glow — instantly, no restart.</string>
     <string name="settings_preview_cta">This is how a button looks</string>

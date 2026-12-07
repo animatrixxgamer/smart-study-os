@@ -48,6 +48,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsStore.setReduceMotion(enabled) }
     }
 
+    fun setForceMotion(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setForceMotion(enabled) }
+    }
+
     fun setCountry(code: String) {
         viewModelScope.launch { regionStore.setCountry(code) }
     }

@@ -30,6 +30,11 @@ data class AppSettings(
      * `ProvideMotion`, so either one turning motion off is enough.
      */
     val reduceMotion: Boolean = false,
+    /**
+     * When true, Retain animates even if the phone's system animator scale is 0. Never overrides
+     * [reduceMotion]: a student who asked for less motion still gets none.
+     */
+    val forceMotion: Boolean = false,
 )
 
 /**
@@ -45,12 +50,14 @@ class AppSettingsStore @Inject constructor(
     private val themeKey = stringPreferencesKey("theme_mode")
     private val paletteKey = stringPreferencesKey("palette")
     private val reduceMotionKey = booleanPreferencesKey("reduce_motion")
+    private val forceMotionKey = booleanPreferencesKey("force_motion")
 
     val settings: Flow<AppSettings> = context.appSettingsDataStore.data.map { prefs ->
         AppSettings(
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs[themeKey] } ?: ThemeMode.SYSTEM,
             palette = AppPalette.entries.firstOrNull { it.name == prefs[paletteKey] } ?: AppPalette.VIOLET,
             reduceMotion = prefs[reduceMotionKey] ?: false,
+            forceMotion = prefs[forceMotionKey] ?: false,
         )
     }
 
@@ -64,5 +71,9 @@ class AppSettingsStore @Inject constructor(
 
     suspend fun setReduceMotion(enabled: Boolean) {
         context.appSettingsDataStore.edit { prefs -> prefs[reduceMotionKey] = enabled }
+    }
+
+    suspend fun setForceMotion(enabled: Boolean) {
+        context.appSettingsDataStore.edit { prefs -> prefs[forceMotionKey] = enabled }
     }
 }

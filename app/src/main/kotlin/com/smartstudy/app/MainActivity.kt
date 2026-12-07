@@ -233,7 +233,10 @@ fun AppRoot() {
     // Live motion is gated once here: LocalMotionEnabled follows the system animator scale
     // and the student's own "reduce motion" setting, and the loop arbiter keeps at most one
     // looping animation running across the app.
-    com.smartstudy.app.ui.animation.ProvideMotion(inAppReduceMotion = settings.reduceMotion) {
+    com.smartstudy.app.ui.animation.ProvideMotion(
+        inAppReduceMotion = settings.reduceMotion,
+        forceMotion = settings.forceMotion,
+    ) {
         SmartStudyTheme(themeMode = settings.themeMode, palette = settings.palette) {
             AppRootContent()
         }

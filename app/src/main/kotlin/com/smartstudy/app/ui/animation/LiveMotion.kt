@@ -119,13 +119,14 @@ val LocalMotionEnabled = staticCompositionLocalOf { true }
 
 /**
  * Reads `Settings.Global.ANIMATOR_DURATION_SCALE` and keeps it current while composed (a
- * [ContentObserver] is registered and unregistered with the composition). Motion is enabled only when
- * the system scale is not `0f` **and** the in-app reduce-motion setting is off.
+ * [ContentObserver] is registered and unregistered with the composition). Motion is enabled when
+ * either the system scale is not `0f` or [forceMotion] is true, **and** [inAppReduceMotion] is false.
  *
  * @param inAppReduceMotion the app's own "reduce motion" preference (OR'd with the system setting).
+ * @param forceMotion in-app override that animates even when the system scale is `0f`.
  */
 @Composable
-fun rememberMotionEnabled(inAppReduceMotion: Boolean = false): Boolean {
+fun rememberMotionEnabled(inAppReduceMotion: Boolean = false, forceMotion: Boolean = false): Boolean {
     val resolver = LocalContext.current.contentResolver
     fun systemAllows() =
         Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
@@ -144,7 +145,34 @@ fun rememberMotionEnabled(inAppReduceMotion: Boolean = false): Boolean {
         )
         onDispose { resolver.unregisterContentObserver(observer) }
     }
-    return systemEnabled && !inAppReduceMotion
+    return (forceMotion || systemEnabled) && !inAppReduceMotion
+}
+
+/**
+ * `true` when the phone's own animator scale allows motion (ignores the in-app preference).
+ * Used by Settings to show the system status. Keeps its own [ContentObserver].
+ */
+@Composable
+fun rememberSystemAnimationsEnabled(): Boolean {
+    val resolver = LocalContext.current.contentResolver
+    fun systemAllows() =
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
+    var systemEnabled by remember(resolver) { mutableStateOf(systemAllows()) }
+    DisposableEffect(resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                systemEnabled = systemAllows()
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return systemEnabled
 }
 
 /**
@@ -155,9 +183,9 @@ fun rememberMotionEnabled(inAppReduceMotion: Boolean = false): Boolean {
  * ```
  */
 @Composable
-fun ProvideMotion(inAppReduceMotion: Boolean = false, content: @Composable () -> Unit) {
+fun ProvideMotion(inAppReduceMotion: Boolean = false, forceMotion: Boolean = false, content: @Composable () -> Unit) {
     CompositionLocalProvider(
-        LocalMotionEnabled provides rememberMotionEnabled(inAppReduceMotion),
+        LocalMotionEnabled provides rememberMotionEnabled(inAppReduceMotion, forceMotion),
     ) {
         ProvideLoopArbiter(content)
     }
