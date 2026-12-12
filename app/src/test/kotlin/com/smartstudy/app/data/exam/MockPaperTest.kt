@@ -4,24 +4,45 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 /**
- * The mock's contract: ten questions from each of the four JAMB subjects, at the real JAMB pace
- * whatever board the student picked. A mock that quietly asked a different number from one
- * subject would still "work" in the UI, so the plan is pinned here.
+ * The mock's contract: the student picks the four subjects, the real JAMB paper decides how many
+ * questions each one carries (60 English, 40 others), and the card may only promise what the
+ * offline bank can actually serve.
  */
 class MockPaperTest {
 
     @Test
-    fun `mock picks ten questions from each of the four subjects`() {
-        val requests = MockPaper.requests()
+    fun `mock asks the real JAMB count from each of the four subjects`() {
+        val requests = MockPaper.requests(MockPaper.DEFAULT_SUBJECT_IDS)
 
         assertThat(requests).hasSize(4)
         assertThat(requests.map { it.subjectId })
             .containsExactly("english", "mathematics", "physics", "chemistry")
             .inOrder()
-        requests.forEach { request ->
-            assertThat(request.count).isEqualTo(10)
-        }
-        assertThat(requests.sumOf { it.count }).isEqualTo(40)
+        // The real paper, not a per-subject guess: 60 English and 40 for the other three.
+        assertThat(requests.map { it.count }).containsExactly(60, 40, 40, 40).inOrder()
+        assertThat(MockPaper.totalQuestions(MockPaper.DEFAULT_SUBJECT_IDS)).isEqualTo(180)
+    }
+
+    @Test
+    fun `any four subjects the student picks are accepted`() {
+        val picked = listOf("english", "biology", "government", "economics")
+        val requests = MockPaper.requests(picked)
+
+        assertThat(requests.map { it.subjectId }).containsExactlyElementsIn(picked).inOrder()
+        assertThat(requests.single { it.subjectId == "english" }.count).isEqualTo(60)
+        assertThat(requests.filterNot { it.subjectId == "english" }.map { it.count })
+            .containsExactly(40, 40, 40)
+        assertThat(MockPaper.totalQuestions(picked)).isEqualTo(180)
+    }
+
+    @Test
+    fun `the card tells the student only how many questions the bank can serve`() {
+        val available = mapOf("english" to 1, "mathematics" to 2, "physics" to 1, "chemistry" to 1)
+
+        val served = MockPaper.served(MockPaper.DEFAULT_SUBJECT_IDS, available)
+
+        assertThat(served).containsExactly("english", 1, "mathematics", 2, "physics", 1, "chemistry", 1)
+        assertThat(MockPaper.totalServed(MockPaper.DEFAULT_SUBJECT_IDS, available)).isEqualTo(5)
     }
 
     @Test
@@ -29,7 +50,8 @@ class MockPaperTest {
         assertThat(MockPaper.timing.boardId).isEqualTo("jamb")
         // JAMB UTME: 180 questions in 120 minutes.
         assertThat(MockPaper.timing.secondsPerQuestion).isEqualTo(40)
-        // 40 questions × 40 s = 26 min 40 s, rounded up so a run is never short.
-        assertThat(MockPaper.minutes()).isEqualTo(27)
+        assertThat(MockPaper.minutes(180)).isEqualTo(120)
+        // A run of one question is still rounded up so the clock never starts at zero.
+        assertThat(MockPaper.minutes(1)).isEqualTo(1)
     }
 }

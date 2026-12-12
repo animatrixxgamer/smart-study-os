@@ -114,9 +114,11 @@ A complete list, screen by screen. Each line says what the student gets, not how
   was checked against, so the hub never shows false precision.
 
 **JAMB mock exam**
-- One timed mock over the four JAMB subjects: ten questions each from English Language,
-  Mathematics, Physics and Chemistry (40 questions).
-- Always paced by the real JAMB paper (40 seconds a question), whatever board is set in Settings.
+- Pick your own four subjects for the mock. Use of English is not forced.
+- Follows the real JAMB paper: 60 questions in Use of English and 40 in each other subject,
+  180 in all, at 40 seconds a question (120 minutes), whatever board is set in Settings.
+- The card says only how many questions your offline bank can actually serve, per subject and
+  in total, so it never promises questions that are not there.
 - Drawn from the offline past-question bank, so it needs no network and no generation quota.
 - A finished mock is saved like any other attempt: it appears in the past scores list with its
   score, correct count, date and a retake button.

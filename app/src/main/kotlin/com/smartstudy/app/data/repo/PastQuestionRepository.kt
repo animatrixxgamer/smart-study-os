@@ -74,20 +74,22 @@ class PastQuestionRepository @Inject constructor(
     }
 
     /**
-     * Materialises the JAMB mock: ten questions from each of the four JAMB subjects, in one
-     * attempt stamped `MOCK` so it never mixes with a single-subject exam run.
+     * Materialises the JAMB mock over the four subjects the student picked, in one attempt
+     * stamped `MOCK` so it never mixes with a single-subject exam run. Each subject contributes
+     * at most what the real paper asks for and at most what the bank holds.
      */
-    suspend fun materializeMock(): Pair<String, String>? = withContext(Dispatchers.IO) {
-        val questions = MockPaper.requests().flatMap { request ->
-            dao.sample(MockPaper.EXAM, request.subjectId, request.count)
+    suspend fun materializeMock(subjectIds: List<String>): Pair<String, String>? =
+        withContext(Dispatchers.IO) {
+            val questions = MockPaper.requests(subjectIds).flatMap { request ->
+                dao.sample(MockPaper.EXAM, request.subjectId, request.count)
+            }
+            materialize(
+                subjectId = MockPaper.SUBJECT_ID,
+                title = "JAMB mock exam — ${questions.size} questions",
+                mode = "MOCK",
+                questions = questions,
+            )
         }
-        materialize(
-            subjectId = MockPaper.SUBJECT_ID,
-            title = "JAMB mock exam — ${questions.size} questions",
-            mode = "MOCK",
-            questions = questions,
-        )
-    }
 
     private suspend fun materialize(
         subjectId: String,
