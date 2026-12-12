@@ -14,6 +14,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import org.json.JSONArray
 import kotlin.random.Random
 import javax.inject.Inject
@@ -71,6 +73,42 @@ class PastQuestionRepository @Inject constructor(
 
         /** Offline quizzes a new run should avoid repeating; roughly the last three practices. */
         private const val RECENT_QUIZZES = 3
+
+        /**
+         * Row id for one bank question in one offline quiz.
+         *
+         * `quiz_questions.id` is a primary key with REPLACE on conflict, so two quizzes that
+         * serve the same bank question must not share a row id. The bank id stays readable
+         * after the colon so the repeat filter can strip it again.
+         */
+        internal fun offlineQuizRowId(quizId: String, bankId: String): String = "$quizId:$bankId"
+
+        /**
+         * Fills a run up to [limit] from [pool] when [fresh] (the questions just practised) is
+         * short, keeping [fresh] first and never repeating an id.
+         */
+        internal fun topUpQuestions(
+            limit: Int,
+            fresh: List<PastQuestionEntity>,
+            pool: List<PastQuestionEntity>,
+        ): List<PastQuestionEntity> {
+            if (fresh.size >= limit) return fresh.take(limit)
+            val picked = fresh.mapTo(mutableSetOf<String>()) { it.id }
+            return (fresh + pool.filter { it.id !in picked }).distinctBy { it.id }.take(limit)
+        }
+
+        /**
+         * Reorders a stored options array.
+         *
+         * Option ids never change, only their order, so the stored correct option still grades
+         * the same answer. A payload that does not parse is kept as it is rather than losing a
+         * question.
+         */
+        internal fun shuffledOptions(json: String, random: Random = Random.Default): String =
+            runCatching {
+                val options = Json.parseToJsonElement(json).jsonArray
+                JsonArray(options.shuffled(random)).toString()
+            }.getOrDefault(json)
     }
 
     suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)
@@ -167,8 +205,7 @@ class PastQuestionRepository @Inject constructor(
         } else {
             dao.sampleYear(exam, subjectId, year, limit + fresh.size)
         }
-        val picked = fresh.mapTo(mutableSetOf<String>()) { it.id }
-        return (fresh + pool.filter { it.id !in picked }).distinctBy { it.id }.take(limit)
+        return topUpQuestions(limit, fresh, pool)
     }
 
     private suspend fun materialize(
@@ -198,7 +235,7 @@ class PastQuestionRepository @Inject constructor(
                     // with REPLACE on conflict, so reusing the bank id would move an earlier
                     // attempt's row into this quiz and break that attempt's stored answers.
                     // The bank id stays readable after the colon for the repeat filter.
-                    id = "$quizId:${q.id}",
+                    id = offlineQuizRowId(quizId, q.id),
                     quizId = quizId,
                     ordinal = idx,
                     stem = q.questionText,
@@ -224,18 +261,4 @@ class PastQuestionRepository @Inject constructor(
         // (Optional; skip to keep scope small.)
         return quizId to attemptId
     }
-
-    /**
-     * Reorders a stored options array for this run.
-     *
-     * Option ids never change, only their order, so the stored correct option still grades the
-     * same answer. A payload that does not parse is kept as it is rather than losing a question.
-     */
-    private fun shuffledOptions(json: String): String = runCatching {
-        val stored = JSONArray(json)
-        val options = (0 until stored.length()).map { index -> stored.getJSONObject(index) }
-        JSONArray().apply {
-            options.shuffled(Random.Default).forEach { put(it) }
-        }.toString()
-    }.getOrDefault(json)
 }
