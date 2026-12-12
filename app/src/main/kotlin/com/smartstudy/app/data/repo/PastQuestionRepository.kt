@@ -88,14 +88,24 @@ class PastQuestionRepository @Inject constructor(
                 title = "JAMB mock exam — ${questions.size} questions",
                 mode = "MOCK",
                 questions = questions,
+                mockSubjects = MockPaper.encodeSubjects(subjectIds),
             )
         }
+
+    /** The subjects the mock with this quiz id was built from; empty when it is not a mock. */
+    suspend fun mockSubjectsFor(quizId: String): List<String> =
+        MockPaper.decodeSubjects(quizDao.quiz(quizId)?.mockSubjects)
+
+    /** The subjects of the newest mock, so the card opens with the student's last pick. */
+    suspend fun latestMockSubjects(): List<String> =
+        MockPaper.decodeSubjects(quizDao.latestMockQuiz()?.mockSubjects)
 
     private suspend fun materialize(
         subjectId: String,
         title: String,
         mode: String,
         questions: List<PastQuestionEntity>,
+        mockSubjects: String? = null,
     ): Pair<String, String>? {
         if (questions.isEmpty()) return null
         val now = System.currentTimeMillis()
@@ -107,6 +117,7 @@ class PastQuestionRepository @Inject constructor(
                 materialId = "offline-past-questions",
                 title = title,
                 createdAt = now,
+                mockSubjects = mockSubjects,
             ),
         )
         quizDao.upsertQuestions(

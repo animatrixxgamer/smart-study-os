@@ -65,4 +65,14 @@ object MockPaper {
 
     /** Minutes the real JAMB pace allows for this many questions. */
     fun minutes(questionCount: Int): Int = timing.runMinutes(questionCount)
+
+    /** Stores the picked subjects on the quiz row, so a retake can rebuild the same mock. */
+    fun encodeSubjects(subjectIds: List<String>): String = subjectIds.joinToString(",")
+
+    /** Reads back [encodeSubjects]; a missing or blank value gives no subjects. */
+    fun decodeSubjects(stored: String?): List<String> =
+        stored.orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
 }

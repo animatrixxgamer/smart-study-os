@@ -615,6 +615,18 @@ interface QuizDao {
     @Query("SELECT * FROM quiz_questions WHERE id = :questionId")
     suspend fun question(questionId: String): QuizQuestionEntity?
 
+    /** The newest mock's quiz row, which carries the subjects it was built from. */
+    @Query(
+        """
+        SELECT q.* FROM quizzes q
+        JOIN quiz_attempts a ON a.quiz_id = q.id
+        WHERE a.mode = 'MOCK'
+        ORDER BY a.started_at DESC
+        LIMIT 1
+        """,
+    )
+    suspend fun latestMockQuiz(): QuizEntity?
+
     @Query("SELECT * FROM quiz_attempts WHERE id = :attemptId")
     suspend fun attempt(attemptId: String): QuizAttemptEntity?
 

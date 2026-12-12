@@ -121,7 +121,8 @@ A complete list, screen by screen. Each line says what the student gets, not how
   in total, so it never promises questions that are not there.
 - Drawn from the offline past-question bank, so it needs no network and no generation quota.
 - A finished mock is saved like any other attempt: it appears in the past scores list with its
-  score, correct count, date and a retake button.
+  score, correct count, date and a retake button. Retake rebuilds a fresh mock over the same
+  four subjects at the real JAMB pace and starts it straight away, never a one-subject exam.
 
 **Past questions**
 - Import a past paper you already own by photo, camera or PDF, tag it with board and year, and

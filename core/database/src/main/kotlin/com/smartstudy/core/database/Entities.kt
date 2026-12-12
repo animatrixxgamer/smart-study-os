@@ -249,6 +249,8 @@ data class QuizEntity(
     @ColumnInfo(name = "material_id") val materialId: String,
     val title: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Comma-separated subject ids for a JAMB mock quiz; null for every other quiz. */
+    @ColumnInfo(name = "mock_subjects") val mockSubjects: String? = null,
 )
 
 @Entity(tableName = "quiz_questions", indices = [Index("quiz_id", "ordinal", unique = true)])

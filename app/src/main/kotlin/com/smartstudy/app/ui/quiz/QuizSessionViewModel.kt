@@ -572,7 +572,10 @@ class QuizSessionViewModel @Inject constructor(
                     break
                 }
                 var warning = current.timeWarning
-                if (!warnedFive && remaining <= 300 && remaining > 60) {
+                // A run shorter than five minutes has no five-minute mark to warn about.
+                if (!warnedFive && current.totalSeconds > FIVE_MINUTE_SECONDS &&
+                    remaining <= FIVE_MINUTE_SECONDS && remaining > 60
+                ) {
                     warning = TimeWarning.FIVE_MIN
                     warnedFive = true
                 }
@@ -683,6 +686,7 @@ class QuizSessionViewModel @Inject constructor(
          */
         const val MAX_EXAM_QUESTIONS = 12
         const val PROGRESS_KEY = "exam_progress"
+        const val FIVE_MINUTE_SECONDS = 300
         const val SUPPORT_VERIFIED = "VERIFIED_QUOTE"
 
         fun parseMode(raw: String?): StudyMode {

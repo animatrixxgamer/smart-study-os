@@ -177,8 +177,12 @@ enum class Destination(val route: String, val tabRoute: String = route) {
     /** Practice hub: pick a subject, pick Quiz / Exam / CBT, start a session. */
     PRACTICE("practice"),
 
-    /** Real exam practice: board timing, imported past papers, board-paced runs. */
-    EXAM("exam"),
+    /**
+     * Real exam practice: board timing, imported past papers, board-paced runs. `retakeMock`
+     * makes a finished mock restart at once from its stored subjects instead of only opening
+     * the hub card.
+     */
+    EXAM("exam?retakeMock={retakeMock}", tabRoute = "exam"),
 
     /**
      * Multiple-choice run over one subject, generated from that subject's material. Full-screen
@@ -438,7 +442,7 @@ private fun AppRootContent() {
                     onOpenAbout = { navController.navigateWithSlide(Destination.ABOUT.route) },
                     onOpenVoiceNotes = { navController.navigateWithSlide(Destination.VOICE_NOTES.route) },
                     onOpenSettings = { navController.navigateWithSlide(Destination.SETTINGS.route) },
-                    onOpenPractice = { navController.navigateWithSlide(Destination.EXAM.route) },
+                    onOpenPractice = { navController.navigateWithSlide(Destination.EXAM.tabRoute) },
                 )
             }
             composable(Destination.PRACTICE.route) {
@@ -463,8 +467,17 @@ private fun AppRootContent() {
                     },
                 )
             }
-            composable(Destination.EXAM.route) {
+            composable(
+                route = Destination.EXAM.route,
+                arguments = listOf(
+                    navArgument("retakeMock") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+            ) { entry ->
                 com.smartstudy.app.ui.exam.ExamRoute(
+                    retakeMock = entry.arguments?.getBoolean("retakeMock") == true,
                     onBack = { navController.popBackStack() },
                     onHistory = { subjectId ->
                         navController.navigateWithSlide("quiz_history?subjectId=$subjectId")
@@ -573,6 +586,14 @@ private fun AppRootContent() {
                     onRetake = {
                         if (quizSubjectId.isBlank()) {
                             navController.popBackStack()
+                        } else if (quizSubjectId == com.smartstudy.app.data.exam.MockPaper.SUBJECT_ID) {
+                            // A mock has no single subject to re-run: the hub rebuilds the same
+                            // four subjects at the real JAMB pace and starts it straight away.
+                            navController.navigateWithSlide("${Destination.EXAM.tabRoute}?retakeMock=true") {
+                                // Drops the finished run and the old hub, so Back from the new
+                                // mock does not land on either.
+                                popUpTo(Destination.EXAM.route) { inclusive = true }
+                            }
                         } else {
                             navController.navigate(
                                 "quiz?subjectId=$quizSubjectId&mode=${StudyMode.QUIZ.name}",

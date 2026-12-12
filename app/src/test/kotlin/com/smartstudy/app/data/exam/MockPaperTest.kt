@@ -46,6 +46,17 @@ class MockPaperTest {
     }
 
     @Test
+    fun `a retake reads back the same four subjects`() {
+        val picked = listOf("english", "biology", "government", "economics")
+
+        val stored = MockPaper.encodeSubjects(picked)
+
+        assertThat(MockPaper.decodeSubjects(stored)).containsExactlyElementsIn(picked).inOrder()
+        assertThat(MockPaper.decodeSubjects(null)).isEmpty()
+        assertThat(MockPaper.decodeSubjects(" ")).isEmpty()
+    }
+
+    @Test
     fun `mock runs at the real JAMB pace, not the student's board`() {
         assertThat(MockPaper.timing.boardId).isEqualTo("jamb")
         // JAMB UTME: 180 questions in 120 minutes.

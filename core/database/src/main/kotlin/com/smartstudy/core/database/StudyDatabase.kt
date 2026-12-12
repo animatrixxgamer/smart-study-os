@@ -80,7 +80,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TutorMessageEntity::class,
         PastQuestionEntity::class,
     ],
-    version = 7,
+    version = 8,
     // See the migration policy above: export raced between variants in CI ("Empty schema
     // file"). Re-enable only with committed schemas + serial variant execution.
     exportSchema = false,
@@ -229,7 +229,17 @@ abstract class StudyDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        /**
+         * v7 → v8: remember the four subjects a JAMB mock was built from, so its retake can
+         * rebuild the same paper instead of guessing. Nullable, so every other quiz keeps NULL.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE quizzes ADD COLUMN mock_subjects TEXT")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
 }
 

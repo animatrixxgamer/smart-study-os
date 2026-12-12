@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -243,7 +244,11 @@ class ExamViewModel @Inject constructor(
                 pastQuestionRepository.countFor(MockPaper.EXAM, subject)
             }.getOrDefault(0)
         }
-        val defaults = MockPaper.DEFAULT_SUBJECT_IDS.filter { it in subjects }
+        // Open with the student's last mock pick, so a retake rebuilds the same paper.
+        val lastPick = runCatching { pastQuestionRepository.latestMockSubjects() }
+            .getOrDefault(emptyList())
+            .filter { it in subjects }
+        val defaults = lastPick.ifEmpty { MockPaper.DEFAULT_SUBJECT_IDS.filter { it in subjects } }
         mockSubjectIds.value = (defaults + subjects.filterNot { it in defaults })
             .take(MockPaper.SUBJECTS_REQUIRED)
     }
@@ -457,7 +462,11 @@ class ExamViewModel @Inject constructor(
      * paper rather than the board picked in Settings.
      */
     fun startMock() {
-        val subjects = mockSubjectIds.value
+        startMock(subjects = mockSubjectIds.value)
+    }
+
+    /** Starts a mock over [subjects]; a stored retake passes its own list. */
+    private fun startMock(subjects: List<String>) {
         if (subjects.size != MockPaper.SUBJECTS_REQUIRED) return
         if (starting.value) return
         starting.value = true
@@ -479,9 +488,35 @@ class ExamViewModel @Inject constructor(
     }
 
     /**
+     * Restarts the newest mock the moment the hub opens, using the subjects stored on it, so
+     * the retake on a finished mock's results screen needs no second tap.
+     */
+    fun retakeLatestMock() {
+        if (starting.value) return
+        viewModelScope.launch {
+            val stored = runCatching { pastQuestionRepository.latestMockSubjects() }
+                .getOrDefault(emptyList())
+            // The hub may still be loading its own pick on a cold open; stored subjects win.
+            startMock(subjects = stored.ifEmpty { mockSubjectIds.value })
+        }
+    }
+
+    /**
      * Retakes a past exam attempt, carrying its mode (EXAM/CBT) rather than defaulting to QUIZ.
      */
     fun retake(attempt: QuizHistoryRow) {
+        // A mock is not a single-subject exam: rebuild the same four-subject paper at the real
+        // JAMB pace instead of dropping the student into one subject's exam.
+        if (attempt.mode == "MOCK") {
+            viewModelScope.launch {
+                val subjects = runCatching {
+                    pastQuestionRepository.mockSubjectsFor(attempt.quizId)
+                }.getOrDefault(emptyList())
+                // Fall back to the card's pick only if the old row predates stored subjects.
+                startMock(subjects = subjects.ifEmpty { mockSubjectIds.value })
+            }
+            return
+        }
         val subject = selectedSubjectId.value ?: return
         if (starting.value) return
         starting.value = true
@@ -551,11 +586,22 @@ fun ExamRoute(
     onStart: (subjectId: String, mode: StudyMode, boardId: String, quizId: String?, attemptId: String?) -> Unit,
     onHistory: (subjectId: String) -> Unit,
     onScan: () -> Unit,
+    /** True when a finished mock sent the student here to start again at once. */
+    retakeMock: Boolean = false,
     viewModel: ExamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val request by viewModel.startRequest.collectAsStateWithLifecycle()
     val savingPaper by viewModel.isSavingPaper.collectAsStateWithLifecycle()
+
+    // Saved, not recomposed: a return to this tab must not replay the retake it already did.
+    var retakeHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(retakeMock) {
+        if (retakeMock && !retakeHandled) {
+            retakeHandled = true
+            viewModel.retakeLatestMock()
+        }
+    }
 
     // Consume before navigating so a recomposition on return cannot reopen the same session.
     LaunchedEffect(request) {
