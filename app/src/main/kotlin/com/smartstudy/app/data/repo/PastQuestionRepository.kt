@@ -24,9 +24,15 @@ class PastQuestionRepository @Inject constructor(
     private val dao: PastQuestionDao,
     private val quizDao: QuizDao,
 ) {
-    /** Seeds the bank from the bundled asset on first run. Idempotent. */
-    suspend fun seedIfEmpty() = withContext(Dispatchers.IO) {
-        if (dao.count() > 0) return@withContext
+    /**
+     * Copies the bundled bank into the database, and tops up a bank that is short of it.
+     *
+     * The insert ignores rows already held, so this is safe to run again: a student who
+     * installed before the bank grew gets the new questions, and one who is up to date pays a
+     * single count query.
+     */
+    suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
+        if (dao.count() >= ASSET_ROWS) return@withContext
         val text = runCatching {
             context.assets.open("past_questions.json").bufferedReader().use { it.readText() }
         }.getOrNull() ?: return@withContext
@@ -52,6 +58,16 @@ class PastQuestionRepository @Inject constructor(
     }
 
     suspend fun count(): Int = dao.count()
+
+    companion object {
+        /**
+         * Rows in `assets/past_questions.json`. Bump it whenever the file grows, so a student
+         * who already seeded the old bank still receives the new questions.
+         *
+         * [PastQuestionAssetTest] fails when this number and the asset disagree.
+         */
+        internal const val ASSET_ROWS = 199
+    }
 
     suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)
 

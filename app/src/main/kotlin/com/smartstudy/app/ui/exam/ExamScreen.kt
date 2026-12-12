@@ -222,7 +222,7 @@ class ExamViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            pastQuestionRepository.seedIfEmpty()
+            pastQuestionRepository.seedIfNeeded()
             availableCountries.value = runCatching { pastQuestionDao.countries() }.getOrDefault(listOf("NG"))
             if (availableCountries.value.isEmpty()) availableCountries.value = listOf("NG")
             availableExams.value = runCatching { pastQuestionDao.examsForCountry(selectedCountry.value) }.getOrDefault(emptyList())

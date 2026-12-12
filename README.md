@@ -120,6 +120,9 @@ A complete list, screen by screen. Each line says what the student gets, not how
 - The card says only how many questions your offline bank can actually serve, per subject and
   in total, so it never promises questions that are not there.
 - Drawn from the offline past-question bank, so it needs no network and no generation quota.
+- The bundled bank holds a whole mock: 62 Use of English questions and 41 or more in each of
+  mathematics, physics and chemistry, so a fresh install can sit all 180 questions offline.
+  Seed data tops up a bank that is older than the asset, so an existing install gets them too.
 - A finished mock is saved like any other attempt: it appears in the past scores list with its
   score, correct count, date and a retake button. Retake rebuilds a fresh mock over the same
   four subjects at the real JAMB pace and starts it straight away, never a one-subject exam.
