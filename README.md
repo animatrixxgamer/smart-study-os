@@ -132,9 +132,11 @@ A complete list, screen by screen. Each line says what the student gets, not how
   exam/CBT runs read it before general notes.
 - An offline past-question bank ships with the app, filtered by country and exam family, with a
   "Practice offline" button that starts a run with no network.
-- Pick the paper year too: the card lists the years the bank holds for the chosen subject and
-  exam, and "All years" mixes them at random. The bank carries 40 original WAEC-style questions
-  each for mathematics, English, economics, biology and literature, spread over 2019 to 2024.
+- Pick the practice year too: the card lists the years the bank holds for the chosen subject
+  and exam, and "All years" mixes them at random.
+- These are original questions written in the exam style, not real board papers. The card says
+  so, and the year marks the practice set. The bank carries 40 each for mathematics, English,
+  economics, biology, literature, government and agricultural science, spread over 2019 to 2024.
 - The app does not download or scrape board papers, and says so in the hub.
 
 **Past scores and retakes**

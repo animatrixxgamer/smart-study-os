@@ -66,7 +66,7 @@ class PastQuestionRepository @Inject constructor(
          *
          * [PastQuestionAssetTest] fails when this number and the asset disagree.
          */
-        internal const val ASSET_ROWS = 399
+        internal const val ASSET_ROWS = 479
     }
 
     suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)

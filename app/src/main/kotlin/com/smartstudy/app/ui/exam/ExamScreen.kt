@@ -905,7 +905,13 @@ fun ExamScreen(
                 }
                 Text(
                     text = "${state.offlinePastQuestionCount} questions available for ${state.offlineExam} · ${state.selectedSubject?.name ?: ""}" +
-                        (state.offlineYear?.let { " · $it paper" } ?: ""),
+                        (state.offlineYear?.let { " · $it set" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Original practice questions in the exam style — not real past papers. " +
+                        "The year marks the practice set, not a real paper.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

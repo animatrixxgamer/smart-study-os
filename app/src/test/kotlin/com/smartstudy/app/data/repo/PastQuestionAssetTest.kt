@@ -56,7 +56,15 @@ class PastQuestionAssetTest {
 
     @Test
     fun `each WAEC subject holds forty questions across the paper years`() {
-        listOf("mathematics", "english", "economics", "biology", "literature").forEach { subject ->
+        listOf(
+            "mathematics",
+            "english",
+            "economics",
+            "biology",
+            "literature",
+            "government",
+            "agriculture",
+        ).forEach { subject ->
             assertThat(countFor("WAEC", subject)).isAtLeast(40)
         }
 
