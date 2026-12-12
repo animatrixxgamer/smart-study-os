@@ -116,10 +116,16 @@ interface PastQuestionDao {
         limit: Int,
     ): List<PastQuestionEntity>
 
-    /** Question ids served by the newest offline quizzes for this subject, newest first. */
+    /**
+     * Bank question ids served by the newest offline quizzes for this subject, newest first.
+     *
+     * Offline rows are stored as `<quizId>:<bankId>` so a retake cannot overwrite an earlier
+     * attempt, so the quiz-id prefix is stripped here. Rows written before that scheme simply
+     * do not match a bank id, which only means the oldest three runs are not filtered out.
+     */
     @Query(
         """
-        SELECT qq.id FROM quiz_questions qq
+        SELECT SUBSTR(qq.id, LENGTH(qq.quiz_id) + 2) FROM quiz_questions qq
         WHERE qq.quiz_id IN (
             SELECT q.id FROM quizzes q
             WHERE q.material_id = 'offline-past-questions' AND q.subject_id = :subjectId

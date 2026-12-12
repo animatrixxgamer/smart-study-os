@@ -194,7 +194,11 @@ class PastQuestionRepository @Inject constructor(
         quizDao.upsertQuestions(
             questions.mapIndexed { idx, q ->
                 QuizQuestionEntity(
-                    id = q.id,
+                    // The row id is unique to this quiz. `quiz_questions.id` is a primary key
+                    // with REPLACE on conflict, so reusing the bank id would move an earlier
+                    // attempt's row into this quiz and break that attempt's stored answers.
+                    // The bank id stays readable after the colon for the repeat filter.
+                    id = "$quizId:${q.id}",
                     quizId = quizId,
                     ordinal = idx,
                     stem = q.questionText,
