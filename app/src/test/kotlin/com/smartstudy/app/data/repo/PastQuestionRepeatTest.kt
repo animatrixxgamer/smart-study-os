@@ -55,7 +55,7 @@ class PastQuestionRepeatTest {
     }
 
     /** A bank small enough that the skip is the only reason a run can change. */
-    private suspend fun seedBank(size: Int) {
+    private suspend fun seedBank(size: Int, year: Int = 2023) {
         // quizzes.material_id has a foreign key to materials, and materials to subjects.
         val content = db.contentDao()
         content.upsertSubjects(
@@ -76,11 +76,11 @@ class PastQuestionRepeatTest {
         pastQuestionDao.insertAll(
             (1..size).map { n ->
                 PastQuestionEntity(
-                    id = "waec-phy-q%02d".format(n),
+                    id = "waec-phy-%d-q%02d".format(year, n),
                     exam = "WAEC",
                     subject = "physics",
-                    year = 2023,
-                    questionText = "Question $n",
+                    year = year,
+                    questionText = "Question $year-$n",
                     options = options,
                     correctOptionId = "a",
                 )
@@ -89,9 +89,14 @@ class PastQuestionRepeatTest {
     }
 
     /** One practice run; returns the question stems it served. */
-    private suspend fun practice(count: Int): List<String> {
+    private suspend fun practice(count: Int, year: Int? = null): List<String> {
         val (quizId, _) = requireNotNull(
-            repository.materializeQuiz(subjectId = "physics", exam = "WAEC", count = count),
+            repository.materializeQuiz(
+                subjectId = "physics",
+                exam = "WAEC",
+                count = count,
+                year = year,
+            ),
         )
         // Keep the created_at stamps apart, so "newest three" is unambiguous.
         Thread.sleep(5)
@@ -111,6 +116,24 @@ class PastQuestionRepeatTest {
         assertThat(earlier).containsNoDuplicates()
         assertThat(fourth).hasSize(2)
         assertThat(fourth.intersect(earlier.toSet())).isEmpty()
+    }
+
+    @Test
+    fun `a retake with a picked year skips the questions of the last three`() = runTest {
+        seedBank(12, year = 2022)
+        // Questions from another year must not leak into a year-picked practice.
+        seedBank(4, year = 2023)
+
+        val first = practice(2, year = 2022)
+        val second = practice(2, year = 2022)
+        val third = practice(2, year = 2022)
+        val fourth = practice(2, year = 2022)
+
+        val earlier = first + second + third
+        assertThat(earlier).containsNoDuplicates()
+        assertThat(fourth).hasSize(2)
+        assertThat(fourth.intersect(earlier.toSet())).isEmpty()
+        assertThat((earlier + fourth).all { it.startsWith("Question 2022-") }).isTrue()
     }
 
     @Test
