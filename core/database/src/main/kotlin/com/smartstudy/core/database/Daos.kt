@@ -685,6 +685,27 @@ interface QuizDao {
     )
     suspend fun completedExamAttempts(subjectId: String, limit: Int): List<QuizHistoryRow>
 
+    /**
+     * Finished JAMB mocks, newest first. A mock covers four subjects, so it has no single
+     * subject to filter by and is listed on the practice hub once it is complete.
+     */
+    @Query(
+        """
+        SELECT a.id AS attemptId,
+               a.quiz_id AS quizId,
+               COALESCE(a.score_percent, 0.0) AS scorePercent,
+               a.completed_at AS completedAt,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id) AS totalQuestions,
+               (SELECT COUNT(*) FROM quiz_answers qa WHERE qa.attempt_id = a.id AND qa.correct = 1) AS correctAnswers,
+               a.mode AS mode
+        FROM quiz_attempts a
+        WHERE a.completed_at IS NOT NULL AND a.mode = 'MOCK'
+        ORDER BY a.completed_at DESC
+        LIMIT :limit
+        """,
+    )
+    fun observeCompletedMocks(limit: Int): Flow<List<QuizHistoryRow>>
+
     @Query("SELECT COUNT(*) FROM quiz_answers WHERE attempt_id = :attemptId")
     suspend fun answerCount(attemptId: String): Int
 

@@ -73,6 +73,92 @@ either way. Prefer building it yourself? See [Installation instructions](#instal
   tutor chat (Premium), a lapsed-card Vault that comes up first in Review, on-device dictated notes
   turned into cards, streaks/XP, and theme/accent/country settings.
 
+## Everything the app can do
+
+A complete list, screen by screen. Each line says what the student gets, not how it is built.
+
+**Solve**
+- Photograph a problem or type it. The photo goes to the model as an image, so diagrams, word
+  problems and handwriting are read directly instead of through OCR first.
+- Get a worked, step-by-step solution you can read, copy or share.
+- Every solve draws from the same daily free allowance; Premium removes the limit.
+
+**Notes and material**
+- Add notes by scanning a page, importing a photo or PDF, or pasting text.
+- Every material is filed under one subject, so later quizzes and answers are grounded in it.
+- Grounded summaries, flashcards and quizzes cite the material they came from.
+
+**Flashcards and review**
+- SM-2 spaced repetition: each card is scheduled from how well you recalled it.
+- Four review modes: Quiz (grade with interval previews), Reading (answer always visible),
+  Exam (3 minutes a card) and CBT (1 minute a card). The mode changes pacing, never scheduling.
+- A lapsed-card Vault opens first in Review, so weak cards come before the rest.
+- Streaks, XP and levels track steady study days.
+
+**Practice hub**
+- Pick a subject first, then a mode: Quiz, Exam or CBT.
+- Quiz grades each answer as it is tapped.
+- Exam and CBT are timed multiple-choice runs at the real paper's pace. Nothing is revealed —
+  no correct option, no explanation — until you submit.
+- The run screen shows a timer ring (green, amber under five minutes, red under one, and a
+  warning dialog at both points), a segmented progress bar, and a question palette to jump,
+  flag and see answered questions.
+- An interrupted run resumes where it stopped, with its original absolute deadline.
+- The clock reaching zero closes the run with whatever was answered, like the real paper.
+- Empty subjects are refused honestly instead of generating a quiz with nothing behind it.
+
+**Exam timing by board**
+- The timer copies the student's chosen board: JAMB UTME (180 questions in 2 hours), WAEC and
+  NECO, SAT, ACT, NEET, JEE, and dozens more (see the timing list above).
+- Each row says whether it is the board's official figure and, when it is, names the document it
+  was checked against, so the hub never shows false precision.
+
+**JAMB mock exam**
+- One timed mock over the four JAMB subjects: ten questions each from English Language,
+  Mathematics, Physics and Chemistry (40 questions).
+- Always paced by the real JAMB paper (40 seconds a question), whatever board is set in Settings.
+- Drawn from the offline past-question bank, so it needs no network and no generation quota.
+- A finished mock is saved like any other attempt: it appears in the past scores list with its
+  score, correct count, date and a retake button.
+
+**Past questions**
+- Import a past paper you already own by photo, camera or PDF, tag it with board and year, and
+  exam/CBT runs read it before general notes.
+- An offline past-question bank ships with the app, filtered by country and exam family, with a
+  "Practice offline" button that starts a run with no network.
+- The app does not download or scrape board papers, and says so in the hub.
+
+**Past scores and retakes**
+- Every finished quiz, exam and CBT is kept per subject with score, correct count and date.
+- Retake an attempt in the same mode it was sat.
+- Send missed questions to the Mistake Vault in one tap.
+
+**Mistake Vault**
+- Wrong answers become due-now flashcards, so the same mistake comes back before anything else.
+
+**Tutor**
+- Subject-scoped chat that answers from that subject's material and cites it (Premium).
+
+**Voice notes**
+- Dictate a note on the device and turn it into study cards.
+
+**Exam countdown**
+- Set the exam name and date. The dashboard counts the days left and gives a daily target that
+  ramps up in the final week.
+
+**Settings and personalisation**
+- Theme, accent colour and light/dark mode.
+- Country and board, which decide the exam pace and the suggested papers.
+- Reduce-motion switch; every animation respects it.
+
+**Ads and plans**
+- Free tier with a shared daily solve allowance; rewarded ads add bonus solves.
+- Premium removes the scan limit and unlocks the Tutor.
+- Ad unit ids are Google's official test ids unless release secrets are provided.
+
+**Account, sharing and legal**
+- Sign-in and account screens, a share-the-app action, About, Privacy Policy and Terms of Service.
+
 ### Building your own past-question database
 
 For Smart Study OS, build your own past-question database instead of manually copying random PDFs

@@ -309,6 +309,11 @@ class QuizSessionViewModel @Inject constructor(
             val now = timeProvider.now().toEpochMilli()
             questionShownAt = now
             generating = false
+            // A materialised mock is stamped MOCK in its attempt row and opened as a CBT run,
+            // so it gets the same clock and hidden answers as a timed exam. An offline quiz
+            // stays untimed.
+            val totalSeconds = if (isExam) timing.secondsPerQuestion * qs.size else 0
+            val deadline = if (totalSeconds > 0) now + totalSeconds * 1_000L else 0L
             _state.value = QuizSessionState.Playing(
                 questions = qs.map { q ->
                     val opts = runCatching {
@@ -322,9 +327,14 @@ class QuizSessionViewModel @Inject constructor(
                         explanation = q.explanation,
                     )
                 },
-                isExam = false,
+                isExam = isExam,
+                paperLabel = if (isExam) timing.paper else null,
+                totalSeconds = totalSeconds,
+                remainingSeconds = totalSeconds,
+                deadlineEpochMillis = deadline,
             )
             saveProgress()
+            if (isExam) startClock(deadline)
         }
     }
 

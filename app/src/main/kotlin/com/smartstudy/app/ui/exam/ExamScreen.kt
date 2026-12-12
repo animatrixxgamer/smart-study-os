@@ -58,6 +58,7 @@ import com.smartstudy.app.data.exam.ExamTarget
 import com.smartstudy.app.data.exam.ExamTiming
 import com.smartstudy.app.data.exam.ExamTimings
 import com.smartstudy.app.data.exam.ExamCountdownStore
+import com.smartstudy.app.data.exam.MockPaper
 import com.smartstudy.app.data.region.RegionSelection
 import com.smartstudy.app.data.region.RegionStore
 import com.smartstudy.app.data.repo.PastPaper
@@ -136,6 +137,10 @@ data class ExamUiState(
     val availableExams: List<String> = emptyList(),
     /** Number of offline past questions available for the selected subject + exam. */
     val offlinePastQuestionCount: Int = 0,
+    /** JAMB questions in the offline bank across the four mock subjects. */
+    val mockAvailable: Int = 0,
+    /** Finished JAMB mocks, newest first. Each covers four subjects, so it is not per subject. */
+    val mockAttempts: List<QuizHistoryRow> = emptyList(),
 ) {
     val selectedSubject: ExamSubjectUi?
         get() = subjects.firstOrNull { it.id == selectedSubjectId }
@@ -203,6 +208,7 @@ class ExamViewModel @Inject constructor(
     private val offlineCount = MutableStateFlow(0)
     private val availableCountries = MutableStateFlow<List<String>>(emptyList())
     private val availableExams = MutableStateFlow<List<String>>(emptyList())
+    private val mockAvailable = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
@@ -210,8 +216,24 @@ class ExamViewModel @Inject constructor(
             availableCountries.value = runCatching { pastQuestionDao.countries() }.getOrDefault(listOf("NG"))
             if (availableCountries.value.isEmpty()) availableCountries.value = listOf("NG")
             availableExams.value = runCatching { pastQuestionDao.examsForCountry(selectedCountry.value) }.getOrDefault(emptyList())
+            refreshMockAvailability()
         }
     }
+
+    /** How many JAMB questions the bank can supply for all four mock subjects together. */
+    private fun refreshMockAvailability() {
+        viewModelScope.launch {
+            mockAvailable.value = MockPaper.requests().sumOf { request ->
+                runCatching {
+                    pastQuestionRepository.countFor(MockPaper.EXAM, request.subjectId)
+                }.getOrDefault(0)
+            }
+        }
+    }
+
+    /** Finished mocks are global (they cover four subjects), so they are not filtered here. */
+    private val mockAttempts: Flow<List<QuizHistoryRow>> =
+        quizDao.observeCompletedMocks(20).catch { emit(emptyList()) }
     val isSavingPaper: StateFlow<Boolean> = savingPaper.asStateFlow()
 
     private val _startRequest = MutableStateFlow<ExamStart?>(null)
@@ -252,6 +274,7 @@ class ExamViewModel @Inject constructor(
             offlineExam,
             availableExams,
             offlineCount,
+            mockAvailable,
         ) { arr ->
             val selected = arr[0] as String?
             val mode = arr[1] as StudyMode
@@ -263,6 +286,7 @@ class ExamViewModel @Inject constructor(
             val oExam = arr[7] as String
             val exams = arr[8] as List<String>
             val oCount = arr[9] as Int
+            val mockCount = arr[10] as Int
             ExamUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
@@ -275,12 +299,24 @@ class ExamViewModel @Inject constructor(
                 offlineExam = oExam,
                 availableExams = exams,
                 offlinePastQuestionCount = oCount,
+                mockAvailable = mockCount,
             )
         }
 
     val state: StateFlow<ExamUiState> =
-        combine(base, examCountdownStore.exam, pastPapers, pastExamAttempts) { current, countdown, papers, attempts ->
-            current.copy(examCountdown = countdown, pastPapers = papers, pastExamAttempts = attempts)
+        combine(
+            base,
+            examCountdownStore.exam,
+            pastPapers,
+            pastExamAttempts,
+            mockAttempts,
+        ) { current, countdown, papers, attempts, mocks ->
+            current.copy(
+                examCountdown = countdown,
+                pastPapers = papers,
+                pastExamAttempts = attempts,
+                mockAttempts = mocks,
+            )
         }
             .stateIn(
                 scope = viewModelScope,
@@ -379,6 +415,30 @@ class ExamViewModel @Inject constructor(
 
     fun acknowledgeStart() {
         _startRequest.value = null
+    }
+
+    /**
+     * Starts the JAMB mock: ten questions from each of the four subjects, one attempt, paced by
+     * the real JAMB paper rather than the board picked in Settings.
+     */
+    fun startMock() {
+        if (starting.value) return
+        starting.value = true
+        viewModelScope.launch {
+            val result = runCatching { pastQuestionRepository.materializeMock() }.getOrNull()
+            starting.value = false
+            if (result == null) return@launch
+            val (quizId, attemptId) = result
+            _startRequest.value = ExamStart(
+                subjectId = MockPaper.SUBJECT_ID,
+                // CBT is the closest session mode: timed, answers hidden until submission.
+                mode = StudyMode.CBT,
+                token = System.currentTimeMillis(),
+                boardId = MockPaper.BOARD_ID,
+                quizId = quizId,
+                attemptId = attemptId,
+            )
+        }
     }
 
     /**
@@ -484,6 +544,7 @@ fun ExamRoute(
         onOfflinePractice = viewModel::startOfflinePractice,
         onSelectCountry = viewModel::selectCountry,
         onSelectExam = viewModel::selectExam,
+        onStartMock = viewModel::startMock,
     )
 }
 
@@ -501,6 +562,7 @@ fun ExamScreen(
     onOfflinePractice: () -> Unit = {},
     onSelectCountry: (String) -> Unit = {},
     onSelectExam: (String) -> Unit = {},
+    onStartMock: () -> Unit = {},
     savingPaper: Boolean = false,
 ) {
     Column(
@@ -716,7 +778,12 @@ fun ExamScreen(
             }
         }
 
-        // Past exam/CBT scores for the selected subject, newest first.
+        MockExamCard(state = state, onStartMock = onStartMock)
+
+        // Past exam/CBT scores for the selected subject, plus every finished JAMB mock (a mock
+        // belongs to four subjects, so it is listed once the student opens any subject).
+        val pastScores = (state.pastExamAttempts + state.mockAttempts)
+            .sortedByDescending { it.completedAt }
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -729,14 +796,14 @@ fun ExamScreen(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
-                if (state.pastExamAttempts.isEmpty()) {
+                if (pastScores.isEmpty()) {
                     Text(
                         text = stringResource(R.string.exam_past_scores_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    state.pastExamAttempts.forEach { attempt ->
+                    pastScores.forEach { attempt ->
                         val completedAt = java.time.Instant.ofEpochMilli(attempt.completedAt)
                             .atZone(java.time.ZoneId.systemDefault())
                         Row(
@@ -830,6 +897,53 @@ fun ExamScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/**
+ * The JAMB mock card. It always quotes the JAMB UTME paper (40 seconds a question), never the
+ * board the student picked, because a mock is a rehearsal of the real national paper.
+ */
+@Composable
+private fun MockExamCard(state: ExamUiState, onStartMock: () -> Unit) {
+    val timing = MockPaper.timing
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "JAMB mock exam",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "Ten questions each from English Language, Mathematics, Physics and " +
+                    "Chemistry — ${MockPaper.totalQuestions()} questions in all.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Real JAMB pace · ${MockPaper.totalQuestions()} questions in " +
+                    "${MockPaper.minutes()} minutes (${timing.secondsPerQuestion}s per question).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = "${state.mockAvailable} JAMB questions in your offline bank.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = onStartMock,
+                enabled = state.mockAvailable > 0 && !state.starting,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Start JAMB mock")
+            }
+        }
     }
 }
 

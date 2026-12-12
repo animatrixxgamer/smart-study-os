@@ -2,6 +2,7 @@ package com.smartstudy.app.data.repo
 
 import android.content.Context
 import com.smartstudy.core.database.PastQuestionDao
+import com.smartstudy.app.data.exam.MockPaper
 import com.smartstudy.core.database.PastQuestionEntity
 import com.smartstudy.core.database.QuizAnswerEntity
 import com.smartstudy.core.database.QuizAttemptEntity
@@ -64,7 +65,37 @@ class PastQuestionRepository @Inject constructor(
         count: Int,
     ): Pair<String, String>? = withContext(Dispatchers.IO) {
         val questions = dao.sample(exam, subjectId, count.coerceAtLeast(1))
-        if (questions.isEmpty()) return@withContext null
+        materialize(
+            subjectId = subjectId,
+            title = "$exam past questions — $subjectId",
+            mode = "QUIZ",
+            questions = questions,
+        )
+    }
+
+    /**
+     * Materialises the JAMB mock: ten questions from each of the four JAMB subjects, in one
+     * attempt stamped `MOCK` so it never mixes with a single-subject exam run.
+     */
+    suspend fun materializeMock(): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val questions = MockPaper.requests().flatMap { request ->
+            dao.sample(MockPaper.EXAM, request.subjectId, request.count)
+        }
+        materialize(
+            subjectId = MockPaper.SUBJECT_ID,
+            title = "JAMB mock exam — ${questions.size} questions",
+            mode = "MOCK",
+            questions = questions,
+        )
+    }
+
+    private suspend fun materialize(
+        subjectId: String,
+        title: String,
+        mode: String,
+        questions: List<PastQuestionEntity>,
+    ): Pair<String, String>? {
+        if (questions.isEmpty()) return null
         val now = System.currentTimeMillis()
         val quizId = RequestIds.new("quiz").value
         quizDao.upsertQuiz(
@@ -72,7 +103,7 @@ class PastQuestionRepository @Inject constructor(
                 id = quizId,
                 subjectId = subjectId,
                 materialId = "offline-past-questions",
-                title = "$exam past questions — $subjectId",
+                title = title,
                 createdAt = now,
             ),
         )
@@ -96,11 +127,11 @@ class PastQuestionRepository @Inject constructor(
                 quizId = quizId,
                 subjectId = subjectId,
                 startedAt = now,
-                mode = "QUIZ",
+                mode = mode,
             ),
         )
         // Persist stem claims so "Send mistakes to the Vault" has question text.
         // (Optional; skip to keep scope small.)
-        quizId to attemptId
+        return quizId to attemptId
     }
 }
