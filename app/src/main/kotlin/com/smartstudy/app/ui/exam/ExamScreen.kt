@@ -910,8 +910,14 @@ fun ExamScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Original practice questions in the exam style — not real past papers. " +
-                        "The year marks the practice set, not a real paper.",
+                    text = "Original practice questions written in the exam style — not the real " +
+                        "2019–2024 papers. The year marks the practice set, not a real paper.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Every practice picks a fresh random set and shuffles the options, so a " +
+                        "retake is not the same page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

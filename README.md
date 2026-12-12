@@ -136,7 +136,8 @@ A complete list, screen by screen. Each line says what the student gets, not how
   and exam, and "All years" mixes them at random.
 - These are original questions written in the exam style, not real board papers. The card says
   so, and the year marks the practice set. The bank carries 40 each for mathematics, English,
-  economics, biology, literature, government and agricultural science, spread over 2019 to 2024.
+  economics, biology, literature, government, agricultural science, physics and chemistry,
+  spread over 2019 to 2024.
 - The app does not download or scrape board papers, and says so in the hub.
 
 **Past scores and retakes**

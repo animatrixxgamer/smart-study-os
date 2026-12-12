@@ -64,6 +64,8 @@ class PastQuestionAssetTest {
             "literature",
             "government",
             "agriculture",
+            "physics",
+            "chemistry",
         ).forEach { subject ->
             assertThat(countFor("WAEC", subject)).isAtLeast(40)
         }

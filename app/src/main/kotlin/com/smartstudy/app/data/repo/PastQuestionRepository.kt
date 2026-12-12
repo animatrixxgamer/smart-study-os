@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.json.JSONArray
+import kotlin.random.Random
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -66,7 +67,10 @@ class PastQuestionRepository @Inject constructor(
          *
          * [PastQuestionAssetTest] fails when this number and the asset disagree.
          */
-        internal const val ASSET_ROWS = 479
+        internal const val ASSET_ROWS = 559
+
+        /** Offline quizzes a new run should avoid repeating; roughly the last three practices. */
+        private const val RECENT_QUIZZES = 3
     }
 
     suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)
@@ -89,11 +93,7 @@ class PastQuestionRepository @Inject constructor(
         year: Int? = null,
     ): Pair<String, String>? = withContext(Dispatchers.IO) {
         val limit = count.coerceAtLeast(1)
-        val questions = if (year == null) {
-            dao.sample(exam, subjectId, limit)
-        } else {
-            dao.sampleYear(exam, subjectId, year, limit)
-        }
+        val questions = sampleQuestions(exam, subjectId, year, limit)
         materialize(
             subjectId = subjectId,
             title = "$exam past questions — $subjectId" + (year?.let { " ($it)" } ?: ""),
@@ -110,7 +110,15 @@ class PastQuestionRepository @Inject constructor(
     suspend fun materializeMock(subjectIds: List<String>): Pair<String, String>? =
         withContext(Dispatchers.IO) {
             val questions = MockPaper.requests(subjectIds).flatMap { request ->
-                dao.sample(MockPaper.EXAM, request.subjectId, request.count)
+                sampleQuestions(
+                    exam = MockPaper.EXAM,
+                    subjectId = request.subjectId,
+                    year = null,
+                    limit = request.count,
+                    // A mock is one attempt row for four subjects, so its history lives under
+                    // the mock id, not under any one subject.
+                    recentScope = MockPaper.SUBJECT_ID,
+                )
             }
             materialize(
                 subjectId = MockPaper.SUBJECT_ID,
@@ -128,6 +136,40 @@ class PastQuestionRepository @Inject constructor(
     /** The subjects of the newest mock, so the card opens with the student's last pick. */
     suspend fun latestMockSubjects(): List<String> =
         MockPaper.decodeSubjects(quizDao.latestMockQuiz()?.mockSubjects)
+
+    /**
+     * Picks the questions for one run.
+     *
+     * Random order alone still repeats a short paper from run to run, so the newest offline
+     * quizzes for the subject are skipped first. When the unseen pool is too small (a year set
+     * of eight, or a student who has practised most of the bank) the run tops up with any
+     * question rather than refusing to start. A retake therefore shows different questions
+     * while the bank lasts, and never blocks on repetition.
+     */
+    private suspend fun sampleQuestions(
+        exam: String,
+        subjectId: String,
+        year: Int?,
+        limit: Int,
+        recentScope: String = subjectId,
+    ): List<PastQuestionEntity> {
+        val recent = runCatching { dao.recentServedIds(recentScope, RECENT_QUIZZES) }
+            .getOrDefault(emptyList())
+        val fresh = when {
+            recent.isEmpty() && year == null -> dao.sample(exam, subjectId, limit)
+            recent.isEmpty() && year != null -> dao.sampleYear(exam, subjectId, year, limit)
+            year == null -> dao.sampleExcluding(exam, subjectId, recent, limit)
+            else -> dao.sampleYearExcluding(exam, subjectId, year, recent, limit)
+        }
+        if (fresh.size >= limit) return fresh
+        val pool = if (year == null) {
+            dao.sample(exam, subjectId, limit + fresh.size)
+        } else {
+            dao.sampleYear(exam, subjectId, year, limit + fresh.size)
+        }
+        val picked = fresh.mapTo(mutableSetOf<String>()) { it.id }
+        return (fresh + pool.filter { it.id !in picked }).distinctBy { it.id }.take(limit)
+    }
 
     private suspend fun materialize(
         subjectId: String,
@@ -157,7 +199,9 @@ class PastQuestionRepository @Inject constructor(
                     ordinal = idx,
                     stem = q.questionText,
                     explanation = q.explanation,
-                    options = q.options,
+                    // Fresh option order every run: a retake of the same paper must not look
+                    // like the same page with the same right answer in the same place.
+                    options = shuffledOptions(q.options),
                     correctOptionId = q.correctOptionId,
                 )
             },
@@ -176,4 +220,18 @@ class PastQuestionRepository @Inject constructor(
         // (Optional; skip to keep scope small.)
         return quizId to attemptId
     }
+
+    /**
+     * Reorders a stored options array for this run.
+     *
+     * Option ids never change, only their order, so the stored correct option still grades the
+     * same answer. A payload that does not parse is kept as it is rather than losing a question.
+     */
+    private fun shuffledOptions(json: String): String = runCatching {
+        val stored = JSONArray(json)
+        val options = (0 until stored.length()).map { index -> stored.getJSONObject(index) }
+        JSONArray().apply {
+            options.shuffled(Random.Default).forEach { put(it) }
+        }.toString()
+    }.getOrDefault(json)
 }

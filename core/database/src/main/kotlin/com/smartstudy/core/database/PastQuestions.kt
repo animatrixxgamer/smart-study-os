@@ -91,6 +91,45 @@ interface PastQuestionDao {
     @Query("SELECT COUNT(*) FROM past_questions WHERE exam = :exam AND subject = :subject AND year = :year")
     suspend fun countYear(exam: String, subject: String, year: Int): Int
 
+    /** Random sample that skips questions the student just practised. */
+    @Query(
+        "SELECT * FROM past_questions WHERE exam = :exam AND subject = :subject " +
+            "AND id NOT IN (:excludeIds) ORDER BY RANDOM() LIMIT :limit",
+    )
+    suspend fun sampleExcluding(
+        exam: String,
+        subject: String,
+        excludeIds: List<String>,
+        limit: Int,
+    ): List<PastQuestionEntity>
+
+    /** Random sample from one paper year that skips questions the student just practised. */
+    @Query(
+        "SELECT * FROM past_questions WHERE exam = :exam AND subject = :subject AND year = :year " +
+            "AND id NOT IN (:excludeIds) ORDER BY RANDOM() LIMIT :limit",
+    )
+    suspend fun sampleYearExcluding(
+        exam: String,
+        subject: String,
+        year: Int,
+        excludeIds: List<String>,
+        limit: Int,
+    ): List<PastQuestionEntity>
+
+    /** Question ids served by the newest offline quizzes for this subject, newest first. */
+    @Query(
+        """
+        SELECT qq.id FROM quiz_questions qq
+        WHERE qq.quiz_id IN (
+            SELECT q.id FROM quizzes q
+            WHERE q.material_id = 'offline-past-questions' AND q.subject_id = :subjectId
+            ORDER BY q.created_at DESC
+            LIMIT :quizLimit
+        )
+        """,
+    )
+    suspend fun recentServedIds(subjectId: String, quizLimit: Int): List<String>
+
     @Query("SELECT * FROM past_questions WHERE id = :id")
     suspend fun byId(id: String): PastQuestionEntity?
 }
