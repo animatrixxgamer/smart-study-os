@@ -80,6 +80,17 @@ interface PastQuestionDao {
     @Query("SELECT * FROM past_questions WHERE subject = :subject ORDER BY RANDOM() LIMIT :limit")
     suspend fun sampleForSubject(subject: String, limit: Int): List<PastQuestionEntity>
 
+    /** Paper years held for this exam and subject, newest first, so the student can pick one. */
+    @Query("SELECT DISTINCT year FROM past_questions WHERE exam = :exam AND subject = :subject ORDER BY year DESC")
+    suspend fun yearsFor(exam: String, subject: String): List<Int>
+
+    /** Random sample from one paper year. */
+    @Query("SELECT * FROM past_questions WHERE exam = :exam AND subject = :subject AND year = :year ORDER BY RANDOM() LIMIT :limit")
+    suspend fun sampleYear(exam: String, subject: String, year: Int, limit: Int): List<PastQuestionEntity>
+
+    @Query("SELECT COUNT(*) FROM past_questions WHERE exam = :exam AND subject = :subject AND year = :year")
+    suspend fun countYear(exam: String, subject: String, year: Int): Int
+
     @Query("SELECT * FROM past_questions WHERE id = :id")
     suspend fun byId(id: String): PastQuestionEntity?
 }

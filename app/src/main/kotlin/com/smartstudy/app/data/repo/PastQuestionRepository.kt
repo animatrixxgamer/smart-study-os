@@ -66,10 +66,17 @@ class PastQuestionRepository @Inject constructor(
          *
          * [PastQuestionAssetTest] fails when this number and the asset disagree.
          */
-        internal const val ASSET_ROWS = 199
+        internal const val ASSET_ROWS = 399
     }
 
     suspend fun countFor(exam: String, subject: String): Int = dao.countFor(exam, subject)
+
+    /** Counts what the bank holds for one exam, subject and (optionally) one paper year. */
+    suspend fun countFor(exam: String, subject: String, year: Int?): Int =
+        if (year == null) dao.countFor(exam, subject) else dao.countYear(exam, subject, year)
+
+    /** Paper years the bank holds for this exam and subject, newest first. */
+    suspend fun yearsFor(exam: String, subject: String): List<Int> = dao.yearsFor(exam, subject)
 
     /**
      * Materialises a practice quiz from the offline bank and returns its id + attempt id so the
@@ -79,11 +86,17 @@ class PastQuestionRepository @Inject constructor(
         subjectId: String,
         exam: String,
         count: Int,
+        year: Int? = null,
     ): Pair<String, String>? = withContext(Dispatchers.IO) {
-        val questions = dao.sample(exam, subjectId, count.coerceAtLeast(1))
+        val limit = count.coerceAtLeast(1)
+        val questions = if (year == null) {
+            dao.sample(exam, subjectId, limit)
+        } else {
+            dao.sampleYear(exam, subjectId, year, limit)
+        }
         materialize(
             subjectId = subjectId,
-            title = "$exam past questions — $subjectId",
+            title = "$exam past questions — $subjectId" + (year?.let { " ($it)" } ?: ""),
             mode = "QUIZ",
             questions = questions,
         )

@@ -3,6 +3,8 @@ package com.smartstudy.app.ui.exam
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -139,6 +141,10 @@ data class ExamUiState(
     val availableExams: List<String> = emptyList(),
     /** Number of offline past questions available for the selected subject + exam. */
     val offlinePastQuestionCount: Int = 0,
+    /** Paper years the bank holds for the selected subject and exam, newest first. */
+    val offlineYears: List<Int> = emptyList(),
+    /** The paper year the student picked, or null for every year. */
+    val offlineYear: Int? = null,
     /** JAMB subjects that have questions in the offline bank, offered as mock picks. */
     val mockSubjectOptions: List<String> = emptyList(),
     /** The four subjects the student picked for the mock. */
@@ -214,6 +220,8 @@ class ExamViewModel @Inject constructor(
     private val selectedCountry = MutableStateFlow("NG")
     private val offlineExam = MutableStateFlow("JAMB")
     private val offlineCount = MutableStateFlow(0)
+    private val offlineYears = MutableStateFlow<List<Int>>(emptyList())
+    private val offlineYear = MutableStateFlow<Int?>(null)
     private val availableCountries = MutableStateFlow<List<String>>(emptyList())
     private val availableExams = MutableStateFlow<List<String>>(emptyList())
     private val mockSubjectOptions = MutableStateFlow<List<String>>(emptyList())
@@ -310,6 +318,8 @@ class ExamViewModel @Inject constructor(
             mockSubjectOptions,
             mockSubjectIds,
             mockAvailability,
+            offlineYears,
+            offlineYear,
         ) { arr ->
             val selected = arr[0] as String?
             val mode = arr[1] as StudyMode
@@ -324,6 +334,8 @@ class ExamViewModel @Inject constructor(
             val mockOptions = arr[10] as List<String>
             val mockChosen = arr[11] as List<String>
             val mockAvail = arr[12] as Map<String, Int>
+            val oYears = arr[13] as List<Int>
+            val oYear = arr[14] as Int?
             ExamUiState(
                 subjects = subjectsWith(counts.associate { it.subjectId to it.dueCount }),
                 selectedSubjectId = selected,
@@ -336,6 +348,8 @@ class ExamViewModel @Inject constructor(
                 offlineExam = oExam,
                 availableExams = exams,
                 offlinePastQuestionCount = oCount,
+                offlineYears = oYears,
+                offlineYear = oYear,
                 mockSubjectOptions = mockOptions,
                 mockSubjectIds = mockChosen,
                 mockPerSubject = mockChosen.associateWith { mockAvail[it] ?: 0 },
@@ -370,12 +384,19 @@ class ExamViewModel @Inject constructor(
             availableExams.value = runCatching { pastQuestionDao.examsForCountry(country) }.getOrDefault(emptyList())
             val exam = availableExams.value.firstOrNull() ?: offlineExam.value
             offlineExam.value = exam
-            refreshOfflineCount()
+            offlineYear.value = null
+            refreshOfflineYears()
         }
     }
 
     fun selectExam(exam: String) {
         offlineExam.value = exam
+        refreshOfflineYears()
+    }
+
+    /** Narrows the offline run to one paper year, or back to every year. */
+    fun selectYear(year: Int?) {
+        offlineYear.value = year
         refreshOfflineCount()
     }
 
@@ -383,8 +404,23 @@ class ExamViewModel @Inject constructor(
         val subject = selectedSubjectId.value ?: return
         viewModelScope.launch {
             offlineCount.value = runCatching {
-                pastQuestionRepository.countFor(offlineExam.value, subject)
+                pastQuestionRepository.countFor(offlineExam.value, subject, offlineYear.value)
             }.getOrDefault(0)
+        }
+    }
+
+    /**
+     * Reloads the years the bank holds for the exam now chosen, and drops a picked year it no
+     * longer has, so the card cannot offer an empty paper.
+     */
+    private fun refreshOfflineYears() {
+        val subject = selectedSubjectId.value ?: return
+        viewModelScope.launch {
+            val years = runCatching { pastQuestionRepository.yearsFor(offlineExam.value, subject) }
+                .getOrDefault(emptyList())
+            offlineYears.value = years
+            if (offlineYear.value != null && offlineYear.value !in years) offlineYear.value = null
+            refreshOfflineCount()
         }
     }
 
@@ -398,8 +434,7 @@ class ExamViewModel @Inject constructor(
                 else -> offlineExam.value
             }
             if (availableExams.value.contains(exam)) offlineExam.value = exam
-            val subject = Subjects.ALL.firstOrNull { it.id == subjectId }?.id ?: subjectId
-            offlineCount.value = runCatching { pastQuestionRepository.countFor(offlineExam.value, subject) }.getOrDefault(0)
+            refreshOfflineYears()
         }
     }
 
@@ -436,7 +471,7 @@ class ExamViewModel @Inject constructor(
         viewModelScope.launch {
             val exam = offlineExam.value
             val result = runCatching {
-                pastQuestionRepository.materializeQuiz(subject, exam, count)
+                pastQuestionRepository.materializeQuiz(subject, exam, count, offlineYear.value)
             }.getOrNull()
             starting.value = false
             if (result == null) return@launch
@@ -627,6 +662,7 @@ fun ExamRoute(
         onOfflinePractice = viewModel::startOfflinePractice,
         onSelectCountry = viewModel::selectCountry,
         onSelectExam = viewModel::selectExam,
+        onSelectYear = viewModel::selectYear,
         onStartMock = viewModel::startMock,
         onToggleMockSubject = viewModel::toggleMockSubject,
     )
@@ -646,6 +682,7 @@ fun ExamScreen(
     onOfflinePractice: () -> Unit = {},
     onSelectCountry: (String) -> Unit = {},
     onSelectExam: (String) -> Unit = {},
+    onSelectYear: (Int?) -> Unit = {},
     onStartMock: () -> Unit = {},
     onToggleMockSubject: (String) -> Unit = {},
     savingPaper: Boolean = false,
@@ -848,8 +885,27 @@ fun ExamScreen(
                         }
                     }
                 }
+                if (state.offlineYears.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = state.offlineYear == null,
+                                onClick = { onSelectYear(null) },
+                                label = { Text("All years") },
+                            )
+                        }
+                        items(state.offlineYears) { year ->
+                            FilterChip(
+                                selected = state.offlineYear == year,
+                                onClick = { onSelectYear(year) },
+                                label = { Text(year.toString()) },
+                            )
+                        }
+                    }
+                }
                 Text(
-                    text = "${state.offlinePastQuestionCount} questions available for ${state.offlineExam} · ${state.selectedSubject?.name ?: ""}",
+                    text = "${state.offlinePastQuestionCount} questions available for ${state.offlineExam} · ${state.selectedSubject?.name ?: ""}" +
+                        (state.offlineYear?.let { " · $it paper" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

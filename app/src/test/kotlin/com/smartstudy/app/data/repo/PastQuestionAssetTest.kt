@@ -55,6 +55,20 @@ class PastQuestionAssetTest {
     }
 
     @Test
+    fun `each WAEC subject holds forty questions across the paper years`() {
+        listOf("mathematics", "english", "economics", "biology", "literature").forEach { subject ->
+            assertThat(countFor("WAEC", subject)).isAtLeast(40)
+        }
+
+        val years = rows
+            .map { it.jsonObject }
+            .filter { it.text("exam") == "WAEC" }
+            .map { it.text("year").toInt() }
+            .toSet()
+        assertThat(years).containsAtLeast(2019, 2020, 2021, 2022, 2023, 2024)
+    }
+
+    @Test
     fun `every row has four options and a correct answer among them`() {
         val ids = mutableSetOf<String>()
 
